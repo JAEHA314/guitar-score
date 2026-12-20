@@ -136,16 +136,16 @@
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
   }
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
-  function systems(bars, maxW = 1180) {
+  function systems(bars, maxW = 1180, perLine = 4) {
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
       const bw = barWidth(b.p, b.showTS, cur.length === 0);
-      if (cur.length && w + bw > maxW) flush();
+      if (cur.length && cur.length >= perLine) flush();
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
-    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = Math.min(100, (vw / maxW) * 100) + '%'; return svg; });
+    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
   }
 
   /* ---------- 화면: 탭 전환 ---------- */
