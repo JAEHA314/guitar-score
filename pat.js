@@ -219,24 +219,6 @@
     $('#pname').value === cur.name || document.activeElement === $('#pname') || ($('#pname').value = cur.name);
     $('#pts').value = cur.ts;
     $('#pprev').replaceChildren(tabSVG(cur, [chosen()]));
-    drawList();
-  }
-  let pq = '';
-  $('#psearch').addEventListener('input', (e) => { pq = e.target.value; drawList(); });
-  function drawList() {
-    $('#pcount').textContent = pats.length ? `(${pats.length})` : '';
-    const items = pats.filter((p) => G.matchQ(pq, `${p.name} ${p.ts} ${p.songId && G.songTitle ? G.songTitle(p.songId) : ''}`));
-    $('#pcount').textContent = pats.length ? `(${items.length})` : '';
-    if (!items.length) { $('#plist').innerHTML = `<span class="empty">${pq ? '검색 결과가 없어요.' : '아직 없어요.'}</span>`; return; }
-    $('#plist').replaceChildren(...items.map((p) => {
-      const d = document.createElement('div'); d.className = 'pcard' + (p.id === cur.id ? ' on' : '');
-      const hd = document.createElement('div'); hd.innerHTML = `<b></b><small class="hint"></small>`;
-      hd.firstChild.textContent = p.name || '(이름 없음)'; hd.lastChild.textContent = p.ts;
-      d.append(hd, tabSVG(p, [chosen()]));
-      if (p.songId && G.songTitle && G.songTitle(p.songId)) { const o = document.createElement('div'); o.className = 'origin'; o.textContent = '♪ ' + G.songTitle(p.songId); d.append(o); }
-      d.onclick = () => { cur = clone(p); sel = 0; $('#pname').value = cur.name; show('pats'); };
-      return d;
-    }));
   }
   $('#pname').addEventListener('input', (e) => { cur.name = e.target.value; });
   $('#pts').onchange = (e) => { cur.ts = e.target.value; draw(); };
@@ -260,12 +242,12 @@
   $('#pdel').onclick = () => {
     if (!cur.id) return G.toast('저장된 주법이 아니에요');
     if (!confirm(`“${cur.name}” 주법을 삭제할까요?`)) return;
-    pats = pats.filter((p) => p.id !== cur.id); persist(); cur = blank(); sel = 0; $('#pname').value = ''; show('pats'); G.toast('삭제했습니다');
+    pats = pats.filter((p) => p.id !== cur.id); persist(); cur = blank(); sel = 0; $('#pname').value = ''; if (G.fromSong && G.fromSong.id) { G.toast('삭제했습니다'); G.go('songs'); return; } show('pats'); G.toast('삭제했습니다');
   };
   G.startNewPat = () => { cur = blank(); sel = 0; $('#pname').value = ''; draw(); };
   G.editPat = (id) => { const q = pats.find((x) => x.id === id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
   window.GS.pats = () => pats;
   window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.patsRef = () => pats;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
-  show(t0 === 'pats' ? 'pats' : ['songs', 'slist'].includes(t0) ? 'slist' : 'chords');
+  show(['songs', 'slist', 'sview'].includes(t0) ? 'slist' : 'chords');
 })();
