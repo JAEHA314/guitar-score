@@ -211,3 +211,10 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .rcard{position:relative}
 .rmx{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:var(--sub);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--danger);cursor:pointer}
 #rdump .lab{margin:12px 0 6px}
+
+.barhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bartools{display:flex;gap:6px}
+.bartools button,.linkbtn{padding:5px 10px;font-size:13px}
+.linkbtn{background:none;border-color:transparent;color:var(--mut);text-decoration:underline}
+.linkbtn.danger{color:var(--danger)}
+.splitbox{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}

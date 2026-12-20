@@ -56,6 +56,7 @@
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
     $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
+    $('#rdefrow').hidden = cur.pats.length < 2;
   }
   let pickFor = null, pickQ = '';
   const parseNames = (t) => t.split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, 14));
@@ -239,6 +240,7 @@
       pbox.append(b);
     });
   }
+  let labOpen = false;
   function drawBars() {
     const box = $('#sbars'); box.replaceChildren();
     if (!cur.bars.length) { box.append(mk('span', 'hint', '아직 마디가 없어요. 위에서 코드를 눌러 마디를 추가해 주세요.')); }
@@ -256,56 +258,52 @@
     if (!cur.bars.length) return;
     const b = cur.bars[sel];
     const btn = (txt, fn, cls = '') => { const e = mk('button', cls, txt); e.onclick = fn; return e; };
-    const r1 = mk('div', 'row'); r1.append(mk('span', 'lab', `앞 코드`));
+    const r1 = mk('div', 'row'); r1.append(mk('span', 'lab', '코드'));
     cur.cset.forEach((c) => r1.append(btn(c.name, () => { b.chord = c.id; render(); }, b.chord === c.id ? 'on' : '')));
-    const r1b = mk('div', 'row'); r1b.append(mk('span', 'lab', '뒤 코드'));
-    r1b.append(btn('없음', () => { delete b.chord2; delete b.split; render(); }, !b.chord2 ? 'on' : ''));
-    cur.cset.forEach((c) => r1b.append(btn(c.name, () => { b.chord2 = c.id; render(); }, b.chord2 === c.id ? 'on' : '')));
-    // 코드 바뀌는 칸 선택 (주법의 칸 단위)
     const pat = patOf(b.pat);
+    // 마디 중간에 코드 바꾸기 (기본은 접힘)
+    const two = !!b.chord2;
+    const tg = btn(two ? '− 중간에 코드 바꾸기 해제' : '＋ 마디 중간에 코드 바꾸기', () => {
+      if (two) { delete b.chord2; delete b.split; }
+      else { const o = cur.cset.find((c) => c.id !== b.chord) || cur.cset[0]; b.chord2 = o.id; delete b.split; }
+      render(false);
+    }, 'linkbtn');
     let rsplit = null;
-    if (pat) {
+    if (two && pat) {
       rsplit = mk('div', 'splitbox');
-      const nm1 = (chordOf(b.chord) || {}).name || '?', nm2 = b.chord2 ? (chordOf(b.chord2) || {}).name || '?' : '';
-      rsplit.append(mk('div', 'lab', '코드가 바뀌는 칸'));
-      const lg = mk('div', 'legend'); lg.innerHTML = '<i class="sw one"></i><span></span><i class="sw two"></i><span></span>';
-      lg.children[1].textContent = '앞 코드 ' + nm1; lg.children[3].textContent = b.chord2 ? '뒤 코드 ' + nm2 : '뒤 코드 (칸을 누르면 정해져요)';
-      rsplit.append(lg, mk('div', 'hint', '바꾸고 싶은 칸을 누르세요. 그 칸부터 뒤 코드가 나와요. 같은 칸을 다시 누르면 해제돼요.'));
+      const r1b = mk('div', 'row'); r1b.append(mk('span', 'lab', '바뀔 코드'));
+      cur.cset.forEach((c) => r1b.append(btn(c.name, () => { b.chord2 = c.id; render(); }, b.chord2 === c.id ? 'on' : '')));
+      rsplit.append(r1b, mk('div', 'hint', '코드가 바뀌기 시작할 칸을 누르세요'));
       const strip = mk('div', 'strip');
       const half = G.TS[pat.ts].len / 2;
       let acc = 0, def = pat.steps.length;
       for (let k = 0; k < pat.steps.length; k++) { if (acc >= half) { def = k; break; } acc += pat.steps[k].u; }
-      const cs = b.chord2 ? (b.split >= 1 && b.split < pat.steps.length ? b.split : def) : pat.steps.length;
+      const cs = b.split >= 1 && b.split < pat.steps.length ? b.split : def;
       pat.steps.forEach((st, k) => {
         const txt = st.k === 's' ? (st.dir === 'U' ? '↑' : '↓') : st.k === 'r' || !st.rows.length ? '쉼' : st.rows.map((r) => G.ROWS[r].replace('번줄', '')).join('·');
-        const cell = mk('button', 'cell ' + (k >= cs ? 'two' : 'one') + (k === cs && b.chord2 ? ' at' : ''));
-        cell.append(mk('b', '', txt)); const di = G.durIcon(st.u, st.k === 'r'); cell.append(di);
-        cell.onclick = () => {
-          if (k === 0) return G.toast('첫 칸은 앞 코드예요. 두 번째 칸부터 고를 수 있어요');
-          if (b.chord2 && k === cs) { delete b.chord2; delete b.split; }
-          else { if (!b.chord2) b.chord2 = b.chord; b.split = k; }
-          render(false);
-        };
+        const cell = mk('button', 'cell ' + (k >= cs ? 'two' : 'one') + (k === cs ? ' at' : ''));
+        cell.append(mk('b', '', txt)); cell.append(G.durIcon(st.u, st.k === 'r'));
+        cell.onclick = () => { if (k === 0) return G.toast('첫 칸은 앞 코드예요. 두 번째 칸부터 고를 수 있어요'); b.split = k; render(false); };
         strip.append(cell);
       });
       rsplit.append(strip);
     }
     const r2 = mk('div', 'row'); r2.append(mk('span', 'lab', '주법'));
     const ps = mk('select'); ps.append(...patOptions()); ps.value = b.pat; ps.onchange = () => { b.pat = ps.value; render(); };
+    r2.append(ps);
+    if (cur.bars.length > 1) r2.append(btn('모든 마디에 적용', () => { cur.bars.forEach((x) => (x.pat = b.pat)); render(); }, 'linkbtn'));
     const lab = mk('input'); lab.placeholder = '구절 이름 (예: Verse, 후렴)'; lab.value = b.label || ''; lab.oninput = () => { b.label = lab.value; persist(); drawPrev(); };
-    r2.append(ps, lab);
-    const r3 = mk('div', 'row');
-    r3.append(
-      btn('＋ 마디 추가', () => { cur.bars.splice(sel + 1, 0, { chord: b.chord, ...(b.chord2 ? { chord2: b.chord2, split: b.split } : {}), pat: b.pat, label: '' }); sel++; render(); }),
-      btn('⧉ 복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; render(); }),
+    if (b.label || labOpen) r2.append(lab); else r2.append(btn('＋ 구절 이름', () => { labOpen = true; render(false); }, 'linkbtn'));
+    const head = mk('div', 'sh2 barhead'); head.append(mk('span', '', `${sel + 1}번째 마디`));
+    const tools = mk('span', 'bartools');
+    tools.append(
       btn('←', () => { if (sel > 0) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(--sel, 0, x); render(); } }),
       btn('→', () => { if (sel < cur.bars.length - 1) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(++sel, 0, x); render(); } }),
-      btn('이 주법을 모든 마디에', () => { cur.bars.forEach((x) => (x.pat = b.pat)); render(); }),
-      btn('마디 삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); render(); }, 'danger'));
-    const head = mk('div', 'sh2'); head.textContent = `${sel + 1}번째 마디 고치기`;
-    const sec1 = mk('div', 'sec'); sec1.append(r1, r1b); if (rsplit) sec1.append(rsplit);
-    const sec2 = mk('div', 'sec'); sec2.append(r2, r3);
-    ctl.append(head, sec1, sec2);
+      btn('복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; render(); }),
+      btn('삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); render(); }, 'danger'));
+    head.append(tools);
+    const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2);
+    ctl.append(head, sec);
   }
   function drawPrev(target) {
     const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
