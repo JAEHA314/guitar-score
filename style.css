@@ -224,8 +224,8 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .barchip.drop-l{box-shadow:-4px 0 0 0 var(--accent)}
 .barchip.drop-r{box-shadow:4px 0 0 0 var(--accent)}
 
-.miniprev{position:sticky;top:64px;z-index:4;max-height:190px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:8px 0 12px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
-.miniprev .sys svg{width:100%;max-width:680px;height:auto;display:block;margin:0}
+.miniprev{position:sticky;top:64px;z-index:4;max-height:300px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:8px 0 12px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+.miniprev .sys{position:relative;max-width:900px}.miniprev .sys svg{width:100%;height:auto;display:block;margin:0}
 
 .lyin{flex:1;min-width:200px}
 .lybulk{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--sub);color:var(--ink);margin:8px 0}
@@ -242,3 +242,10 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 
 #sprev.ranging{user-select:none;-webkit-user-select:none}
 #sprev .lyov.lysel{background:color-mix(in srgb,var(--accent) 38%,transparent)!important;border:1px solid transparent!important}
+
+.bhit{position:absolute;top:0;bottom:0;cursor:pointer;border-radius:6px}
+.bhit:hover{background:rgba(127,127,127,.14)}
+.bhit.on{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
+.bhit.drag{opacity:.4}
+.bhit.drop-l{box-shadow:inset 4px 0 0 0 var(--accent)}
+.bhit.drop-r{box-shadow:inset -4px 0 0 0 var(--accent)}

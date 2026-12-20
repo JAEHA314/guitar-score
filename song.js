@@ -283,30 +283,23 @@
     const at = t - before; cur.bars.splice(at, 0, ...moved);
     msel = new Set(moved.map((_, k) => at + k)); sel = at; anc = at; render(false);
   }
+  // 악보 위의 마디 영역(투명 버튼)에 선택/드래그 동작 연결
+  function bindBar(d, i) {
+    d.onclick = (e) => {
+      if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
+      else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
+      else { msel = new Set(); sel = i; anc = i; }
+      render(false);
+    };
+    d.draggable = true;
+    d.ondragstart = (e) => { if (!picked().includes(i)) { msel = new Set([i]); sel = i; anc = i; } dragIdx = picked(); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'bars'); } catch (x) { /* noop */ } setTimeout(() => d.classList.add('drag'), 0); };
+    d.ondragend = () => { dragIdx = null; document.querySelectorAll('.bhit').forEach((x) => x.classList.remove('drag', 'drop-l', 'drop-r')); };
+    d.ondragover = (e) => { if (!dragIdx) return; e.preventDefault(); const r = d.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; d.classList.toggle('drop-l', left); d.classList.toggle('drop-r', !left); };
+    d.ondragleave = () => d.classList.remove('drop-l', 'drop-r');
+    d.ondrop = (e) => { if (!dragIdx) return; e.preventDefault(); const r = d.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; const idxs = dragIdx; dragIdx = null; moveBars(idxs, left ? i : i + 1); };
+  }
   function drawBars() {
-    const box = $('#sbars'); box.replaceChildren();
-    if (!cur.bars.length) { box.append(mk('span', 'hint', '아직 마디가 없어요. 위에서 코드를 눌러 마디를 추가해 주세요.')); }
-    cur.bars.forEach((b, i) => {
-      const c = chordOf(b.chord), p = patOf(b.pat);
-      const d = mk('button', 'barchip' + (picked().includes(i) ? ' on' : '') + (!c || !p ? ' bad' : ''));
-      const c2 = b.chord2 ? chordOf(b.chord2) : null;
-      const nm = mk('b', b.chord2 ? 'two' : '', c ? c.name + (b.chord2 ? ' ' + (c2 ? c2.name : '?') : '') : '코드?');
-      d.append(mk('i', '', String(i + 1)), nm, mk('small', '', p ? p.name : '주법?'));
-      if (lyText(b)) d.append(mk('em', 'lyd', lyText(b)));
-      d.onclick = (e) => {
-        if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
-        else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
-        else { msel = new Set(); sel = i; anc = i; }
-        render(false);
-      };
-      d.draggable = true;
-      d.ondragstart = (e) => { if (!picked().includes(i)) { msel = new Set([i]); sel = i; anc = i; } dragIdx = picked(); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'bars'); } catch (x) { /* noop */ } setTimeout(() => d.classList.add('drag'), 0); };
-      d.ondragend = () => { dragIdx = null; document.querySelectorAll('.barchip').forEach((x) => x.classList.remove('drag', 'drop-l', 'drop-r')); };
-      d.ondragover = (e) => { if (!dragIdx) return; e.preventDefault(); const r = d.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; d.classList.toggle('drop-l', left); d.classList.toggle('drop-r', !left); };
-      d.ondragleave = () => d.classList.remove('drop-l', 'drop-r');
-      d.ondrop = (e) => { if (!dragIdx) return; e.preventDefault(); const r = d.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; const idxs = dragIdx; dragIdx = null; moveBars(idxs, left ? i : i + 1); };
-      box.append(d);
-    });
+    $('#sbars').replaceChildren();
     // 선택한 마디 편집
     const ctl = $('#sbar'); ctl.replaceChildren();
     if (!cur.bars.length) return;
@@ -402,8 +395,19 @@
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
       return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });
+    const keepScroll = mini ? box.scrollTop : 0;
     G.systems(bars, 1180, 4, edit, target === '#vprev' && vdia).forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg);
+      if (mini) {
+        w.classList.add('barsel'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
+        w.style.width = vw + '%'; svg.style.width = '100%';
+        const pk = picked();
+        gm.bars.forEach((r) => {
+          const d = mk('div', 'bhit' + (pk.includes(r.no - 1) ? ' on' : '')); d.dataset.i = r.no - 1; d.title = `${r.no}번 마디`;
+          d.style.left = (r.x0 / gm.W * 100) + '%'; d.style.width = (r.w0 / gm.W * 100) + '%';
+          bindBar(d, r.no - 1); w.append(d);
+        });
+      }
       if (edit) {
         w.classList.add('lyedit'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
@@ -444,6 +448,7 @@
       }
       box.append(w);
     });
+    if (mini) { box.scrollTop = keepScroll; const on = box.querySelector('.bhit.on'); if (on) { const br = box.getBoundingClientRect(), r = on.getBoundingClientRect(); if (r.top < br.top || r.bottom > br.bottom) box.scrollTop += (r.top - br.top) - 20; } }
   }
   function render(redrawTop = true) {
     ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();

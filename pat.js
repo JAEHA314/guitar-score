@@ -155,7 +155,7 @@
         }
         i = j;
       }
-      const gb = { no: bar.no, slots: [] }; geo.push(gb);
+      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW }; geo.push(gb);
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
