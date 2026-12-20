@@ -268,3 +268,5 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 .tbtn .tico{display:inline-grid;place-items:center;width:20px;height:20px;border:1.5px solid currentColor;border-radius:4px;font:700 13px/1 Georgia,serif}
 .tbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 #bprev.miniprev .sys.lyedit{cursor:text}
+
+.pm-new{display:flex;gap:6px;margin-top:6px}.pm-new input{width:9.5em;padding:6px 8px}.pm-new button{padding:6px 10px}

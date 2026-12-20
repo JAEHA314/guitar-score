@@ -335,7 +335,19 @@
         w.append(e);
       });
       m.append(w);
-      if (!cur.cset.length) m.append(mk('span', 'hint', '① 코드 탭에서 코드를 먼저 등록해 주세요'));
+      const nw = mk('button', 'linkbtn', '＋ 새 코드 만들기'), row = mk('div', 'pm-new'); row.hidden = true;
+      const inp = mk('input', ''); inp.placeholder = '코드 이름 (예: Am7)'; inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
+      const go = mk('button', 'primary', '추가'); row.append(inp, go);
+      const apply = () => {
+        const nm = parseNames(inp.value)[0]; if (!nm) return G.toast('코드 이름을 적어 주세요');
+        let sl = cur.cset.find((s) => s.name === nm);
+        if (!sl) { const same = chords().filter((c) => c.name === nm); sl = { id: uid(), name: nm, form: same.length === 1 ? same[0].id : null }; cur.cset.push(sl); }
+        if (k === 0) b.chord = sl.id; else { b.chord2 = sl.id; b.split = k; }
+        closeMenu(); render(false);
+      };
+      go.onclick = apply; inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); apply(); } };
+      nw.onclick = () => { row.hidden = false; nw.hidden = true; inp.focus(); };
+      m.append(nw, row);
       if (k > 0 && b.chord2) { const e = mk('button', 'linkbtn danger', '코드 변경 없애기'); e.onclick = () => { delete b.chord2; delete b.split; closeMenu(); render(false); }; m.append(e); }
     });
   }
