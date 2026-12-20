@@ -28,7 +28,19 @@
     (s.bars || []).forEach((b) => { b.chord = slotFor(b.chord); if (b.chord2) b.chord2 = slotFor(b.chord2); });
     return s;
   };
-  let songs = load().map(migrate), cur = null, sel = 0, msel = new Set(), anc = 0;
+  const migChg = (s) => {
+    (s.bars || []).forEach((b) => { // 예전 '중간에 한 번 바뀌는 코드'(chord2/split) → 여러 번 바뀔 수 있는 chg 목록으로
+      if (b.chord2) {
+        const p = (s.pats || []).find((x) => x.id === b.pat), n = p ? p.steps.length : 0;
+        let k = b.split;
+        if (!(k >= 1 && k < n)) { k = n; if (p) { let acc = 0; const half = ({ '4/4': 16, '3/4': 12, '2/4': 8, '6/8': 12 }[p.ts] || 16) / 2; for (let i = 0; i < n; i++) { if (acc >= half) { k = i; break; } acc += p.steps[i].u; } } }
+        if (k >= 1 && k < n) b.chg = [{ k, c: b.chord2 }];
+      }
+      delete b.chord2; delete b.split;
+    });
+    return s;
+  };
+  let songs = load().map(migrate).map(migChg), cur = null, sel = 0, msel = new Set(), anc = 0;
   try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) {}
   const persist = () => { if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
   G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
@@ -109,7 +121,7 @@
     if (f) act.append(btn('폼 수정', () => G.go('chords', { id: cur.id, title: cur.title, formId: f.id })), btn('연결 해제', () => { sl.form = null; render(false); }));
     act.append(
       btn('이름 변경', () => { const v = (prompt('코드 이름', sl.name) || '').trim(); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
-      btn('삭제', () => { const n = cur.bars.filter((b) => b.chord === sl.id || b.chord2 === sl.id).length; if (n) return G.toast(`마디 ${n}개에서 쓰고 있어요. 먼저 그 마디를 지우거나 다른 코드로 바꿔 주세요`); cur.cset = cur.cset.filter((x) => x !== sl); selSlot = null; render(false); }, 'danger'));
+      btn('삭제', () => { const n = cur.bars.filter((b) => b.chord === sl.id || (b.chg || []).some((x) => x.c === sl.id)).length; if (n) return G.toast(`마디 ${n}개에서 쓰고 있어요. 먼저 그 마디를 지우거나 다른 코드로 바꿔 주세요`); cur.cset = cur.cset.filter((x) => x !== sl); selSlot = null; render(false); }, 'danger'));
     panel.append(act);
     if (pickFor === sl.id) panel.append(drawPicker(sl));
     box.append(panel);
@@ -328,15 +340,18 @@
       const nw = mk('button', 'linkbtn', '＋ 새 주법 만들기'); nw.onclick = () => { closeMenu(); G.go('pats', { id: cur.id, title: cur.title, newPat: true }); }; m.append(nw);
     });
   }
+  const chgOf = (b) => (b.chg || []).slice().sort((a, c) => a.k - c.k);
+  const setChg = (b, k, c) => { const a = (b.chg || []).filter((x) => x.k !== k); a.push({ k, c }); b.chg = a.sort((p, q) => p.k - q.k); };
+  const delChg = (b, k) => { b.chg = (b.chg || []).filter((x) => x.k !== k); if (!b.chg.length) delete b.chg; };
   function chordMenu(i, k, x, y) {
     const b = cur.bars[i];
     showMenu(x, y, (m) => {
       m.append(mk('div', 'pm-t', k === 0 ? '이 마디의 코드' : '여기부터 바뀔 코드'));
       const w = mk('div', 'pm-w');
       cur.cset.forEach((sl) => {
-        const on = k === 0 ? b.chord === sl.id : b.chord2 === sl.id && (b.split || 0) === k;
+        const on = k === 0 ? b.chord === sl.id : (chgOf(b).find((z) => z.k === k) || {}).c === sl.id;
         const e = mk('button', on ? 'on' : '', slLabel(sl));
-        e.onclick = () => { if (k === 0) b.chord = sl.id; else { b.chord2 = sl.id; b.split = k; } closeMenu(); render(false); };
+        e.onclick = () => { if (k === 0) b.chord = sl.id; else setChg(b, k, sl.id); closeMenu(); render(false); };
         w.append(e);
       });
       m.append(w);
@@ -347,13 +362,13 @@
         const nm = parseNames(inp.value)[0]; if (!nm) return G.toast('코드 이름을 적어 주세요');
         let sl = cur.cset.find((s) => s.name === nm);
         if (!sl) { const same = chords().filter((c) => c.name === nm); sl = { id: uid(), name: nm, form: same.length === 1 ? same[0].id : null }; cur.cset.push(sl); }
-        if (k === 0) b.chord = sl.id; else { b.chord2 = sl.id; b.split = k; }
+        if (k === 0) b.chord = sl.id; else setChg(b, k, sl.id);
         closeMenu(); render(false);
       };
       go.onclick = apply; inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); apply(); } };
       nw.onclick = () => { row.hidden = false; nw.hidden = true; inp.focus(); };
       m.append(nw, row);
-      if (k > 0 && b.chord2) { const e = mk('button', 'linkbtn danger', '코드 변경 없애기'); e.onclick = () => { delete b.chord2; delete b.split; closeMenu(); render(false); }; m.append(e); }
+      if (k > 0 && chgOf(b).some((z) => z.k === k)) { const e = mk('button', 'linkbtn danger', '이 코드 변경 없애기'); e.onclick = () => { delChg(b, k); closeMenu(); render(false); }; m.append(e); }
     });
   }
   function barMenu(i, x, y) {
@@ -397,7 +412,7 @@
     const bars = cur.bars.map((b, i) => {
       const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH;
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
-      return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
+      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });
     const keepScroll = mini ? box.scrollTop : 0;
     G.systems(bars, 1180, 4, edit, target === '#vprev' && vdia).forEach((svg) => {
@@ -561,16 +576,16 @@
     if (!cur.bars.length && k !== 'v') return;
     if (mod && k === 'c') {
       e.preventDefault(); const pk = picked();
-      barClip = { song: cur.id, bars: pk.map((i) => { const b = clone(cur.bars[i]); b._cn = (chordOf(b.chord) || {}).name; b._cn2 = b.chord2 ? (chordOf(b.chord2) || {}).name : null; b._pn = (patOf(b.pat) || {}).name; return b; }) };
+      barClip = { song: cur.id, bars: pk.map((i) => { const b = clone(cur.bars[i]); b._cn = (chordOf(b.chord) || {}).name; b._cns = (b.chg || []).map((x) => (chordOf(x.c) || {}).name); b._pn = (patOf(b.pat) || {}).name; return b; }) };
       G.toast(`마디 ${pk.length}개를 복사했어요`);
     } else if (mod && k === 'v') {
       if (!barClip || !barClip.bars.length) return; e.preventDefault();
       const slotFor = (id, name) => { if (cur.cset.some((s) => s.id === id)) return id; const m = cur.cset.find((s) => s.name === name); if (m) return m.id; if (!name) return id; const n = { id: uid(), name, form: null }; cur.cset.push(n); return n.id; };
       const news = barClip.bars.map((o) => {
         const b = clone(o);
-        b.chord = slotFor(b.chord, b._cn); if (b.chord2) b.chord2 = slotFor(b.chord2, b._cn2);
+        b.chord = slotFor(b.chord, b._cn); if (b.chg) b.chg = b.chg.map((x, j) => ({ k: x.k, c: slotFor(x.c, (b._cns || [])[j]) }));
         if (!cur.pats.some((p) => p.id === b.pat)) { const m = cur.pats.find((p) => p.name === b._pn); b.pat = m ? m.id : (cur.defPat || (cur.pats[0] || {}).id); }
-        delete b._cn; delete b._cn2; delete b._pn; return b;
+        delete b._cn; delete b._cns; delete b._pn; return b;
       });
       const at = cur.bars.length ? picked()[picked().length - 1] + 1 : 0;
       cur.bars.splice(at, 0, ...news); msel = new Set(news.map((_, i) => at + i)); sel = at; anc = at; render(); G.toast(`마디 ${news.length}개를 붙여 넣었어요`);

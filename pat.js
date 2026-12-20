@@ -106,18 +106,13 @@
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
       svg.append(el('text', { x: bx - 3 + (bar.label ? bar.label.length * 7.5 + 12 : 0), y: TOP - 22, 'font-size': 13, 'font-weight': 700, opacity: .85 }, String(bar.no)));
       let tpos = 0; const items = [], half = t.len / 2;
-      let si = p.steps.length;                         // 뒤쪽 코드가 시작되는 칸(기본: 마디 절반 이후 첫 칸)
-      if (bar.ch2) {
-        let acc = 0, def = p.steps.length;
-        for (let k = 0; k < p.steps.length; k++) { if (acc >= half) { def = k; break; } acc += p.steps[k].u; }
-        si = bar.split >= 1 && bar.split < p.steps.length ? bar.split : def;
-      }
-      p.steps.forEach((s, k) => { const use = bar.ch2 && k >= si ? bar.ch2 : ch; items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
-      if (bar.ch2 && si < items.length) {
-        const f2 = items[si]; dpts.push({ f: bar.ch2, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...bar.ch2.name.replace(' (예시)', '')].length * 9.6 + 6, k: si });
-        svg.append(el('text', { x: f2.x - 6, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, bar.ch2.name.replace(' (예시)', '')));
+      const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
+      p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
+      chs.forEach((x) => {
+        const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
+        svg.append(el('text', { x: f2.x - 6, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, nm));
         svg.append(el('line', { class: 'ln', x1: f2.x - 10, x2: f2.x - 10, y1: TOP - 22, y2: TOP - 4, 'stroke-width': .8, opacity: .45, 'stroke-dasharray': '2 2' }));
-      }
+      });
       for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
