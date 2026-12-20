@@ -240,7 +240,28 @@
       pbox.append(b);
     });
   }
-  let labOpen = false, dragIdx = null;
+  let labOpen = false, dragIdx = null, lbOpen = false;
+  function drawLBulk() {
+    const box = $('#lbulk'); box.hidden = !lbOpen; box.replaceChildren(); $('#lybtn').classList.toggle('on', lbOpen);
+    if (!lbOpen) return;
+    const pk = mk('div', 'picker');
+    pk.append(mk('div', 'lab', '가사를 한꺼번에 넣기'), mk('div', 'hint', '한 줄 = 한 마디예요. (줄 대신 / 로 나눠도 돼요) 비워 둘 마디는 - 만 적고, 빈 줄은 무시해요.'));
+    const ta = mk('textarea'); ta.rows = 8; ta.className = 'lybulk';
+    ta.value = cur.bars.map((b) => b.lyric || '-').join('\n'); ta.placeholder = '예)\n지난 밤 지구의\n마지막 날에\n-\n너와 함께';
+    const row = mk('div', 'row'); const st = mk('input'); st.type = 'number'; st.min = 1; st.value = 1; st.style.width = '70px';
+    const ok = mk('button', 'primary', '적용'), cl = mk('button', '', '닫기');
+    ok.onclick = () => {
+      const segs = ta.value.split(/\r?\n|\//).map((x) => x.trim()).filter(Boolean);
+      const s0 = Math.max(1, Math.min(cur.bars.length || 1, Number(st.value) || 1)) - 1;
+      for (let k = s0; k < cur.bars.length; k++) { const v = segs[k - s0]; cur.bars[k].lyric = v && v !== '-' ? v : ''; }
+      if (segs.length > cur.bars.length - s0) G.toast(`가사가 마디보다 ${segs.length - (cur.bars.length - s0)}줄 많아서 남는 줄은 넣지 못했어요`); else G.toast('가사를 적용했어요');
+      lbOpen = false; render(false);
+    };
+    cl.onclick = () => { lbOpen = false; drawLBulk(); };
+    row.append(mk('span', 'lab', '시작 마디'), st, ok, cl);
+    pk.append(ta, row); box.append(pk);
+  }
+
   const picked = () => { const a = [...msel].filter((i) => i < cur.bars.length).sort((x, y) => x - y); return a.length ? a : [Math.min(sel, cur.bars.length - 1)]; };
   function moveBars(idxs, t) { // t: 끼워 넣을 위치(원래 배열 기준, 그 앞에 삽입)
     const set = new Set(idxs), moved = idxs.map((i) => cur.bars[i]);
@@ -258,6 +279,7 @@
       const c2 = b.chord2 ? chordOf(b.chord2) : null;
       const nm = mk('b', b.chord2 ? 'two' : '', c ? c.name + (b.chord2 ? ' ' + (c2 ? c2.name : '?') : '') : '코드?');
       d.append(mk('i', '', String(i + 1)), nm, mk('small', '', p ? p.name : '주법?'));
+      if (b.lyric) d.append(mk('em', 'lyd', b.lyric));
       d.onclick = (e) => {
         if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
         else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
@@ -328,6 +350,10 @@
     if (cur.bars.length > 1) r2.append(btn('모든 마디에 적용', () => { cur.bars.forEach((x) => (x.pat = b.pat)); render(); }, 'linkbtn'));
     const lab = mk('input'); lab.placeholder = '구절 이름 (예: Verse, 후렴)'; lab.value = b.label || ''; lab.oninput = () => { b.label = lab.value; persist(); drawPrev(); };
     if (b.label || labOpen) r2.append(lab); else r2.append(btn('＋ 구절 이름', () => { labOpen = true; render(false); }, 'linkbtn'));
+    const r4 = mk('div', 'row'); r4.append(mk('span', 'lab', '가사'));
+    const ly = mk('input'); ly.className = 'lyin'; ly.placeholder = '이 마디에 들어갈 가사'; ly.value = b.lyric || ''; ly.oninput = () => { b.lyric = ly.value; persist(); drawPrev(); drawPrev('#bprev', true); };
+    ly.onkeydown = (e) => { if (e.key === 'Enter' && sel < cur.bars.length - 1) { e.preventDefault(); sel++; msel = new Set(); anc = sel; render(false); const n = $('#sbar .lyin'); if (n) n.focus(); } };
+    r4.append(ly);
     const head = mk('div', 'sh2 barhead'); head.append(mk('span', '', `${sel + 1}번째 마디`));
     const tools = mk('span', 'bartools');
     tools.append(
@@ -336,7 +362,7 @@
       btn('복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; anc = sel; msel = new Set(); render(); }),
       btn('삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); anc = sel; msel = new Set(); render(); }, 'danger'));
     head.append(tools);
-    const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2);
+    const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2, r4);
     ctl.append(head, sec);
   }
   function drawPrev(target, mini) {
@@ -352,12 +378,12 @@
     const bars = cur.bars.map((b, i) => {
       const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH;
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
-      return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', showTS };
+      return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', lyric: b.lyric || '', showTS };
     });
     G.systems(bars).forEach((svg) => { const w = mk('div', 'sys'); w.append(svg); box.append(w); });
   }
   function render(redrawTop = true) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawLBulk(); drawPrev(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
@@ -421,6 +447,7 @@
   }
   const goTab = (t) => { stab = t; applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
+  $('#lybtn').onclick = () => { lbOpen = !lbOpen; drawLBulk(); };
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; msel.clear(); render(); } };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();

@@ -226,3 +226,9 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 
 .miniprev{position:sticky;top:64px;z-index:4;max-height:190px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:8px 0 12px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
 .miniprev .sys svg{width:100%;max-width:680px;height:auto;display:block;margin:0 auto}
+
+.lyin{flex:1;min-width:200px}
+.lybulk{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--sub);color:var(--ink);margin:8px 0}
+.barchip em.lyd{font-style:normal;font-size:10px;color:var(--accent);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.barchip.on em.lyd{color:inherit;opacity:.8}
+svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:500}

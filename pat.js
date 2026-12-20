@@ -66,7 +66,7 @@
   function drawSystem(bars, isFirstSystem) {
     const widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const W = total + 2, H = STEM0 + 62;
+    const hasLy = bars.some((b) => b.lyric), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + (5 - i) * LH;
     for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
@@ -141,6 +141,10 @@
           for (let f = 0; f < flags; f++) svg.append(el('path', { class: 'ln', d: `M${it.x} ${BY - f * 6} q8 4 5 12`, fill: 'none', 'stroke-width': 1.6 }));
         }
         i = j;
+      }
+      if (bar.lyric) {
+        const avail = barW - 14 - shift, n = [...bar.lyric].length, fs = Math.max(8, Math.min(14, avail / Math.max(n, 1) / 1.02));
+        svg.append(el('text', { x: bx + shift + 4, y: H - 8, 'font-size': fs, class: 'lyr' }, bar.lyric));
       }
       bx += barW;
     });
