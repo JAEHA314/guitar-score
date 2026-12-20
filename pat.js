@@ -102,7 +102,7 @@
       }
       svg.append(el('text', { x: bx + shift, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
-      svg.append(el('text', { x: bx - 4, y: TOP - 18, 'font-size': 9, 'font-style': 'italic', opacity: .6 }, String(bar.no)));
+      svg.append(el('text', { x: bx - 3 + (bar.label ? bar.label.length * 7.5 + 12 : 0), y: TOP - 22, 'font-size': 13, 'font-weight': 700, opacity: .85 }, String(bar.no)));
       let tpos = 0; const items = [], half = t.len / 2;
       let si = p.steps.length;                         // 뒤쪽 코드가 시작되는 칸(기본: 마디 절반 이후 첫 칸)
       if (bar.ch2) {
