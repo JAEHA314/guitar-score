@@ -2,12 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼</title>
-<link rel="stylesheet" href="style.css?v=20261221d">
+<link rel="stylesheet" href="style.css?v=20261221e">
 </head>
 <body>
-<header><h1>기타 코드폼</h1><span id="state"></span></header>
+<header><h1>기타 코드폼</h1><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
 <main>
   <section class="edit">
     <div class="row">
@@ -43,6 +44,6 @@
 </main>
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221d"></script>
+<script src="app.js?v=20261221e"></script>
 </body>
 </html>

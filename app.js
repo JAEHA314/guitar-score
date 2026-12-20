@@ -196,6 +196,15 @@
     if (!confirm(`“${cur.name}” 코드폼을 삭제할까요?`)) return;
     lib = lib.filter((f) => f.id !== cur.id); persist(lib); cur = blank(); sync(); toast('삭제했습니다');
   };
+  const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches);
+  const themeBtn = () => { $('#theme').textContent = isDark() ? '☀︎ 흰색으로' : '☾ 검은색으로'; };
+  $('#theme').onclick = () => {
+    const t = isDark() ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('gs.theme', t); } catch (e) {}
+    themeBtn();
+  };
+  themeBtn();
   const saveNp = () => localStorage.setItem('gs.notes', JSON.stringify(np));
   $('#nshow').checked = np.show; $('#nacc').value = np.acc; $('#nlang').value = np.lang;
   $('#nshow').onchange = (e) => { np.show = e.target.checked; saveNp(); sync(); };
