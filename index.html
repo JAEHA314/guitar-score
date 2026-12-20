@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼</title>
-<link rel="stylesheet" href="style.css?v=20261221c">
+<link rel="stylesheet" href="style.css?v=20261221d">
 </head>
 <body>
 <header><h1>기타 코드폼</h1><span id="state"></span></header>
@@ -13,7 +13,7 @@
     <div class="row">
       <input id="name" placeholder="코드 이름 (예: Am7, Dmaj7, D/F#)" autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
-    <div id="board"><div class="bw"><input id="base" type="number" inputmode="numeric" min="1" max="24" step="1" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
+    <div id="board"><div class="bw"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
     <div class="row opts" id="nopts">
       <label class="chk"><input type="checkbox" id="nshow"> 음 이름 표시</label>
       <label><select id="nlang"><option value="en">C D E</option><option value="ko">도 레 미</option></select></label>
@@ -43,6 +43,6 @@
 </main>
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221c"></script>
+<script src="app.js?v=20261221d"></script>
 </body>
 </html>

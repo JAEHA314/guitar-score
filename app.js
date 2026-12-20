@@ -152,6 +152,7 @@
   });
   $('#name').addEventListener('input', (e) => { cur.name = e.target.value; drawList(); });
   const setBase = (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '');
     const n = Math.round(Number(e.target.value));
     if (!e.target.value || !(n >= 1 && n <= 24)) return;
     if (n === cur.base) return;
