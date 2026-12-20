@@ -241,15 +241,15 @@
     });
   }
   let labOpen = false, dragIdx = null, lbOpen = false, lyDrag = false, lyStart = null, lyR = null;
-  let lyPending = false;
-  document.addEventListener('focusout', (e) => { if (!lyPending) return; const n = e.relatedTarget; if (n && n.classList && n.classList.contains('lyov')) return; lyPending = false; setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('lyov')) drawPrev(); }, 0); });
+  let lyPending = false, lyMode = false;
+  document.addEventListener('focusout', (e) => { if (!lyPending) return; const n = e.relatedTarget; if (n && n.classList && n.classList.contains('lyov')) return; lyPending = false; setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('lyov')) drawPrev('#bprev', true); }, 0); });
   // 다음/이전 '음표 위치' 칸 (음표 사이 칸은 직접 클릭해서 입력)
   const lyNext = (i, n) => { const a = lyAll(), k = a.indexOf(i); return a.slice(k + 1).filter((x) => x.dataset.note).slice(0, n); };
   const lyPrev = (i) => { const a = lyAll(), k = a.indexOf(i); return a.slice(0, k).reverse().find((x) => x.dataset.note); };
-  const lyAll = () => [...document.querySelectorAll('#sprev .lyov')];
-  function lyClear() { lyR = null; lyAll().forEach((x) => x.classList.remove('lysel')); const sp = $('#sprev'); if (sp) sp.classList.remove('ranging'); }
+  const lyAll = () => [...document.querySelectorAll('#bprev .lyov')];
+  function lyClear() { lyR = null; lyAll().forEach((x) => x.classList.remove('lysel')); const sp = $('#bprev'); if (sp) sp.classList.remove('ranging'); }
   function lySetRange(a, b) {
-    lyR = [a, b]; lyAll().forEach((x, k) => x.classList.toggle('lysel', k >= a && k <= b)); $('#sprev').classList.add('ranging');
+    lyR = [a, b]; lyAll().forEach((x, k) => x.classList.toggle('lysel', k >= a && k <= b)); $('#bprev').classList.add('ranging');
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const s = window.getSelection(); if (s) s.removeAllRanges();
   }
   const lyCopyText = () => lyAll().slice(lyR[0], lyR[1] + 1).map((x) => x.value.trim()).filter(Boolean).join(' ');
@@ -265,9 +265,9 @@
       e.preventDefault(); const txt = lyCopyText(), n = lyR[1] - lyR[0] + 1;
       try { navigator.clipboard.writeText(txt); } catch (x) { /* noop */ }
       if (k === 'x') lyAll().slice(lyR[0], lyR[1] + 1).forEach((x) => x._set(''));
-      G.toast(`가사 ${n}칸을 ${k === 'x' ? '잘라냈어요' : '복사했어요'}`); if (k === 'x') { lyClear(); drawBars(); drawPrev('#bprev', true); }
+      G.toast(`가사 ${n}칸을 ${k === 'x' ? '잘라냈어요' : '복사했어요'}`); if (k === 'x') { lyClear(); drawPrev('#bprev', true); }
     } else if (!mod && (e.key === 'Backspace' || e.key === 'Delete')) {
-      e.preventDefault(); const n = lyR[1] - lyR[0] + 1; lyAll().slice(lyR[0], lyR[1] + 1).forEach((x) => x._set('')); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast(`가사 ${n}칸을 지웠어요`);
+      e.preventDefault(); const n = lyR[1] - lyR[0] + 1; lyAll().slice(lyR[0], lyR[1] + 1).forEach((x) => x._set('')); lyClear(); drawPrev('#bprev', true); G.toast(`가사 ${n}칸을 지웠어요`);
     }
   });
   document.addEventListener('paste', (e) => {
@@ -363,7 +363,7 @@
   }
   const lyText = (b) => (b.ly || []).filter(Boolean).join(' ');
   function drawPrev(target, mini) {
-    const edit = target === undefined;
+    const edit = target !== undefined && !!mini && lyMode;
     const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
     const head = mk('div', 'shead');
     if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
@@ -381,7 +381,7 @@
     const keepScroll = mini ? box.scrollTop : 0;
     G.systems(bars, 1180, 4, edit, target === '#vprev' && vdia).forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg);
-      if (mini) {
+      if (mini && !lyMode) {
         w.classList.add('barsel'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
         const pk = picked();
@@ -436,7 +436,7 @@
               if (/\s$/.test(i.value)) { i.value = i.value.trim(); save(); const nx = lyNext(i, 1)[0]; if (nx) nx.focus(); return; }
               save();
             };
-            i.onchange = () => { lyPending = true; drawBars(); drawPrev('#bprev', true); };
+            i.onchange = () => { lyPending = true; };
             i.onkeydown = (e) => {
               if (e.key === 'Enter') { e.preventDefault(); const nx = lyNext(i, 1)[0]; if (nx) nx.focus(); }
               else if (e.key === 'Backspace' && !i.value) { const pv = lyPrev(i); if (pv) { e.preventDefault(); pv.focus(); } }
@@ -452,7 +452,7 @@
   function render(redrawTop = true) {
     ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  const openSong = (s) => { lyMode = false; cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
@@ -513,12 +513,18 @@
     document.querySelectorAll('#p-songs [data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== stab; });
     document.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === stab));
   }
-  const goTab = (t) => { stab = t; applyTab(); window.scrollTo(0, 0); };
+  function setLy(v) {
+    lyMode = v; lyClear(); const b = $('#lymode'); if (b) b.classList.toggle('on', v);
+    $('#bhint').hidden = v; $('#lyhint').hidden = !v; drawPrev('#bprev', true);
+  }
+  $('#lymode').onclick = () => setLy(!lyMode);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lyMode && !lyR && !$('#p-songs').hidden) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setLy(false); } });
+  const goTab = (t) => { stab = t; if (lyMode) setLy(false); applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
   // ---- 마디 목록 단축키: ⌘/Ctrl+C 복사, ⌘/Ctrl+V 붙여넣기, Backspace/Delete 삭제 ----
   let barClip = null;
   document.addEventListener('keydown', (e) => {
-    if (!cur || $('#p-songs').hidden || stab !== 'b' || !cur.bars) return;
+    if (!cur || $('#p-songs').hidden || stab !== 'b' || !cur.bars || lyMode) return;
     const t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
