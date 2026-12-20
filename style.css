@@ -46,7 +46,7 @@ svg .dl{fill:var(--card);pointer-events:none}
 #base{position:absolute;transform:translate(-100%,-50%);width:2.4em;padding:0 4px 0 0;margin:0;text-align:right;font:italic 700 18px Georgia,serif;color:var(--ink);background:transparent!important;border:0!important;border-radius:0;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none;z-index:2}
 #base::selection{background:rgba(45,74,122,.25)}
 
-#theme{margin-left:auto;padding:8px 14px;border-radius:999px;font-size:14px}
+#theme{margin-left:8px;padding:8px 14px;border-radius:999px;font-size:14px}
 #name{position:absolute;left:50%;transform:translate(-50%,-50%);width:92%;padding:0;margin:0;text-align:center;font:700 22px Georgia,"Times New Roman",serif;color:var(--ink);background:transparent!important;border:0!important;border-radius:0;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none;z-index:2}
 #name::placeholder{color:var(--mut);font-weight:400}
 
@@ -272,3 +272,12 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 .pm-new{display:flex;gap:6px;margin-top:6px}.pm-new input{width:9.5em;padding:6px 8px}.pm-new button{padding:6px 10px}
 
 .tbtn kbd{font:600 11px/1 ui-monospace,Menlo,monospace;opacity:.6;border:1px solid currentColor;border-radius:4px;padding:2px 4px}
+
+.syncbtn{margin-left:auto;padding:8px 14px;border-radius:999px;font-size:14px}
+.syncbtn[data-st=ok]{color:#1f8f4e}.syncbtn[data-st=busy]{opacity:.6}.syncbtn[data-st=err]{color:var(--danger,#c0392b)}.syncbtn[data-st=wait]{color:#b9770e}
+.syncm{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:60;padding:16px}
+.syncm[hidden]{display:none}
+.syncbox{background:var(--bg,#fff);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:460px;width:100%;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+.syncbox label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.syncbox input{padding:9px 10px}
+.syncbox .row{display:flex;gap:8px;flex-wrap:wrap}
