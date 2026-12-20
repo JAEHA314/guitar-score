@@ -363,6 +363,10 @@
   }
   const lyText = (b) => (b.ly || []).filter(Boolean).join(' ');
   function drawPrev(target, mini) {
+    const sy = window.scrollY; drawPrev0(target, mini);
+    if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); requestAnimationFrame(() => { if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); });
+  }
+  function drawPrev0(target, mini) {
     const edit = target !== undefined && !!mini && lyMode;
     const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
     const head = mk('div', 'shead');
@@ -447,9 +451,13 @@
       }
       box.append(w);
     });
-    if (mini) { box.scrollTop = keepScroll; const on = box.querySelector('.bhit.on'); if (on) { const br = box.getBoundingClientRect(), r = on.getBoundingClientRect(); if (r.top < br.top || r.bottom > br.bottom) box.scrollTop += (r.top - br.top) - 20; } }
+
   }
   function render(redrawTop = true) {
+    const sy = window.scrollY, hold = () => { if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); };
+    render0(redrawTop); hold(); requestAnimationFrame(hold); setTimeout(hold, 60);
+  }
+  function render0(redrawTop) {
     ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { lyMode = false; cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
