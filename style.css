@@ -168,7 +168,10 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .lphead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 8px}
 .lphead b{font-size:17px}
 .lpgrid{display:flex;flex-wrap:wrap;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--sub)}
-.lpgrid .cardc{width:160px}
+.lpgrid{gap:8px;padding:10px}
+.lpgrid .cardc{width:104px}
+.lpgrid .origin{font-size:10px}
+.lpgrid .mainbtn{font-size:11px;padding:2px 6px}
 .mainbtn{display:block;margin:4px auto 0;font-size:13px;padding:4px 10px}
 
 #cdump{margin-top:10px}
