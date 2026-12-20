@@ -259,3 +259,7 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 .pmenu .pm-w{display:flex;flex-wrap:wrap;gap:6px}
 .pmenu button{padding:8px 12px;text-align:left}
 .pmenu button.on{background:var(--ink);color:var(--bg)}
+
+.miniprev{position:static!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;margin:6px 0 14px}
+.bchl{position:absolute;cursor:pointer;z-index:4;border-radius:6px}
+.bchl:hover{background:color-mix(in srgb,var(--accent) 30%,transparent);box-shadow:inset 0 -2px 0 var(--accent)}

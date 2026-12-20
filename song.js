@@ -286,10 +286,13 @@
   // 악보 위의 마디 영역(투명 버튼)에 선택/드래그 동작 연결
   function bindBar(d, i) {
     d.onclick = (e) => {
+      const plain = !(e.shiftKey || e.metaKey || e.ctrlKey), cx = e.clientX, cy = e.clientY;
+      if (plain && picked().length === 1 && picked()[0] === i) { patMenu(i, cx, cy); return; }
       if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
       else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
-      else { if (picked().length === 1 && picked()[0] === i) return; msel = new Set(); sel = i; anc = i; }
+      else { msel = new Set(); sel = i; anc = i; }
       render(false);
+      if (plain) patMenu(i, cx, cy);
     };
     d.draggable = true;
     d.ondragstart = (e) => { if (!picked().includes(i)) { msel = new Set([i]); sel = i; anc = i; } dragIdx = picked(); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'bars'); } catch (x) { /* noop */ } setTimeout(() => d.classList.add('drag'), 0); };
@@ -300,22 +303,7 @@
   }
   function drawBars() {
     $('#sbars').replaceChildren();
-    // 선택한 마디 편집: 버튼은 코드·주법만, 나머지는 악보에서 직접
-    const ctl = $('#sbar'); ctl.replaceChildren();
-    if (!cur.bars.length) return;
-    const pk = picked(), b0 = cur.bars[pk[0]];
-    const btn = (txt, fn, cls = '') => { const e = mk('button', cls, txt); e.onclick = fn; return e; };
-    const head = mk('div', 'sh2'); head.textContent = pk.length > 1 ? `마디 ${pk.length}개 선택됨` : `${pk[0] + 1}번째 마디`;
-    const r1 = mk('div', 'row'); r1.append(mk('span', 'lab', '코드'));
-    cur.cset.forEach((c) => r1.append(btn(c.name, () => { pk.forEach((i) => { cur.bars[i].chord = c.id; }); render(false); }, pk.every((i) => cur.bars[i].chord === c.id) ? 'on' : '')));
-    const r2 = mk('div', 'row'); r2.append(mk('span', 'lab', '주법'));
-    const ps = mk('select'); const mixed = !pk.every((i) => cur.bars[i].pat === b0.pat);
-    if (mixed) { const ph = mk('option', '', '(주법이 서로 달라요)'); ph.value = ''; ps.append(ph); }
-    ps.append(...patOptions()); ps.value = mixed ? '' : b0.pat;
-    ps.onchange = () => { if (ps.value) { pk.forEach((i) => { cur.bars[i].pat = ps.value; }); render(false); } };
-    r2.append(ps);
-    if (cur.bars.length > 1) r2.append(btn('모든 마디에 적용', () => { cur.bars.forEach((x) => (x.pat = ps.value || b0.pat)); render(false); }, 'linkbtn'));
-    const sec = mk('div', 'sec'); sec.append(r1, r2); ctl.append(head, sec);
+    $('#sbar').replaceChildren();
   }
   // ---- 악보 위에서 바로 고치기: 코드 칸 클릭 / 우클릭·더블클릭 메뉴 ----
   let pmenu = null;
@@ -326,6 +314,15 @@
   }
   document.addEventListener('mousedown', (e) => { if (pmenu && !pmenu.contains(e.target)) closeMenu(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  function patMenu(i, x, y) {
+    const pk = picked().includes(i) ? picked() : [i];
+    showMenu(x, y, (m) => {
+      m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개의 주법` : `${i + 1}번 마디의 주법`));
+      const cur0 = cur.bars[pk[0]].pat, same = pk.every((n) => cur.bars[n].pat === cur0);
+      cur.pats.forEach((pt) => { const e = mk('button', same && pt.id === cur0 ? 'on' : '', `${pt.name} (${pt.ts})`); e.onclick = () => { pk.forEach((n) => { cur.bars[n].pat = pt.id; }); closeMenu(); render(false); }; m.append(e); });
+      const nw = mk('button', 'linkbtn', '＋ 새 주법 만들기'); nw.onclick = () => { closeMenu(); G.go('pats', { id: cur.id, title: cur.title, newPat: true }); }; m.append(nw);
+    });
+  }
   function chordMenu(i, k, x, y) {
     const b = cur.bars[i];
     showMenu(x, y, (m) => {
@@ -400,7 +397,14 @@
           z.onclick = (e) => { e.stopPropagation(); const s = nearest(e), idx = r.no - 1; if (!picked().includes(idx)) { msel = new Set(); sel = idx; anc = idx; render(false); } chordMenu(idx, s.k, e.clientX, e.clientY); };
           z.ondblclick = (e) => e.stopPropagation(); z.draggable = false; z.onmousedown = (e) => e.stopPropagation();
           d.ondblclick = (e) => barMenu(r.no - 1, e.clientX, e.clientY); d.oncontextmenu = (e) => { e.preventDefault(); barMenu(r.no - 1, e.clientX, e.clientY); };
-          d.append(z); w.append(d);
+          d.append(z);
+          r.cz.forEach((c) => {
+            const l = mk('div', 'bchl'); l.title = '눌러서 이 코드 바꾸기';
+            l.style.left = ((c.x - 3 - r.x0) / r.w0 * 100) + '%'; l.style.width = ((c.w + 6) / r.w0 * 100) + '%'; l.style.top = ((gm.TOP - 30) / gm.H * 100) + '%'; l.style.height = (26 / gm.H * 100) + '%';
+            l.onclick = (e) => { e.stopPropagation(); const idx = r.no - 1; if (!picked().includes(idx)) { msel = new Set(); sel = idx; anc = idx; render(false); } chordMenu(idx, c.k, e.clientX, e.clientY); };
+            l.onmousedown = (e) => e.stopPropagation(); l.ondblclick = (e) => e.stopPropagation(); d.append(l);
+          });
+          w.append(d);
         });
       }
       if (edit) {
@@ -539,6 +543,5 @@
       cur.bars = cur.bars.filter((_, i) => !s.has(i)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); G.toast(`마디 ${pk.length}개를 지웠어요`);
     }
   });
-  $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; msel.clear(); render(); } };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();
