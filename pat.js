@@ -122,6 +122,15 @@
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
       }
       const BY = STEM0 + 30;
+      for (const it of items) { // 롤 코드: 물결 화살표 + 숫자 묶음 타원
+        if (!it.s.roll || it.s.k !== 'n' || it.notes.length < 2) continue;
+        const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6, ax = it.x - 15, up = it.s.roll === 'U';
+        svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
+        const n = Math.max(1, Math.round((y2 - y1) / 6)), seg = (y2 - y1) / n; let d = `M${ax} ${y1}`;
+        for (let q = 0; q < n; q++) d += ` q${q % 2 ? -2.6 : 2.6} ${seg / 2} 0 ${seg}`;
+        svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));
+        svg.append(el('path', { class: 'dot', d: up ? `M${ax} ${y1 - 3} l-3.6 6.5 l7.2 0 z` : `M${ax} ${y2 + 3} l-3.6 -6.5 l7.2 0 z` }));
+      }
       for (const it of items) {
         const u = it.s.u;
         if (!it.notes.length) {
@@ -132,13 +141,7 @@
         if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: STEM0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: STEM0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 7, cy: BY - 4, r: 1.8 }));
-        if (it.s.k === 's') { // 스트럼 방향: TAB 숫자 왼쪽에 물결 화살표
-          const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6, ax = it.x - 11, up = it.s.dir === 'U';
-          const n = Math.max(1, Math.round((y2 - y1) / 6)), seg = (y2 - y1) / n; let d = `M${ax} ${y1}`;
-          for (let q = 0; q < n; q++) d += ` q${q % 2 ? -2.6 : 2.6} ${seg / 2} 0 ${seg}`;
-          svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));
-          svg.append(el('path', { class: 'dot', d: up ? `M${ax} ${y1 - 3} l-3.6 6.5 l7.2 0 z` : `M${ax} ${y2 + 3} l-3.6 -6.5 l7.2 0 z` }));
-        }
+        if (it.s.k === 's') svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
       const small = (it) => it.notes.length && it.s.u <= 3;
       let i = 0;
@@ -242,10 +245,16 @@
     g.append(r0);
     const r1 = tr(); r1.append(td('스트럼', 'nm'));
     cur.steps.forEach((s) => r1.append(td(s.k === 's' ? (s.dir === 'U' ? '↑' : '↓') : '', s.k === 's' ? 'on' : '', () => {
-      if (s.k !== 's') { s.k = 's'; s.dir = 'D'; s.rows = []; } else if (s.dir === 'D') s.dir = 'U'; else { s.k = 'n'; delete s.dir; }
+      if (s.k !== 's') { s.k = 's'; s.dir = 'D'; s.rows = []; delete s.roll; } else if (s.dir === 'D') s.dir = 'U'; else { s.k = 'n'; delete s.dir; }
       draw();
     })));
     g.append(r1);
+    const rr = tr(); rr.append(td('롤 코드', 'nm'));
+    cur.steps.forEach((s) => rr.append(td(s.roll ? (s.roll === 'U' ? '↑' : '↓') : '', (s.roll ? 'on' : '') + (s.k !== 'n' ? ' dis' : ''), () => {
+      if (s.k !== 'n') return;
+      s.roll = !s.roll ? 'U' : s.roll === 'U' ? 'D' : undefined; if (!s.roll) delete s.roll; draw();
+    })));
+    g.append(rr);
     ROWS.forEach((nm, r) => {
       const row = tr(); row.append(td(nm, 'nm'));
       cur.steps.forEach((s) => {
@@ -262,7 +271,7 @@
     const btn = (txt, fn, cls = '', title = '') => { const b = document.createElement('button'); if (txt instanceof Node) { b.append(txt); b.classList.add('ico'); } else b.textContent = txt; if (cls) b.classList.add(...cls.split(' ')); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = fn; return b; };
     const lab = document.createElement('span'); lab.className = 'hint'; lab.textContent = `${sel + 1}번째 칸 길이`;
     $('#pctl').replaceChildren(lab, ...DURS.map((u) => btn(durIcon(u), () => { s.u = u; draw(); }, s.u === u && s.k !== 'r' ? 'on' : '', DUR[u])),
-      btn(durIcon(4, true),  () => { s.k = s.k === 'r' ? 'n' : 'r'; delete s.dir; s.rows = []; draw(); }, s.k === 'r' ? 'on' : '', '쉼표'),
+      btn(durIcon(4, true),  () => { s.k = s.k === 'r' ? 'n' : 'r'; delete s.dir; delete s.roll; s.rows = []; draw(); }, s.k === 'r' ? 'on' : '', '쉼표'),
       btn('＋ 칸 추가', () => { cur.steps.splice(sel + 1, 0, n(s.u, [])); sel++; draw(); }),
       btn('⧉ 복제', () => { cur.steps.splice(sel + 1, 0, clone(s)); sel++; draw(); }),
       btn('칸 삭제', () => { if (cur.steps.length > 1) { cur.steps.splice(sel, 1); sel = Math.min(sel, cur.steps.length - 1); draw(); } }));
