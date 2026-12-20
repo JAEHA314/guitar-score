@@ -45,8 +45,12 @@
     libPut(key, value) { return this.tx('readwrite', (s) => s.put({ key, value }), 'lib'); },
     all() { return this.tx('readonly', (s) => s.getAll()); },
     get(id) { return this.tx('readonly', (s) => s.get(id)); },
-    put(song) { song.updated = Date.now(); return this.tx('readwrite', (s) => s.put(song)); },
-    del(id) { return this.tx('readwrite', (s) => s.delete(id)); },
+    put(song) { song.updated = Date.now(); const p = this.tx('readwrite', (s) => s.put(song)); if (song.type === 'text') p.then(() => window.__syncSoon && window.__syncSoon()); return p; },
+    async del(id) {
+      await this.tx('readwrite', (s) => s.delete(id));
+      const t = (await this.libGet('deleted'))?.value || {}; t[id] = Date.now(); await this.libPut('deleted', t);
+      window.__syncSoon && window.__syncSoon();
+    },
   };
 
   const pref = {
@@ -57,7 +61,7 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const newSong = (o = {}) => ({ id: uid(), title: '', artist: '', key: '', capo: 0, tempo: 0, type: 'text', content: '', tr: 0, updated: Date.now(), ...o });
 
-  const SEED = newSong({
+  const SEED = newSong({ id: 'seed-amazing-grace', updated: 1,
     title: 'Amazing Grace (예시)', artist: 'John Newton', key: 'G',
     content: `{key: G}
 [Verse 1]
@@ -1003,6 +1007,96 @@ E|-3-----3---|-----------|
   $('#m-pats').onclick = () => { $('#menu').hidden = true; openPatEd(''); };
 
 
+  /* ---------- 동기화 (GitHub 비공개 저장소) ---------- */
+  const SYNC_FILE = 'guitar-score-data.json';
+  const syncCfg = () => pref.get('sync', null);
+  const b64e = (s) => { const u = new TextEncoder().encode(s); let t = ''; u.forEach((c) => (t += String.fromCharCode(c))); return btoa(t); };
+  const b64d = (s) => { const t = atob(s.replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(t, (c) => c.charCodeAt(0))); };
+  let syncing = false, syncTimer = 0;
+  async function gh(cfg, method, body) {
+    const r = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${SYNC_FILE}` + (method === 'GET' ? '?t=' + Date.now() : ''), {
+      method, cache: 'no-store',
+      headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return r;
+  }
+  async function syncNow(silent) {
+    const cfg = syncCfg();
+    if (!cfg || !cfg.repo || !cfg.token) { if (!silent) toast('먼저 동기화 설정을 해 주세요'); return; }
+    if (syncing) return;
+    syncing = true;
+    const st = $('#sy-state'); if (st) st.textContent = '동기화 중…';
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await gh(cfg, 'GET');
+        let sha, remote = { songs: {}, deleted: {}, lib: { chords: {}, patterns: {} } };
+        if (r.status === 200) { const j = await r.json(); sha = j.sha; remote = { ...remote, ...JSON.parse(b64d(j.content)) }; }
+        else if (r.status !== 404) throw new Error(r.status === 401 ? '토큰이 올바르지 않아요' : r.status === 403 || r.status === 404 ? '저장소 권한을 확인해 주세요' : '서버 오류 ' + r.status);
+        const locals = (await DB.all()).filter((s) => s.type === 'text');
+        const tomb = (await DB.libGet('deleted'))?.value || {};
+        const merged = { songs: { ...remote.songs }, deleted: { ...remote.deleted, ...tomb }, lib: { chords: {}, patterns: {} } };
+        for (const id of Object.keys(tomb)) if ((remote.deleted[id] || 0) > tomb[id]) merged.deleted[id] = remote.deleted[id];
+        for (const s of locals) { const o = merged.songs[s.id]; if (!o || (s.updated || 0) > (o.updated || 0)) merged.songs[s.id] = s; }
+        for (const id of Object.keys(merged.deleted)) {
+          const s = merged.songs[id];
+          if (s && (s.updated || 0) <= merged.deleted[id]) delete merged.songs[id];
+        }
+        for (const k of ['chords', 'patterns']) merged.lib[k] = { ...(remote.lib || {})[k], ...LIBR[k] };
+        // 로컬 반영
+        let pulled = 0;
+        const localMap = new Map(locals.map((s) => [s.id, s]));
+        for (const [id, s] of Object.entries(merged.songs)) {
+          const l = localMap.get(id);
+          if (!l || (s.updated || 0) > (l.updated || 0)) { await DB.tx('readwrite', (x) => x.put(s)); pulled++; }
+        }
+        for (const l of locals) if (!merged.songs[l.id]) { await DB.tx('readwrite', (x) => x.delete(l.id)); pulled++; }
+        await DB.libPut('deleted', merged.deleted);
+        for (const k of ['chords', 'patterns']) { Object.assign(LIBR[k], merged.lib[k]); }
+        await saveLib();
+        // 원격 반영
+        const out = JSON.stringify({ v: 1, songs: merged.songs, deleted: merged.deleted, lib: merged.lib });
+        if (out !== JSON.stringify({ v: 1, songs: remote.songs, deleted: remote.deleted, lib: remote.lib || { chords: {}, patterns: {} } })) {
+          const w = await gh(cfg, 'PUT', { message: 'sync', content: b64e(out), ...(sha ? { sha } : {}) });
+          if (w.status === 409 || w.status === 422) continue;
+          if (!w.ok) throw new Error(w.status === 403 || w.status === 404 ? '저장소에 쓸 권한이 없어요 (토큰 권한: Contents 읽기/쓰기)' : '업로드 실패 ' + w.status);
+        }
+        if (pulled) { await loadList(); if (!views.read.hidden) { /* 열려 있는 곡은 그대로 둠 */ } }
+        const msg = '동기화 완료 ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        if (st) st.textContent = msg;
+        if (!silent) toast(msg);
+        pref.set('syncAt', Date.now());
+        return;
+      }
+      throw new Error('동기화가 충돌했어요. 다시 눌러 주세요');
+    } catch (e) {
+      const m = e.message && !/Failed to fetch|Load failed/.test(e.message) ? e.message : '인터넷에 연결되지 않았어요';
+      if (st) st.textContent = '실패: ' + m;
+      if (!silent) toast('동기화 실패: ' + m);
+    } finally { syncing = false; }
+  }
+  const syncSoon = () => { if (!syncCfg()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(true), 6000); };
+  function openSyncSet() {
+    const c = syncCfg() || {};
+    $('#sy-repo').value = c.repo || ''; $('#sy-token').value = c.token || '';
+    $('#sy-state').textContent = c.repo ? '' : '아직 설정 전';
+    $('#sym').hidden = false;
+  }
+  $('#m-sync').onclick = () => { $('#menu').hidden = true; openSyncSet(); };
+  $('#sy-close').onclick = () => ($('#sym').hidden = true);
+  $('#sy-save').onclick = async () => {
+    const repo = $('#sy-repo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+    const token = $('#sy-token').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) return toast('저장소(이름/저장소명)와 토큰을 입력해 주세요');
+    pref.set('sync', { repo, token });
+    await syncNow(false);
+  };
+  $('#sy-off').onclick = () => { pref.set('sync', null); $('#sy-token').value = ''; $('#sy-state').textContent = '동기화를 껐어요 (기기 안 곡은 그대로)'; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(true); });
+  window.addEventListener('online', () => syncNow(true));
+
+  window.__syncSoon = syncSoon;
+
   /* ---------- 시작 ---------- */
   async function init() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1012,6 +1106,7 @@ E|-3-----3---|-----------|
     if (!(await DB.all()).length && !pref.get('seeded', false)) { await DB.put(SEED); pref.set('seeded', true); }
     await loadList();
     show('lib');
+    syncNow(true);
   }
   init().catch((e) => { console.error(e); toast('저장소를 열 수 없습니다. 사생활 보호 모드인지 확인해 주세요.'); });
   window.__app = { DB, openRead, openEdit };

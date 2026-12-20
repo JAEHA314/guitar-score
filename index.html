@@ -175,9 +175,23 @@
   <div class="card small">
     <button class="btn" id="m-chords">코드폼 관리</button>
     <button class="btn" id="m-pats">주법 관리</button>
+    <button class="btn" id="m-sync">기기 간 동기화 설정</button>
     <button class="btn" id="m-export">전체 백업 파일 저장</button>
     <button class="btn" id="m-restore">백업 파일 복원</button>
     <button class="btn" id="m-close">닫기</button>
+  </div>
+</div>
+
+<div id="sym" class="modal" hidden>
+  <div class="card small">
+    <b>기기 간 동기화 (GitHub 비공개 저장소)</b>
+    <p class="muted s">맥북과 아이패드에 같은 설정을 넣으면 곡·코드폼·주법이 자동으로 맞춰집니다. PDF·이미지 곡은 제외됩니다.</p>
+    <input id="sy-repo" placeholder="저장소 (예: JAEHA314/guitar-score-data)" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input id="sy-token" type="password" placeholder="액세스 토큰 (github_pat_…)" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div id="sy-state" class="muted s"></div>
+    <button class="btn primary" id="sy-save">저장하고 지금 동기화</button>
+    <button class="btn" id="sy-off">동기화 끄기</button>
+    <button class="btn" id="sy-close">닫기</button>
   </div>
 </div>
 
