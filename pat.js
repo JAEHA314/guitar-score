@@ -3,7 +3,6 @@
   const G = window.GS;
   const $ = (s) => document.querySelector(s);
   const el = G.el;
-  const KEY = 'gs.pats';
   const TS = { '4/4': { len: 16, beat: 4, n: 4, d: 4 }, '3/4': { len: 12, beat: 4, n: 3, d: 4 }, '2/4': { len: 8, beat: 4, n: 2, d: 4 }, '6/8': { len: 12, beat: 6, n: 6, d: 8 } };
   const DUR = { 1: '16분', 2: '8분', 3: '점8분', 4: '4분', 6: '점4분', 8: '2분', 12: '점2분', 16: '온' };
   const DURS = [1, 2, 3, 4, 6, 8, 12, 16];
@@ -19,10 +18,6 @@
     { name: '3/4 왈츠', ts: '3/4', steps: [n(4, [0]), n(4, [3, 4, 5]), n(4, [3, 4, 5])] },
     { name: '6/8 아르페지오', ts: '6/8', steps: [[0], [3], [4], [5], [4], [3]].map((r) => n(2, r)) },
   ].map((p, i) => ({ id: 'seed' + i, ...p }));
-  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v; } catch (e) {} return null; };
-  let pats = load();
-  if (!pats) { pats = SEED; localStorage.setItem(KEY, JSON.stringify(pats)); }
-  const persist = () => localStorage.setItem(KEY, JSON.stringify(pats));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const blank = () => ({ id: null, name: '', ts: '4/4', steps: Array.from({ length: 8 }, () => n(2, [])) });
   let cur = blank(), sel = 0;
@@ -162,7 +157,7 @@
     sb.hidden = !(G.fromSong && (p === 'chords' || p === 'pats'));
     if (!sb.hidden) {
       const fs = G.fromSong, tt = `♪ “${fs.title || '새 곡'}”`;
-      $('#srctxt').textContent = fs.newPat ? `${tt} — 주법을 만드는 중 · 저장하면 이 곡의 주법에 자동으로 추가돼요` : fs.patId ? `${tt} — 주법을 고치는 중 · 저장하면 곡으로 돌아가요` : fs.slot ? `${tt} — “${fs.name}” 코드폼을 만드는 중 · 저장하면 이 곡의 “${fs.name}”에 자동으로 연결돼요` : fs.formId ? `${tt} — 코드폼을 고치는 중 · 끝나면 곡으로 돌아가세요` : `${tt} 곡에서 만드는 중 — 저장하면 코드폼 더미에도 쌓여요`;
+      $('#srctxt').textContent = fs.newPat ? `${tt} — 이 곡의 주법을 만드는 중 · 저장하면 이 곡에만 추가돼요` : fs.patId ? `${tt} — 주법을 고치는 중 · 저장하면 곡으로 돌아가요` : fs.slot ? `${tt} — “${fs.name}” 코드폼을 만드는 중 · 저장하면 이 곡의 “${fs.name}”에 자동으로 연결돼요` : fs.formId ? `${tt} — 코드폼을 고치는 중 · 끝나면 곡으로 돌아가세요` : `${tt} 곡에서 만드는 중 — 저장하면 코드폼 더미에도 쌓여요`;
     }
     try { localStorage.setItem('gs.tab', p); } catch (e) {}
   };
@@ -228,13 +223,12 @@
     if (!name) return G.toast('주법 이름을 입력해 주세요');
     if (patLen(cur) !== TS[cur.ts].len) return G.toast('칸 길이 합계를 마디 길이와 맞춰 주세요');
     if (!cur.steps.some((s) => s.k === 's' || s.rows.length)) return G.toast('칠 줄이나 스트럼을 하나 이상 찍어 주세요');
-    const rec = clone({ ...cur, name });
-    const idx = pats.findIndex((p) => p.id === cur.id);
-    if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && G.fromSong) rec.songId = G.fromSong.id; pats.push(rec); } else pats[idx] = rec;
-    persist(); cur = clone(rec); G.toast(`“${name}” 저장했습니다`);
     const fs = G.fromSong;
-    if (fs && (fs.newPat || fs.patId) && G.linkPat) { G.linkPat(fs.id, rec.id); G.go('songs'); return; }
-    show('pats');
+    if (!fs || !fs.id) return G.toast('곡 안에서만 주법을 만들 수 있어요');
+    const rec = clone({ ...cur, name });
+    if (asNew || !rec.id) rec.id = uid();
+    G.savePat(fs.id, rec);
+    cur = clone(rec); G.toast(`“${name}” 저장했습니다`); G.go('songs');
   }
   $('#psave').onclick = () => save(false);
   $('#psaveNew').onclick = () => save(true);
@@ -242,12 +236,13 @@
   $('#pdel').onclick = () => {
     if (!cur.id) return G.toast('저장된 주법이 아니에요');
     if (!confirm(`“${cur.name}” 주법을 삭제할까요?`)) return;
-    pats = pats.filter((p) => p.id !== cur.id); persist(); cur = blank(); sel = 0; $('#pname').value = ''; if (G.fromSong && G.fromSong.id) { G.toast('삭제했습니다'); G.go('songs'); return; } show('pats'); G.toast('삭제했습니다');
+    const fs = G.fromSong; const err = fs && G.delPat ? G.delPat(fs.id, cur.id) : '';
+    if (err) return G.toast(err);
+    cur = blank(); sel = 0; $('#pname').value = ''; G.toast('삭제했습니다'); G.go('songs');
   };
   G.startNewPat = () => { cur = blank(); sel = 0; $('#pname').value = ''; draw(); };
-  G.editPat = (id) => { const q = pats.find((x) => x.id === id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
-  window.GS.pats = () => pats;
-  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.patsRef = () => pats;
+  G.editPat = (id) => { const q = G.getPat && G.getPat(id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
+  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
   show(['songs', 'slist', 'sview'].includes(t0) ? 'slist' : 'chords');
 })();
