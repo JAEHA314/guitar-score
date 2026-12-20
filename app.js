@@ -47,6 +47,7 @@
 
   /* ---------- 다이어그램 그리기 ---------- */
   const X0 = 26, DX = 18, Y0 = 30, DY = 22, ROWS = 5;
+  const VBW = X0 + 5 * DX + 22, VBH = Y0 + ROWS * DY + 14;
   const sx = (i) => X0 + i * DX;
   const sy = (r) => Y0 + r * DY;            // r = 0..ROWS (줄 위치)
   function diagram(f, { edit = false, title = '', notes = false } = {}) {
@@ -56,7 +57,7 @@
     // 프렛선·줄
     for (let r = 0; r <= ROWS; r++) svg.append(el('line', { class: 'ln', x1: sx(0), x2: sx(5), y1: sy(r), y2: sy(r), 'stroke-width': r === 0 && f.base === 1 ? 3.2 : 1 }));
     for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: sx(i), x2: sx(i), y1: sy(0), y2: sy(ROWS), 'stroke-width': 1 }));
-    if (f.base > 1) svg.append(el('text', { x: sx(0) - 9, y: sy(0) + DY / 2 + 4, 'text-anchor': 'end', 'font-size': 11, 'font-style': 'italic' }, String(f.base)));
+    if (f.base > 1 && !edit) svg.append(el('text', { x: sx(0) - 9, y: sy(0) + DY / 2 + 4, 'text-anchor': 'end', 'font-size': 11, 'font-style': 'italic' }, String(f.base)));
     // 바레
     if (f.barre) {
       const r = f.barre.fret - f.base;
@@ -106,7 +107,7 @@
       fillSel($('#bfret'), Array.from({ length: ROWS }, (_, r) => [cur.base + r, `${cur.base + r}프렛`]));
       $('#bfret').value = cur.barre.fret; $('#bfrom').value = cur.barre.from; $('#bto').value = cur.barre.to;
     }
-    $('#board').replaceChildren(diagram(cur, { edit: true, notes: np.show }));
+    $('#bsvg').replaceChildren(diagram(cur, { edit: true, notes: np.show }));
     drawNotes();
     $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
@@ -152,6 +153,7 @@
   const setBase = (e) => {
     const n = Math.round(Number(e.target.value));
     if (!e.target.value || !(n >= 1 && n <= 24)) return;
+    if (n === cur.base) return;
     cur.base = n;
     if (cur.barre && (cur.barre.fret < cur.base || cur.barre.fret >= cur.base + ROWS)) cur.barre.fret = cur.base;
     sync();
@@ -198,5 +200,6 @@
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.__t = { get lib() { return lib; } };
+  { const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / VBH) * 100 + '%'; }
   sync();
 })();
