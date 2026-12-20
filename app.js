@@ -22,7 +22,8 @@
   const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); };
 
   /* 코드폼 데이터: frets[i] = null(비움) | 'x'(뮤트) | 0(개방) | 프렛 번호(절대값) */
-  const blank = () => ({ id: null, name: '', frets: Array(6).fill(null), base: 1, barre: null });
+  const blank = () => ({ id: null, name: '', frets: Array(6).fill(null), fingers: Array(6).fill(null), base: 1, barre: null });
+  const norm = (f) => { const c = JSON.parse(JSON.stringify(f)); if (!Array.isArray(c.fingers)) c.fingers = Array(6).fill(null); return c; };
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
   const persist = (a) => localStorage.setItem(KEY, JSON.stringify(a));
   let lib = load();
@@ -32,7 +33,7 @@
   const OPEN = [40, 45, 50, 55, 59, 64];                 // E2 A2 D3 G3 B3 E4 (MIDI)
   const NAMES = { sharp: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], flat: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] };
   const KOR = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
-  const np = (() => { try { return { show: true, acc: 'sharp', lang: 'en', ...JSON.parse(localStorage.getItem('gs.notes')) }; } catch (e) { return { show: true, acc: 'sharp', lang: 'en' }; } })();
+  const np = (() => { try { return { show: true, fing: true, acc: 'sharp', lang: 'en', ...JSON.parse(localStorage.getItem('gs.notes')) }; } catch (e) { return { show: true, fing: true, acc: 'sharp', lang: 'en' }; } })();
   const noteName = (p) => {
     const n = NAMES[np.acc][p % 12];
     return np.lang === 'ko' ? KOR[n[0]] + n.slice(1) : n;
@@ -47,11 +48,19 @@
 
   /* ---------- 다이어그램 그리기 ---------- */
   const X0 = 26, DX = 18, Y0 = 42, DY = 22, ROWS = 5;
-  const VBW = X0 + 5 * DX + 22, VBH = Y0 + ROWS * DY + 14;
+  const VBW = X0 + 5 * DX + 22;
   const sx = (i) => X0 + i * DX;
   const sy = (r) => Y0 + r * DY;            // r = 0..ROWS (줄 위치)
-  function diagram(f, { edit = false, title = '', notes = false } = {}) {
-    const W = X0 + 5 * DX + 22, H = Y0 + ROWS * DY + 14;
+  const vbH = (edit, fing) => sy(ROWS) + (edit ? (fing ? 34 : 20) : (fing ? 20 : 10));
+  // 손가락 번호: 직접 적은 값, 없으면 바레가 덮는 줄은 바레 손가락(기본 1)
+  const effFinger = (f, i) => {
+    const v = f.fingers && f.fingers[i];
+    if (v) return v;
+    if (f.barre && i >= f.barre.from && i <= f.barre.to && effFret(f, i) === f.barre.fret) return f.barre.finger || 1;
+    return null;
+  };
+  function diagram(f, { edit = false, title = '', notes = false, fingers = false } = {}) {
+    const W = VBW, H = vbH(edit, fingers);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cd' });
     if (title) svg.append(el('text', { x: W / 2, y: 14, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700 }, title));
     // 프렛선·줄
@@ -84,11 +93,17 @@
         svg.append(el('text', { class: 'dl', x: sx(i), y: sy(r) + DY / 2 + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700 }, noteName(ps[i])));
       });
     }
+    if (fingers) {
+      f.frets.forEach((_, i) => {
+        const fg = effFinger(f, i);
+        if (fg && typeof effFret(f, i) === 'number' && effFret(f, i) > 0) svg.append(el('text', { x: sx(i), y: sy(ROWS) + 14, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, 'font-family': '-apple-system,system-ui,sans-serif' }, String(fg)));
+      });
+    }
     if (edit) {
       for (let i = 0; i < 6; i++) {
         const t = el('rect', { class: 'hit', x: sx(i) - DX / 2, y: Y0 - 26, width: DX, height: 22, 'data-s': i, 'data-r': -1 }); svg.append(t);
         for (let r = 0; r < ROWS; r++) svg.append(el('rect', { class: 'hit', x: sx(i) - DX / 2, y: sy(r), width: DX, height: DY, 'data-s': i, 'data-r': r }));
-        svg.append(el('text', { x: sx(i), y: sy(ROWS) + 12, 'text-anchor': 'middle', 'font-size': 9, opacity: .55 }, STR[i]));
+        svg.append(el('text', { x: sx(i), y: sy(ROWS) + (fingers ? 29 : 14), 'text-anchor': 'middle', 'font-size': 9, opacity: .55 }, STR[i]));
       }
     }
     return svg;
@@ -99,6 +114,11 @@
     fillSel($('#bfrom'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
   fillSel($('#bto'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
 
+  function place() {
+    const H = vbH(true, np.fing);
+    $('#name').style.top = (12 / H) * 100 + '%';
+    const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / H) * 100 + '%';
+  }
   function sync() {
     if (document.activeElement !== $('#name')) $('#name').value = cur.name;
     if (document.activeElement !== $('#base')) $('#base').value = cur.base;
@@ -108,7 +128,9 @@
       fillSel($('#bfret'), Array.from({ length: ROWS }, (_, r) => [cur.base + r, `${cur.base + r}프렛`]));
       $('#bfret').value = cur.barre.fret; $('#bfrom').value = cur.barre.from; $('#bto').value = cur.barre.to;
     }
-    $('#bsvg').replaceChildren(diagram(cur, { edit: true, notes: np.show }));
+    $('#bsvg').replaceChildren(diagram(cur, { edit: true, notes: np.show, fingers: np.fing }));
+    place();
+    $('#mdot').classList.toggle('on', !fmode); $('#mfin').classList.toggle('on', fmode);
     $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
   }
@@ -117,8 +139,8 @@
     if (!lib.length) { $('#list').innerHTML = '<span class="empty">아직 없어요. 왼쪽에서 만들어 저장해 보세요.</span>'; return; }
     $('#list').replaceChildren(...lib.map((f) => {
       const d = document.createElement('div'); d.className = 'cardc' + (f.id === cur.id ? ' on' : '');
-      d.append(diagram(f, { title: f.name || '(이름 없음)', notes: np.show }));
-      d.onclick = () => { cur = JSON.parse(JSON.stringify(f)); sync(); };
+      d.append(diagram(f, { title: f.name || '(이름 없음)', notes: np.show, fingers: np.fing }));
+      d.onclick = () => { cur = norm(f); sync(); };
       return d;
     }));
   }
@@ -126,6 +148,13 @@
   $('#board').addEventListener('click', (e) => {
     const t = e.target.closest('.hit'); if (!t) return;
     const i = Number(t.dataset.s), r = Number(t.dataset.r);
+    if (fmode) {                                   // 손가락 번호 입력: 점을 누를 때마다 비움→1→2→3→4→비움
+      if (r < 0 || effFret(cur, i) !== cur.base + r) return toast('손가락 번호는 점이 찍힌 칸에서 정해요');
+      const v = cur.fingers[i];
+      cur.fingers[i] = v === null || v === undefined ? 1 : v >= 4 ? null : v + 1;
+      if (!np.fing) { np.fing = true; saveNp(); $('#fshow').checked = true; }
+      return sync();
+    }
     if (r < 0) {                                   // 위쪽 표시: 비움 → × → ○ → 비움
       const v = cur.frets[i];
       cur.frets[i] = v === null ? 'x' : v === 'x' ? 0 : null;
@@ -133,6 +162,7 @@
       const fret = cur.base + r;
       cur.frets[i] = cur.frets[i] === fret ? null : fret;
     }
+    if (typeof cur.frets[i] !== 'number' || cur.frets[i] === 0) cur.fingers[i] = null;
     sync();
   });
   $('#name').addEventListener('input', (e) => { cur.name = e.target.value; drawList(); });
@@ -190,14 +220,16 @@
     themeBtn();
   };
   themeBtn();
+  let fmode = false;
   const saveNp = () => localStorage.setItem('gs.notes', JSON.stringify(np));
+  $('#fshow').checked = np.fing; $('#fshow').onchange = (e) => { np.fing = e.target.checked; saveNp(); sync(); };
+  $('#mdot').onclick = () => { fmode = false; sync(); };
+  $('#mfin').onclick = () => { fmode = true; sync(); };
   $('#nshow').checked = np.show; $('#nacc').value = np.acc; $('#nlang').value = np.lang;
   $('#nshow').onchange = (e) => { np.show = e.target.checked; saveNp(); sync(); };
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.GS = { effFret, getChords: () => lib, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
-  { const nm = $('#name'); nm.style.top = (12 / VBH) * 100 + '%'; }
-  { const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / VBH) * 100 + '%'; }
   sync();
 })();

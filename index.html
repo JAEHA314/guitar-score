@@ -5,15 +5,17 @@
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
-<link rel="stylesheet" href="style.css?v=20261221h">
+<link rel="stylesheet" href="style.css?v=20261221i">
 </head>
 <body>
 <header><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드폼</button><button data-p="pats">주법</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
 <main id="p-chords">
   <section class="edit">
     <div id="board"><div class="bw"><input id="name" type="text" placeholder="C" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
+    <div class="row opts"><span class="seg"><button id="mdot" class="on">점 찍기</button><button id="mfin">손가락 번호</button></span></div>
     <div class="row opts" id="nopts">
       <label class="chk"><input type="checkbox" id="nshow"> 음 이름 표시</label>
+      <label class="chk"><input type="checkbox" id="fshow"> 손가락 번호 표시</label>
       <label><select id="nlang"><option value="en">C D E</option><option value="ko">도 레 미</option></select></label>
       <label><select id="nacc"><option value="sharp">샵(#)</option><option value="flat">플랫(♭)</option></select></label>
     </div>
@@ -62,7 +64,7 @@
 </main>
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221h"></script>
-<script src="pat.js?v=20261221h"></script>
+<script src="app.js?v=20261221i"></script>
+<script src="pat.js?v=20261221i"></script>
 </body>
 </html>

@@ -71,3 +71,4 @@ header{flex-wrap:wrap}
 svg .bg{fill:var(--bg)}
 svg .fn{font-family:-apple-system,system-ui,sans-serif;font-weight:700}
 .hint{color:var(--mut);font-size:13px}
+.seg{display:flex;background:var(--sub);padding:3px;border-radius:999px;border:1px solid var(--line)}.seg button{border:0;background:transparent;padding:7px 16px;border-radius:999px}.seg button.on{background:var(--ink);color:var(--bg)}
