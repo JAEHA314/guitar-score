@@ -168,12 +168,38 @@
   }
   let cq = '';
   const matchQ = (q, hay) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.toLowerCase().includes(t));
-  const shown = () => lib.filter((f) => matchQ(cq, f.name || ''));
+  // 코드 종류(마이너, 7 …)로 묶기
+  const QS = ['메이저', '마이너', '7', 'maj7', 'm7', 'sus', 'dim', 'aug', 'add·6', '슬래시', '기타'];
+  function quality(name) {
+    const n = (name || '').trim(); if (n.includes('/')) return '슬래시';
+    const s = n.replace(/^[A-Ga-g][#b♯♭]?/, '');
+    if (s === '') return '메이저';
+    if (/^(m|min|-)$/.test(s)) return '마이너';
+    if (/^(dim|°|o|m7b5|m7♭5|ø)/.test(s)) return 'dim';
+    if (/^(aug|\+)/.test(s)) return 'aug';
+    if (/sus/.test(s)) return 'sus';
+    if (/^(maj|M|Δ)/.test(s)) return 'maj7';
+    if (/^(m|min|-)(7|9|11|13)/.test(s)) return 'm7';
+    if (/^(7|9|11|13)/.test(s)) return '7';
+    if (/^(add|6|m6|madd|m\(add|69)/.test(s)) return 'add·6';
+    return '기타';
+  }
+  let qf = 'all';
+  const shown = () => lib.filter((f) => (qf === 'all' || quality(f.name) === qf) && matchQ(cq, f.name || ''));
+  function drawQual() {
+    const bar = $('#cqbar'); bar.replaceChildren();
+    const cnt = {}; new Set(lib.map((f) => f.name || '(이름 없음)')).forEach((n) => { const q = quality(n); cnt[q] = (cnt[q] || 0) + 1; });
+    const chip = (v, t) => { const b = document.createElement('button'); b.textContent = t; b.className = 'gchip' + (qf === v ? ' on' : ''); b.onclick = () => { qf = v; drawList(); }; bar.append(b); };
+    if (qf !== 'all' && !cnt[qf]) qf = 'all';
+    chip('all', `전체 ${Object.values(cnt).reduce((x, y) => x + y, 0)}`);
+    QS.forEach((q) => { if (cnt[q]) chip(q, `${q} ${cnt[q]}`); });
+  }
   let openName = null;
   const maxFret = (f) => Math.max(0, ...f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? v : 0; }));
   const rank = (f, i) => (f.main ? -1000 : 0) + (f.barre ? 100 : 0) + maxFret(f) + i / 1000;
   const groupLib = (items) => { const m = new Map(); items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }); return [...m.keys()].sort((x, y) => x.localeCompare(y)).map((k) => ({ name: k, forms: m.get(k).map((f) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]) })); };
   function drawList() {
+    drawQual();
     const items = shown();
     const byName = new Map();
     items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(f); });
