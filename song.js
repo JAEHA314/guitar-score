@@ -460,6 +460,34 @@
   }
   const goTab = (t) => { stab = t; applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
+  // ---- 마디 목록 단축키: ⌘/Ctrl+C 복사, ⌘/Ctrl+V 붙여넣기, Backspace/Delete 삭제 ----
+  let barClip = null;
+  document.addEventListener('keydown', (e) => {
+    if (!cur || $('#p-songs').hidden || stab !== 'b' || !cur.bars) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+    if (!cur.bars.length && k !== 'v') return;
+    if (mod && k === 'c') {
+      e.preventDefault(); const pk = picked();
+      barClip = { song: cur.id, bars: pk.map((i) => { const b = clone(cur.bars[i]); b._cn = (chordOf(b.chord) || {}).name; b._cn2 = b.chord2 ? (chordOf(b.chord2) || {}).name : null; b._pn = (patOf(b.pat) || {}).name; return b; }) };
+      G.toast(`마디 ${pk.length}개를 복사했어요`);
+    } else if (mod && k === 'v') {
+      if (!barClip || !barClip.bars.length) return; e.preventDefault();
+      const slotFor = (id, name) => { if (cur.cset.some((s) => s.id === id)) return id; const m = cur.cset.find((s) => s.name === name); if (m) return m.id; if (!name) return id; const n = { id: uid(), name, form: null }; cur.cset.push(n); return n.id; };
+      const news = barClip.bars.map((o) => {
+        const b = clone(o);
+        b.chord = slotFor(b.chord, b._cn); if (b.chord2) b.chord2 = slotFor(b.chord2, b._cn2);
+        if (!cur.pats.some((p) => p.id === b.pat)) { const m = cur.pats.find((p) => p.name === b._pn); b.pat = m ? m.id : (cur.defPat || (cur.pats[0] || {}).id); }
+        delete b._cn; delete b._cn2; delete b._pn; return b;
+      });
+      const at = cur.bars.length ? picked()[picked().length - 1] + 1 : 0;
+      cur.bars.splice(at, 0, ...news); msel = new Set(news.map((_, i) => at + i)); sel = at; anc = at; render(); G.toast(`마디 ${news.length}개를 붙여 넣었어요`);
+    } else if (!mod && (e.key === 'Backspace' || e.key === 'Delete')) {
+      e.preventDefault(); const pk = picked(), s = new Set(pk);
+      cur.bars = cur.bars.filter((_, i) => !s.has(i)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); G.toast(`마디 ${pk.length}개를 지웠어요`);
+    }
+  });
   $('#lybtn').onclick = () => { lbOpen = !lbOpen; drawLBulk(); };
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; msel.clear(); render(); } };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
