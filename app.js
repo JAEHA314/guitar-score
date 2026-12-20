@@ -200,6 +200,7 @@
   const groupLib = (items) => { const m = new Map(); items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }); return [...m.keys()].sort((x, y) => x.localeCompare(y)).map((k) => ({ name: k, forms: m.get(k).map((f) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]) })); };
   function drawList() {
     drawQual();
+    document.querySelectorAll('#llbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
     const items = shown();
     const byName = new Map();
     items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(f); });
@@ -318,6 +319,7 @@
   $('#mdot').onclick = () => { fmode = false; sync(); };
   $('#mfin').onclick = () => { fmode = true; sync(); };
   document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); })); $('#nacc').value = np.acc; $('#nlang').value = np.lang;
+  document.querySelectorAll('#llbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); }));
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.GS = {
