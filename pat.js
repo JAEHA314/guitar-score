@@ -4,6 +4,25 @@
   const $ = (s) => document.querySelector(s);
   const el = G.el;
   const TS = { '4/4': { len: 16, beat: 4, n: 4, d: 4 }, '3/4': { len: 12, beat: 4, n: 3, d: 4 }, '2/4': { len: 8, beat: 4, n: 2, d: 4 }, '6/8': { len: 12, beat: 6, n: 6, d: 8 } };
+  // 음표 모양 아이콘 (u: 16분음표 단위 길이, rest: 쉼표 여부)
+  const SV = 'http://www.w3.org/2000/svg';
+  function durIcon(u, rest) {
+    const s = document.createElementNS(SV, 'svg'); s.setAttribute('viewBox', '0 0 26 28'); s.setAttribute('class', 'dicon'); s.setAttribute('aria-hidden', 'true');
+    const add = (tag, a) => { const e = document.createElementNS(SV, tag); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); s.append(e); return e; };
+    if (rest) {
+      add('path', { d: 'M10 3 L16 10 L10 15 L16 21 Q11 20 11 24 Q11 26 14 26', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      return s;
+    }
+    const hollow = u >= 8, whole = u === 16, dot = [3, 6, 12].includes(u);
+    add('ellipse', { cx: whole ? 12 : 9, cy: 22, rx: whole ? 6.2 : 5, ry: whole ? 4 : 3.6, transform: whole ? '' : 'rotate(-22 9 22)', fill: hollow ? 'none' : 'currentColor', stroke: 'currentColor', 'stroke-width': hollow ? 2 : 0 });
+    if (!whole) {
+      add('line', { x1: 13.4, y1: 20.5, x2: 13.4, y2: 4, stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' });
+      const flags = u === 1 ? 2 : u === 2 || u === 3 ? 1 : 0;
+      for (let k = 0; k < flags; k++) add('path', { d: `M13.4 ${4 + k * 5.5} Q21 ${8 + k * 5.5} 19 ${15 + k * 5.5}`, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' });
+    }
+    if (dot) add('circle', { cx: whole ? 21 : 19.5, cy: 22, r: 1.9, fill: 'currentColor' });
+    return s;
+  }
   const DUR = { 1: '16분', 2: '8분', 3: '점8분', 4: '4분', 6: '점4분', 8: '2분', 12: '점2분', 16: '온' };
   const DURS = [1, 2, 3, 4, 6, 8, 12, 16];
   const ROWS = ['저음', '2저음', '4번줄', '3번줄', '2번줄', '1번줄'];
@@ -178,9 +197,9 @@
   function draw() {
     const g = $('#pgrid'); g.replaceChildren();
     const tr = () => document.createElement('tr');
-    const td = (txt, cls, fn) => { const c = document.createElement('td'); c.textContent = txt; if (cls) c.className = cls; if (fn) c.onclick = fn; return c; };
+    const td = (txt, cls, fn) => { const c = document.createElement('td'); if (txt instanceof Node) c.append(txt); else c.textContent = txt; if (cls) c.className = cls; if (fn) c.onclick = fn; return c; };
     const r0 = tr(); r0.append(td('길이', 'nm'));
-    cur.steps.forEach((s, i) => r0.append(td((s.k === 'r' ? '쉼 ' : '') + DUR[s.u], 'hd' + (i === sel ? ' sel' : ''), () => { sel = i; draw(); })));
+    cur.steps.forEach((s, i) => r0.append(td(durIcon(s.u, s.k === 'r'), 'hd' + (i === sel ? ' sel' : ''), () => { sel = i; draw(); })));
     g.append(r0);
     const r1 = tr(); r1.append(td('스트럼', 'nm'));
     cur.steps.forEach((s) => r1.append(td(s.k === 's' ? (s.dir === 'U' ? '↑' : '↓') : '', s.k === 's' ? 'on' : '', () => {
@@ -201,10 +220,10 @@
       g.append(row);
     });
     const s = cur.steps[sel];
-    const btn = (txt, fn, cls = '') => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.onclick = fn; return b; };
+    const btn = (txt, fn, cls = '', title = '') => { const b = document.createElement('button'); if (txt instanceof Node) { b.append(txt); b.classList.add('ico'); } else b.textContent = txt; if (cls) b.classList.add(...cls.split(' ')); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = fn; return b; };
     const lab = document.createElement('span'); lab.className = 'hint'; lab.textContent = `${sel + 1}번째 칸 길이`;
-    $('#pctl').replaceChildren(lab, ...DURS.map((u) => btn(DUR[u], () => { s.u = u; draw(); }, s.u === u && s.k !== 'r' ? 'on' : '')),
-      btn('쉼표', () => { s.k = s.k === 'r' ? 'n' : 'r'; delete s.dir; s.rows = []; draw(); }, s.k === 'r' ? 'on' : ''),
+    $('#pctl').replaceChildren(lab, ...DURS.map((u) => btn(durIcon(u), () => { s.u = u; draw(); }, s.u === u && s.k !== 'r' ? 'on' : '', DUR[u])),
+      btn(durIcon(4, true),  () => { s.k = s.k === 'r' ? 'n' : 'r'; delete s.dir; s.rows = []; draw(); }, s.k === 'r' ? 'on' : '', '쉼표'),
       btn('＋ 칸 추가', () => { cur.steps.splice(sel + 1, 0, n(s.u, [])); sel++; draw(); }),
       btn('⧉ 복제', () => { cur.steps.splice(sel + 1, 0, clone(s)); sel++; draw(); }),
       btn('칸 삭제', () => { if (cur.steps.length > 1) { cur.steps.splice(sel, 1); sel = Math.min(sel, cur.steps.length - 1); draw(); } }));
@@ -242,7 +261,7 @@
   };
   G.startNewPat = () => { cur = blank(); sel = 0; $('#pname').value = ''; draw(); };
   G.editPat = (id) => { const q = G.getPat && G.getPat(id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
-  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
+  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.durIcon = durIcon; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
   show(['songs', 'slist', 'sview'].includes(t0) ? 'slist' : 'chords');
 })();

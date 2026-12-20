@@ -198,3 +198,12 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 #rdbtn.on{background:var(--ink);color:var(--bg)}
 
 #spv.on{background:var(--ink);color:var(--bg)}
+
+/* 음표 아이콘 */
+.dicon{width:20px;height:24px;display:block;margin:0 auto;fill:currentColor}
+#pctl button.ico{padding:6px 10px;min-width:44px}
+#pctl .dicon{width:22px;height:26px}
+#pgrid td.hd{padding:2px 4px}
+#pgrid td.hd .dicon{width:18px;height:22px}
+.cell .dicon{width:16px;height:20px;margin-top:2px}
+#pprev{max-width:540px}

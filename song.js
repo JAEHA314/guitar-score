@@ -264,7 +264,7 @@
       pat.steps.forEach((st, k) => {
         const txt = st.k === 's' ? (st.dir === 'U' ? '↑' : '↓') : st.k === 'r' || !st.rows.length ? '쉼' : st.rows.map((r) => G.ROWS[r].replace('번줄', '')).join('·');
         const cell = mk('button', 'cell ' + (k >= cs ? 'two' : 'one') + (k === cs && b.chord2 ? ' at' : ''));
-        cell.append(mk('b', '', txt), mk('small', '', G.DUR[st.u]));
+        cell.append(mk('b', '', txt)); const di = G.durIcon(st.u, st.k === 'r'); cell.append(di);
         cell.onclick = () => {
           if (k === 0) return G.toast('첫 칸은 앞 코드예요. 두 번째 칸부터 고를 수 있어요');
           if (b.chord2 && k === cs) { delete b.chord2; delete b.split; }
