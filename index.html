@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>기타 코드폼</title>
-<link rel="stylesheet" href="style.css?v=20261221g">
+<title>기타 코드폼·주법</title>
+<link rel="stylesheet" href="style.css?v=20261221h">
 </head>
 <body>
-<header><h1>기타 코드폼</h1><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
-<main>
+<header><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드폼</button><button data-p="pats">주법</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
+<main id="p-chords">
   <section class="edit">
     <div id="board"><div class="bw"><input id="name" type="text" placeholder="C" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
     <div class="row opts" id="nopts">
@@ -37,8 +37,32 @@
     <div id="list"></div>
   </section>
 </main>
+<main id="p-pats" hidden>
+  <section class="edit">
+    <div class="row">
+      <input id="pname" placeholder="주법 이름 (예: 8비트 아르페지오)" autocomplete="off">
+      <select id="pts"></select>
+    </div>
+    <div class="gridwrap"><table id="pgrid"></table></div>
+    <div class="row" id="pctl"></div>
+    <div id="psum" class="hint"></div>
+    <div class="row opts"><label>미리보기 코드 <select id="pchord"></select></label></div>
+    <div id="pprev"></div>
+    <div class="row btns">
+      <button id="psave" class="primary">저장</button>
+      <button id="psaveNew">새 주법으로 저장</button>
+      <button id="pclear">새로 만들기</button>
+      <button id="pdel" class="danger">삭제</button>
+    </div>
+  </section>
+  <section class="lib">
+    <h2>저장한 주법 <small id="pcount"></small></h2>
+    <div id="plist"></div>
+  </section>
+</main>
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221g"></script>
+<script src="app.js?v=20261221h"></script>
+<script src="pat.js?v=20261221h"></script>
 </body>
 </html>

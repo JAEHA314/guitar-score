@@ -195,6 +195,7 @@
   $('#nshow').onchange = (e) => { np.show = e.target.checked; saveNp(); sync(); };
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
+  window.GS = { effFret, getChords: () => lib, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   { const nm = $('#name'); nm.style.top = (12 / VBH) * 100 + '%'; }
   { const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / VBH) * 100 + '%'; }

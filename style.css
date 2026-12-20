@@ -49,3 +49,25 @@ svg .dl{fill:var(--card);pointer-events:none}
 #theme{margin-left:auto;padding:8px 14px;border-radius:999px;font-size:14px}
 #name{position:absolute;left:50%;transform:translate(-50%,-50%);width:92%;padding:0;margin:0;text-align:center;font:700 22px Georgia,"Times New Roman",serif;color:var(--ink);background:transparent!important;border:0!important;border-radius:0;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none;z-index:2}
 #name::placeholder{color:var(--mut);font-weight:400}
+
+header{flex-wrap:wrap}
+#tabs{display:flex;gap:4px;background:var(--sub);padding:3px;border-radius:999px}
+#tabs button{border:0;background:transparent;padding:6px 16px;border-radius:999px;font-size:15px}
+#tabs button.on{background:var(--ink);color:var(--bg)}
+.gridwrap{overflow-x:auto;margin:6px 0}
+#pgrid{border-collapse:separate;border-spacing:3px;margin:auto}
+#pgrid td{min-width:38px;height:34px;text-align:center;border-radius:8px;background:var(--sub);border:1px solid var(--line);cursor:pointer;font-size:14px;user-select:none}
+#pgrid td.nm{background:transparent;border:0;color:var(--mut);font-size:12px;min-width:52px;cursor:default;text-align:right;padding-right:4px}
+#pgrid td.hd{font-weight:700;font-size:13px}
+#pgrid td.hd.sel{outline:2px solid var(--accent)}
+#pgrid td.on{background:var(--ink);color:var(--bg)}
+#pgrid td.dis{opacity:.45}
+#pctl button.on{background:var(--ink);color:var(--bg)}
+#pprev svg,.pcard svg{width:100%;height:auto;display:block}
+#plist{display:grid;gap:12px}
+.pcard{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--sub);cursor:pointer}
+.pcard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pcard b{font-size:14px}.pcard small{margin-left:6px}
+svg .bg{fill:var(--bg)}
+svg .fn{font-family:-apple-system,system-ui,sans-serif;font-weight:700}
+.hint{color:var(--mut);font-size:13px}
