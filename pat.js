@@ -50,6 +50,7 @@
     const snd = sounding(f);
     if (s.k === 'r' || !snd.length) return [];
     const fr = (i) => G.effFret(f, i);
+    if (s.k === 'l') return snd.map((i) => ({ str: i, fret: fr(i) }));
     if (s.k === 's') return (s.dir === 'U' ? snd.filter((i) => i >= 2) : snd).map((i) => ({ str: i, fret: fr(i) }));
     const m = new Map();
     for (const r of s.rows) {
@@ -122,10 +123,12 @@
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
       }
       const BY = STEM0 + 30;
-      for (const it of items) { // 롤 코드: 물결 화살표 + 숫자 묶음 타원
-        if (!it.s.roll || it.s.k !== 'n' || it.notes.length < 2) continue;
-        const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6, ax = it.x - 15, up = it.s.roll === 'U';
-        svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
+      for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
+        if (!it.notes.length) continue;
+        const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6;
+        if (it.s.u >= 8) svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
+        if (!(it.s.k === 'l' || it.s.roll) || it.notes.length < 2) continue;
+        const ax = it.x - (it.s.u >= 8 ? 15 : 11), up = (it.s.k === 'l' ? it.s.dir : it.s.roll) === 'U';
         const n = Math.max(1, Math.round((y2 - y1) / 6)), seg = (y2 - y1) / n; let d = `M${ax} ${y1}`;
         for (let q = 0; q < n; q++) d += ` q${q % 2 ? -2.6 : 2.6} ${seg / 2} 0 ${seg}`;
         svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));
@@ -250,9 +253,9 @@
     })));
     g.append(r1);
     const rr = tr(); rr.append(td('롤 코드', 'nm'));
-    cur.steps.forEach((s) => rr.append(td(s.roll ? (s.roll === 'U' ? '↑' : '↓') : '', (s.roll ? 'on' : '') + (s.k !== 'n' ? ' dis' : ''), () => {
-      if (s.k !== 'n') return;
-      s.roll = !s.roll ? 'U' : s.roll === 'U' ? 'D' : undefined; if (!s.roll) delete s.roll; draw();
+    cur.steps.forEach((s) => rr.append(td(s.k === 'l' ? (s.dir === 'U' ? '↑' : '↓') : '', s.k === 'l' ? 'on' : '', () => {
+      if (s.k !== 'l') { s.k = 'l'; s.dir = 'U'; s.rows = []; delete s.roll; } else if (s.dir === 'U') s.dir = 'D'; else { s.k = 'n'; delete s.dir; }
+      draw();
     })));
     g.append(rr);
     ROWS.forEach((nm, r) => {
@@ -289,7 +292,7 @@
     const name = cur.name.trim();
     if (!name) return G.toast('주법 이름을 입력해 주세요');
     if (patLen(cur) !== TS[cur.ts].len) return G.toast('칸 길이 합계를 마디 길이와 맞춰 주세요');
-    if (!cur.steps.some((s) => s.k === 's' || s.rows.length)) return G.toast('칠 줄이나 스트럼을 하나 이상 찍어 주세요');
+    if (!cur.steps.some((s) => s.k === 's' || s.k === 'l' || s.rows.length)) return G.toast('칠 줄, 스트럼, 롤 코드를 하나 이상 찍어 주세요');
     const fs = G.fromSong;
     if (!fs || !fs.id) return G.toast('곡 안에서만 주법을 만들 수 있어요');
     const rec = clone({ ...cur, name });
