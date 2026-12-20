@@ -65,11 +65,10 @@
   const lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.6 : 1.05), 0) * 14 + 10;
   function barScale(bar) {
     if (!bar.ly || !bar.p) return 1;
-    let f = 1, t = 0, prev = null;
-    bar.p.steps.forEach((s, k) => {
-      const w = bar.ly[k];
-      if (w) { const cw = lyW(w); if (prev) f = Math.max(f, ((prev.w + cw) / 2) / ((t - prev.t) * UX)); prev = { t, w: cw }; }
-      t += s.u;
+    let f = 1, prev = null;
+    bar.ly.forEach((w, t) => {
+      if (!w) return; const cw = lyW(w);
+      if (prev) f = Math.max(f, ((prev.w + cw) / 2) / ((t - prev.t) * UX)); prev = { t, w: cw };
     });
     if (prev) f = Math.max(f, (prev.w / 2 + 6) / ((TS[bar.p.ts].len - prev.t) * UX + 6));
     return Math.min(f, 3);
@@ -157,12 +156,12 @@
         i = j;
       }
       const gb = { no: bar.no, slots: [] }; geo.push(gb);
-      items.forEach((it, k) => {
-        if (it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length)) return;
-        gb.slots.push({ k, x: it.x, w: it.s.u * UX * scl[b] });
-        const w = bar.ly && bar.ly[k];
-        if (w && !edit) { svg.append(el('text', { x: it.x, y: H - 9, 'font-size': 14, 'text-anchor': 'middle', class: 'lyr' }, w)); }
-      });
+      const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
+      for (let tt = 0; tt < t.len; tt++) {
+        gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
+        const w = bar.ly && bar.ly[tt];
+        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': 14, 'text-anchor': 'middle', class: 'lyr' }, w));
+      }
       bx += barW;
     });
     let Hf = H;

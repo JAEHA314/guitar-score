@@ -243,13 +243,16 @@
   let labOpen = false, dragIdx = null, lbOpen = false, lyDrag = false, lyStart = null, lyR = null;
   let lyPending = false;
   document.addEventListener('focusout', (e) => { if (!lyPending) return; const n = e.relatedTarget; if (n && n.classList && n.classList.contains('lyov')) return; lyPending = false; setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('lyov')) drawPrev(); }, 0); });
+  // 다음/이전 '음표 위치' 칸 (음표 사이 칸은 직접 클릭해서 입력)
+  const lyNext = (i, n) => { const a = lyAll(), k = a.indexOf(i); return a.slice(k + 1).filter((x) => x.dataset.note).slice(0, n); };
+  const lyPrev = (i) => { const a = lyAll(), k = a.indexOf(i); return a.slice(0, k).reverse().find((x) => x.dataset.note); };
   const lyAll = () => [...document.querySelectorAll('#sprev .lyov')];
   function lyClear() { lyR = null; lyAll().forEach((x) => x.classList.remove('lysel')); const sp = $('#sprev'); if (sp) sp.classList.remove('ranging'); }
   function lySetRange(a, b) {
     lyR = [a, b]; lyAll().forEach((x, k) => x.classList.toggle('lysel', k >= a && k <= b)); $('#sprev').classList.add('ranging');
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const s = window.getSelection(); if (s) s.removeAllRanges();
   }
-  const lyCopyText = () => lyAll().slice(lyR[0], lyR[1] + 1).map((x) => x.value.trim() || '_').join(' ');
+  const lyCopyText = () => lyAll().slice(lyR[0], lyR[1] + 1).map((x) => x.value.trim()).filter(Boolean).join(' ');
   document.addEventListener('mousedown', (e) => {
     lyClear(); const t = e.target; const inp = t.classList && t.classList.contains('lyov');
     lyDrag = !!(inp || (t.closest && t.closest('.lyedit'))); lyStart = inp ? t : null;
@@ -269,8 +272,8 @@
   });
   document.addEventListener('paste', (e) => {
     if (!lyR) return; const txt = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (!txt.trim()) return; e.preventDefault();
-    const ws = txt.trim().split(/\s+/), a = lyAll(), s0 = lyR[0];
-    ws.forEach((x, n) => { if (a[s0 + n]) a[s0 + n]._set(x === '_' ? '' : x); }); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast('가사를 붙여 넣었어요');
+    const ws = txt.trim().split(/\s+/), a = lyAll(), s0 = lyR[0], ns = a.filter((x, k) => k >= s0 && x.dataset.note);
+    ws.forEach((x, n) => { if (ns[n]) ns[n]._set(x === '_' ? '' : x); }); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast('가사를 붙여 넣었어요');
   });
   const picked = () => { const a = [...msel].filter((i) => i < cur.bars.length).sort((x, y) => x - y); return a.length ? a : [Math.min(sel, cur.bars.length - 1)]; };
   function moveBars(idxs, t) { // t: 끼워 넣을 위치(원래 배열 기준, 그 앞에 삽입)
@@ -372,10 +375,15 @@
     ctl.append(head, sec);
   }
   let vdia = false; try { vdia = localStorage.getItem('gs.vdia') === '1'; } catch (e) { /* noop */ }
-  const lySlots = (p) => p.steps.map((s, k) => (s.k === 'r' || (s.k === 'n' && !s.rows.length) ? -1 : k)).filter((k) => k >= 0);
   function lyFix(b, p) {
-    if (!b.ly && b.lyric) { const w = b.lyric.split(/\s+/).filter(Boolean), sl = lySlots(p); b.ly = []; w.forEach((x, i) => { if (i < sl.length) b.ly[sl[i]] = x; }); }
-    delete b.lyric; return b.ly || null;
+    if (b.lyv === 2) { delete b.lyric; return b.ly || null; }
+    const ts = []; let t = 0; p.steps.forEach((s) => { ts.push(t); t += s.u; });
+    if (!b.ly && b.lyric) {
+      const w = b.lyric.split(/\s+/).filter(Boolean), sl = p.steps.map((s, k) => (s.k === 'r' || (s.k === 'n' && !s.rows.length) ? -1 : k)).filter((k) => k >= 0);
+      b.ly = []; w.forEach((x, i) => { if (i < sl.length) b.ly[sl[i]] = x; });
+    }
+    if (b.ly) { const n = []; b.ly.forEach((w, k) => { if (w && ts[k] !== undefined) n[ts[k]] = w; }); b.ly = n; }
+    b.lyv = 2; delete b.lyric; return b.ly || null;
   }
   const lyText = (b) => (b.ly || []).filter(Boolean).join(' ');
   function drawPrev(target, mini) {
@@ -404,12 +412,12 @@
         gm.bars.forEach((r) => {
           const bar = cur.bars[r.no - 1];
           r.slots.forEach((sl) => {
-            const i = mk('input', 'lyov'); i.value = (bar.ly && bar.ly[sl.k]) || ''; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('aria-label', `${r.no}번 마디 가사`);
-            const wd = Math.max(sl.w, 26);
-            i.style.left = (sl.x / gm.W * 100) + '%'; i.style.transform = 'translateX(-50%)'; i.style.width = (wd / gm.W * 100) + '%'; i.style.top = ((gm.H - 30) / gm.H * 100) + '%'; i.style.height = (26 / gm.H * 100) + '%';
+            const i = mk('input', 'lyov'); i.value = (bar.ly && bar.ly[sl.t]) || ''; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('aria-label', `${r.no}번 마디 가사`);
+            const wd = sl.w;
+            i.style.left = (sl.x / gm.W * 100) + '%'; i.style.transform = 'translateX(-50%)'; i.style.width = (wd / gm.W * 100) + '%'; if (sl.note) i.dataset.note = '1'; i.style.top = ((gm.H - 30) / gm.H * 100) + '%'; i.style.height = (26 / gm.H * 100) + '%';
             const fit = () => { const em = [...i.value].reduce((s, ch) => s + (ch.charCodeAt(0) < 128 ? 0.62 : 1.02), 0.5); i.style.minWidth = em + 'em'; }; fit();
             const all = lyAll;
-            const save = () => { if (!bar.ly) bar.ly = []; bar.ly[sl.k] = i.value.trim(); fit(); persist(); };
+            const save = () => { if (!bar.ly) bar.ly = []; bar.lyv = 2; bar.ly[sl.t] = i.value.trim(); fit(); persist(); };
             i._set = (v) => { i.value = v; save(); };
             i.onmouseenter = () => {
               if (!lyDrag) return; const a2 = all();
@@ -419,17 +427,16 @@
             i.oninput = () => {
               if (/\s/.test(i.value.trim())) { // 붙여넣기 등으로 여러 단어가 들어오면 다음 칸으로 나눠 넣기
                 const ws = i.value.trim().split(/\s+/); i.value = ws[0] === '_' ? '' : ws[0]; save();
-                let a2 = all(), k2 = a2.indexOf(i); ws.slice(1).forEach((x, n) => { const nx = a2[k2 + 1 + n]; if (nx) nx._set(x === '_' ? '' : x); });
-                const last = a2[Math.min(a2.length - 1, k2 + ws.length - 1)]; if (last) last.focus(); return;
+                const ns = lyNext(i, ws.length - 1); ws.slice(1).forEach((x, n) => { if (ns[n]) ns[n]._set(x === '_' ? '' : x); });
+                const last = ns[Math.min(ns.length, ws.length - 1) - 1]; if (last) last.focus(); return;
               }
-              if (/\s$/.test(i.value)) { i.value = i.value.trim(); save(); const a2 = all(), nx = a2[a2.indexOf(i) + 1]; if (nx) nx.focus(); return; }
+              if (/\s$/.test(i.value)) { i.value = i.value.trim(); save(); const nx = lyNext(i, 1)[0]; if (nx) nx.focus(); return; }
               save();
             };
             i.onchange = () => { lyPending = true; drawBars(); drawPrev('#bprev', true); };
             i.onkeydown = (e) => {
-              const a2 = all(), k2 = a2.indexOf(i);
-              if (e.key === 'Enter') { e.preventDefault(); if (a2[k2 + 1]) a2[k2 + 1].focus(); }
-              else if (e.key === 'Backspace' && !i.value && a2[k2 - 1]) { e.preventDefault(); a2[k2 - 1].focus(); }
+              if (e.key === 'Enter') { e.preventDefault(); const nx = lyNext(i, 1)[0]; if (nx) nx.focus(); }
+              else if (e.key === 'Backspace' && !i.value) { const pv = lyPrev(i); if (pv) { e.preventDefault(); pv.focus(); } }
             };
             w.append(i);
           });
