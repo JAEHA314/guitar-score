@@ -200,7 +200,7 @@
       const grid = document.createElement('div'); grid.className = 'lpgrid';
       forms.forEach((f, i) => {
         const c = document.createElement('div'); c.className = 'cardc';
-        c.append(diagram(f, { title: i === 0 ? `${openName} ★기본` : openName, label: np.label }));
+        c.append(diagram(f, { title: openName, label: np.label }));
         if (i > 0) { const b = document.createElement('button'); b.className = 'mainbtn'; b.textContent = '기본으로'; b.onclick = (ev) => { ev.stopPropagation(); lib.forEach((x) => { if (x.name === f.name) delete x.main; }); f.main = true; persist(lib); drawList(); }; c.append(b); }
         c.onclick = () => { cur = norm(f); sync(); openEd(); };
         grid.append(c);
