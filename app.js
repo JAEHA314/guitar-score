@@ -22,11 +22,16 @@
   const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); };
 
   /* 코드폼 데이터: frets[i] = null(비움) | 'x'(뮤트) | 0(개방) | 프렛 번호(절대값) */
-  const blank = () => ({ id: null, name: '', frets: Array(6).fill(null), fingers: Array(6).fill(null), base: 1, barre: null });
-  const norm = (f) => { const c = JSON.parse(JSON.stringify(f)); if (!Array.isArray(c.fingers)) c.fingers = Array(6).fill(null); return c; };
+  const GK = 'gs.cgroups';
+  let groups = (() => { try { const v = JSON.parse(localStorage.getItem(GK)); return Array.isArray(v) ? v : []; } catch (e) { return []; } })();
+  const saveGroups = () => localStorage.setItem(GK, JSON.stringify(groups));
+  let gf = 'all';                                   // 목록 필터: 'all' | '' (미분류) | 그룹 이름
+  const blank = () => ({ id: null, name: '', group: gf !== 'all' ? gf : '', frets: Array(6).fill(null), fingers: Array(6).fill(null), base: 1, barre: null });
+  const norm = (f) => { const c = JSON.parse(JSON.stringify(f)); if (!Array.isArray(c.fingers)) c.fingers = Array(6).fill(null); if (typeof c.group !== 'string') c.group = ''; return c; };
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
   const persist = (a) => localStorage.setItem(KEY, JSON.stringify(a));
   let lib = load();
+  lib.forEach((f) => { if (f.group && !groups.includes(f.group)) groups.push(f.group); });
   let cur = blank();
 
   /* ---------- 음 이름 ---------- */
@@ -127,21 +132,52 @@
     }
     $('#bsvg').replaceChildren(diagram(cur, { edit: true, label: np.label }));
     place();
+    fillGroupSel();
     document.querySelectorAll('#lbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
     $('#mdot').classList.toggle('on', !fmode); $('#mfin').classList.toggle('on', fmode);
     $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
   }
+  const shown = () => lib.filter((f) => gf === 'all' || (f.group || '') === gf);
+  function fillGroupSel() {
+    const sel = $('#cgroup'); sel.replaceChildren();
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); };
+    add('', '미분류'); groups.forEach((g) => add(g, g)); add('__new', '＋ 새 그룹…');
+    sel.value = cur.group || '';
+  }
+  function drawGroups() {
+    const bar = $('#cgbar'); bar.replaceChildren();
+    const chip = (v, t) => { const b = document.createElement('button'); b.textContent = t; b.className = 'gchip' + (gf === v ? ' on' : ''); b.onclick = () => { gf = v; drawGroups(); drawList(); }; bar.append(b); };
+    chip('all', `전체 ${lib.length}`);
+    groups.forEach((g) => chip(g, `${g} ${lib.filter((f) => f.group === g).length}`));
+    const un = lib.filter((f) => !f.group).length; if (un) chip('', `미분류 ${un}`);
+    const tool = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.className = 'gtool'; b.onclick = fn; bar.append(b); };
+    tool('＋ 그룹', () => { const n = (prompt('새 그룹 이름 (예: C키, 어쿠스틱 기본)') || '').trim(); if (!n) return; if (!groups.includes(n)) { groups.push(n); saveGroups(); } gf = n; drawGroups(); drawList(); fillGroupSel(); });
+    if (gf !== 'all' && gf !== '') {
+      tool('이름 변경', () => { const n = (prompt('그룹 이름 변경', gf) || '').trim(); if (!n || n === gf) return; if (groups.includes(n)) return toast('이미 있는 그룹 이름이에요'); groups = groups.map((g) => (g === gf ? n : g)); lib.forEach((f) => { if (f.group === gf) f.group = n; }); if (cur.group === gf) cur.group = n; gf = n; saveGroups(); persist(lib); sync(); });
+      tool('그룹 삭제', () => { if (!confirm(`“${gf}” 그룹을 삭제할까요? 안의 코드폼은 지워지지 않고 미분류로 옮겨져요.`)) return; groups = groups.filter((g) => g !== gf); lib.forEach((f) => { if (f.group === gf) f.group = ''; }); if (cur.group === gf) cur.group = ''; gf = 'all'; saveGroups(); persist(lib); sync(); });
+    }
+  }
   function drawList() {
-    $('#count').textContent = lib.length ? `(${lib.length})` : '';
-    if (!lib.length) { $('#list').innerHTML = '<span class="empty">아직 없어요. 왼쪽에서 만들어 저장해 보세요.</span>'; return; }
-    $('#list').replaceChildren(...lib.map((f) => {
+    const items = shown();
+    $('#count').textContent = lib.length ? `(${items.length})` : '';
+    drawGroups();
+    if (!items.length) { $('#list').innerHTML = `<span class="empty">${lib.length ? '이 그룹에는 아직 코드폼이 없어요.' : '아직 없어요. 왼쪽에서 만들어 저장해 보세요.'}</span>`; return; }
+    $('#list').replaceChildren(...items.map((f) => {
       const d = document.createElement('div'); d.className = 'cardc' + (f.id === cur.id ? ' on' : '');
       d.append(diagram(f, { title: f.name || '(이름 없음)', label: np.label }));
       d.onclick = () => { cur = norm(f); sync(); };
       return d;
     }));
   }
+  $('#cgroup').onchange = (e) => {
+    if (e.target.value === '__new') {
+      const n = (prompt('새 그룹 이름 (예: C키, 어쿠스틱 기본)') || '').trim();
+      if (n) { if (!groups.includes(n)) { groups.push(n); saveGroups(); } cur.group = n; } 
+      fillGroupSel(); drawList(); return;
+    }
+    cur.group = e.target.value;
+  };
 
   $('#board').addEventListener('click', (e) => {
     const t = e.target.closest('.hit'); if (!t) return;
@@ -199,6 +235,7 @@
     const rec = JSON.parse(JSON.stringify({ ...cur, name }));
     const idx = lib.findIndex((f) => f.id === cur.id);
     if (asNew || idx < 0) { rec.id = uid(); lib.push(rec); } else lib[idx] = rec;
+    if (rec.group && !groups.includes(rec.group)) { groups.push(rec.group); saveGroups(); }
     persist(lib); cur = rec; sync(); toast(`“${name}” 저장했습니다`);
   }
   $('#save').onclick = () => save(false);
@@ -225,7 +262,7 @@
   document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); })); $('#nacc').value = np.acc; $('#nlang').value = np.lang;
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
-  window.GS = { effFret, getChords: () => lib, toast, el, NS, OPEN };
+  window.GS = { effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   sync();
 })();

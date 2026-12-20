@@ -77,11 +77,17 @@
       svg.append(el('text', { x: bx + shift, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       svg.append(el('text', { x: bx - 4, y: TOP - 18, 'font-size': 9, 'font-style': 'italic', opacity: .6 }, String(bar.no)));
       let tpos = 0; const items = [], half = t.len / 2;
-      for (const s of p.steps) { const use = bar.ch2 && tpos >= half ? bar.ch2 : ch; items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; }
+      let si = p.steps.length;                         // 뒤쪽 코드가 시작되는 칸(기본: 마디 절반 이후 첫 칸)
       if (bar.ch2) {
-        const f2 = items.find((it) => it.t >= half);
-        svg.append(el('text', { x: (f2 ? f2.x : px(half)) - 6, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, bar.ch2.name.replace(' (예시)', '')));
-        svg.append(el('line', { class: 'ln', x1: (f2 ? f2.x : px(half)) - 10, x2: (f2 ? f2.x : px(half)) - 10, y1: TOP - 22, y2: TOP - 4, 'stroke-width': .8, opacity: .45, 'stroke-dasharray': '2 2' }));
+        let acc = 0, def = p.steps.length;
+        for (let k = 0; k < p.steps.length; k++) { if (acc >= half) { def = k; break; } acc += p.steps[k].u; }
+        si = bar.split >= 1 && bar.split < p.steps.length ? bar.split : def;
+      }
+      p.steps.forEach((s, k) => { const use = bar.ch2 && k >= si ? bar.ch2 : ch; items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
+      if (bar.ch2 && si < items.length) {
+        const f2 = items[si];
+        svg.append(el('text', { x: f2.x - 6, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, bar.ch2.name.replace(' (예시)', '')));
+        svg.append(el('line', { class: 'ln', x1: f2.x - 10, x2: f2.x - 10, y1: TOP - 22, y2: TOP - 4, 'stroke-width': .8, opacity: .45, 'stroke-dasharray': '2 2' }));
       }
       for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
@@ -237,7 +243,7 @@
     pats = pats.filter((p) => p.id !== cur.id); persist(); cur = blank(); sel = 0; $('#pname').value = ''; show('pats'); G.toast('삭제했습니다');
   };
   window.GS.pats = () => pats;
-  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.patsRef = () => pats;
+  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.patsRef = () => pats;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
   show(['pats', 'songs'].includes(t0) ? t0 : 'chords');
 })();

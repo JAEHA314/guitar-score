@@ -86,3 +86,12 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .sys{margin:4px 0 10px}.sys svg{height:auto;display:block}
 @media print{.noprint,header{display:none!important}main{display:block;padding:0}section{border:0;padding:0}body{background:#fff;color:#000}:root{--bg:#fff;--card:#fff;--ink:#000;--mut:#555}}
 .barchip b.two{font-size:14px}
+.gbar{gap:6px}.gchip{padding:6px 12px;border-radius:999px;font-size:14px}.gchip.on{background:var(--ink);color:var(--bg)}.gtool{padding:6px 10px;border-radius:999px;font-size:13px;color:var(--mut);background:transparent}
+
+.pal{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+.palchip{font:700 18px Georgia,serif;padding:10px 16px;min-width:56px}
+.splitbox{margin:8px 0 12px}.strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cell{display:flex;flex-direction:column;align-items:center;min-width:50px;padding:6px 8px;line-height:1.2;border-radius:10px}
+.cell b{font-size:14px}.cell small{font-size:10px;color:var(--mut)}
+.cell.two{background:var(--ink);color:var(--bg)}.cell.two small{color:inherit;opacity:.7}
+.cell.at{outline:2px solid var(--accent);outline-offset:1px}
