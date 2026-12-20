@@ -174,3 +174,4 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .pkcard b{font:700 17px Georgia,"Times New Roman",serif}
 .pkcard.added{opacity:.5}
 #cdbtn.on{background:var(--ink);color:var(--bg)}
+#list .empty{grid-column:1/-1}
