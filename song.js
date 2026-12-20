@@ -272,6 +272,7 @@
     const ws = txt.trim().split(/\s+/), a = lyAll(), s0 = lyR[0];
     ws.forEach((x, n) => { if (a[s0 + n]) a[s0 + n]._set(x === '_' ? '' : x); }); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast('가사를 붙여 넣었어요');
   });
+  const picked = () => { const a = [...msel].filter((i) => i < cur.bars.length).sort((x, y) => x - y); return a.length ? a : [Math.min(sel, cur.bars.length - 1)]; };
   function moveBars(idxs, t) { // t: 끼워 넣을 위치(원래 배열 기준, 그 앞에 삽입)
     const set = new Set(idxs), moved = idxs.map((i) => cur.bars[i]);
     const before = idxs.filter((i) => i < t).length;
