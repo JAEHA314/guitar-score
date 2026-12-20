@@ -218,3 +218,11 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .linkbtn{background:none;border-color:transparent;color:var(--mut);text-decoration:underline}
 .linkbtn.danger{color:var(--danger)}
 .splitbox{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+
+.barchip{cursor:grab;user-select:none;-webkit-user-select:none}
+.barchip.drag{opacity:.4}
+.barchip.drop-l{box-shadow:-4px 0 0 0 var(--accent)}
+.barchip.drop-r{box-shadow:4px 0 0 0 var(--accent)}
+
+.miniprev{position:sticky;top:64px;z-index:4;max-height:190px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:8px 0 12px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+.miniprev .sys svg{width:100%;max-width:680px;height:auto;display:block;margin:0 auto}

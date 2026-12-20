@@ -28,7 +28,7 @@
     (s.bars || []).forEach((b) => { b.chord = slotFor(b.chord); if (b.chord2) b.chord2 = slotFor(b.chord2); });
     return s;
   };
-  let songs = load().map(migrate), cur = null, sel = 0;
+  let songs = load().map(migrate), cur = null, sel = 0, msel = new Set(), anc = 0;
   try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) {}
   const persist = () => { if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
   G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
@@ -236,21 +236,40 @@
     if (!cur.cset.length) { pbox.append(mk('span', 'hint', '① 코드 탭에서 이 곡의 코드를 먼저 등록해 주세요.')); return; }
     cur.cset.forEach((sl) => {
       const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), sl.name);
-      b.onclick = () => { if (!cur.defPat) return G.toast('② 주법 탭에서 주법을 먼저 만들어 주세요'); cur.bars.push({ chord: sl.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; render(false); };
+      b.onclick = () => { if (!cur.defPat) return G.toast('② 주법 탭에서 주법을 먼저 만들어 주세요'); cur.bars.push({ chord: sl.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
       pbox.append(b);
     });
   }
-  let labOpen = false;
+  let labOpen = false, dragIdx = null;
+  const picked = () => { const a = [...msel].filter((i) => i < cur.bars.length).sort((x, y) => x - y); return a.length ? a : [Math.min(sel, cur.bars.length - 1)]; };
+  function moveBars(idxs, t) { // t: 끼워 넣을 위치(원래 배열 기준, 그 앞에 삽입)
+    const set = new Set(idxs), moved = idxs.map((i) => cur.bars[i]);
+    const before = idxs.filter((i) => i < t).length;
+    cur.bars = cur.bars.filter((_, i) => !set.has(i));
+    const at = t - before; cur.bars.splice(at, 0, ...moved);
+    msel = new Set(moved.map((_, k) => at + k)); sel = at; anc = at; render(false);
+  }
   function drawBars() {
     const box = $('#sbars'); box.replaceChildren();
     if (!cur.bars.length) { box.append(mk('span', 'hint', '아직 마디가 없어요. 위에서 코드를 눌러 마디를 추가해 주세요.')); }
     cur.bars.forEach((b, i) => {
       const c = chordOf(b.chord), p = patOf(b.pat);
-      const d = mk('button', 'barchip' + (i === sel ? ' on' : '') + (!c || !p ? ' bad' : ''));
+      const d = mk('button', 'barchip' + (picked().includes(i) ? ' on' : '') + (!c || !p ? ' bad' : ''));
       const c2 = b.chord2 ? chordOf(b.chord2) : null;
       const nm = mk('b', b.chord2 ? 'two' : '', c ? c.name + (b.chord2 ? ' ' + (c2 ? c2.name : '?') : '') : '코드?');
       d.append(mk('i', '', String(i + 1)), nm, mk('small', '', p ? p.name : '주법?'));
-      d.onclick = () => { sel = i; render(false); };
+      d.onclick = (e) => {
+        if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
+        else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
+        else { msel = new Set(); sel = i; anc = i; }
+        render(false);
+      };
+      d.draggable = true;
+      d.ondragstart = (e) => { if (!picked().includes(i)) { msel = new Set([i]); sel = i; anc = i; } dragIdx = picked(); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'bars'); } catch (x) { /* noop */ } setTimeout(() => d.classList.add('drag'), 0); };
+      d.ondragend = () => { dragIdx = null; document.querySelectorAll('.barchip').forEach((x) => x.classList.remove('drag', 'drop-l', 'drop-r')); };
+      d.ondragover = (e) => { if (!dragIdx) return; e.preventDefault(); const r = d.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; d.classList.toggle('drop-l', left); d.classList.toggle('drop-r', !left); };
+      d.ondragleave = () => d.classList.remove('drop-l', 'drop-r');
+      d.ondrop = (e) => { if (!dragIdx) return; e.preventDefault(); const r = d.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; const idxs = dragIdx; dragIdx = null; moveBars(idxs, left ? i : i + 1); };
       box.append(d);
     });
     // 선택한 마디 편집
@@ -258,6 +277,21 @@
     if (!cur.bars.length) return;
     const b = cur.bars[sel];
     const btn = (txt, fn, cls = '') => { const e = mk('button', cls, txt); e.onclick = fn; return e; };
+    const pk = picked();
+    if (pk.length > 1) {
+      const head = mk('div', 'sh2 barhead'); head.append(mk('span', '', `마디 ${pk.length}개 선택됨`));
+      const tools = mk('span', 'bartools');
+      tools.append(
+        btn('복제', () => { const cl = pk.map((i) => clone(cur.bars[i])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, k) => at + k)); sel = at; anc = at; render(); }),
+        btn('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, i) => !s.has(i)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger'),
+        btn('선택 해제', () => { msel = new Set(); render(false); }));
+      head.append(tools);
+      const sec = mk('div', 'sec'); const r = mk('div', 'row'); r.append(mk('span', 'lab', '주법'));
+      const ps = mk('select'); const ph = mk('option', '', '선택한 마디의 주법 바꾸기…'); ph.value = ''; ps.append(ph, ...patOptions()); ps.value = '';
+      ps.onchange = () => { if (ps.value) { pk.forEach((i) => { cur.bars[i].pat = ps.value; }); render(false); } };
+      r.append(ps); sec.append(r, mk('div', 'hint', 'Shift: 범위 선택 · ⌘(Ctrl): 하나씩 추가/해제 · 끌어서 순서 바꾸기'));
+      ctl.append(head, sec); return;
+    }
     const r1 = mk('div', 'row'); r1.append(mk('span', 'lab', '코드'));
     cur.cset.forEach((c) => r1.append(btn(c.name, () => { b.chord = c.id; render(); }, b.chord === c.id ? 'on' : '')));
     const pat = patOf(b.pat);
@@ -297,21 +331,22 @@
     const head = mk('div', 'sh2 barhead'); head.append(mk('span', '', `${sel + 1}번째 마디`));
     const tools = mk('span', 'bartools');
     tools.append(
-      btn('←', () => { if (sel > 0) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(--sel, 0, x); render(); } }),
-      btn('→', () => { if (sel < cur.bars.length - 1) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(++sel, 0, x); render(); } }),
-      btn('복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; render(); }),
-      btn('삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); render(); }, 'danger'));
+      btn('←', () => { if (sel > 0) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(--sel, 0, x); anc = sel; msel = new Set(); render(); } }),
+      btn('→', () => { if (sel < cur.bars.length - 1) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(++sel, 0, x); anc = sel; msel = new Set(); render(); } }),
+      btn('복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; anc = sel; msel = new Set(); render(); }),
+      btn('삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); anc = sel; msel = new Set(); render(); }, 'danger'));
     head.append(tools);
     const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2);
     ctl.append(head, sec);
   }
-  function drawPrev(target) {
+  function drawPrev(target, mini) {
     const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
     const head = mk('div', 'shead');
+    if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
     const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : ''].filter(Boolean).join('  ·  ');
     if (meta) head.append(mk('div', 'smeta', meta));
-    box.append(head);
+    box.append(head); }
     if (!cur.bars.length) return;
     let prevTs = null;
     const bars = cur.bars.map((b, i) => {
@@ -322,10 +357,10 @@
     G.systems(bars).forEach((svg) => { const w = mk('div', 'sys'); w.append(svg); box.append(w); });
   }
   function render(redrawTop = true) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { cur = s; sel = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
-  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; pickFor = null; stab = 'c'; G.go('songs'); };
+  const openSong = (s) => { cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
   $('#vedit').onclick = () => G.go('songs');
@@ -386,6 +421,6 @@
   }
   const goTab = (t) => { stab = t; applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
-  $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; render(); } };
+  $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; msel.clear(); render(); } };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();
