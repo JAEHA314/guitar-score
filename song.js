@@ -316,7 +316,6 @@
   }
   const goTab = (t) => { stab = t; applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('#stabs button').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
-  $('#n1').onclick = () => goTab('b'); $('#n2').onclick = () => goTab('p');
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; render(); } };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();
