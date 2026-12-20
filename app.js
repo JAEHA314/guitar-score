@@ -67,13 +67,12 @@
 
   /* ---------- 편집 화면 ---------- */
   const fillSel = (sel, opts) => { sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; })); };
-  fillSel($('#base'), Array.from({ length: 15 }, (_, i) => [i + 1, `${i + 1}프렛`]));
-  fillSel($('#bfrom'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
+    fillSel($('#bfrom'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
   fillSel($('#bto'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
 
   function sync() {
     $('#name').value = cur.name;
-    $('#base').value = cur.base;
+    if (document.activeElement !== $('#base')) $('#base').value = cur.base;
     $('#barre').checked = !!cur.barre;
     $('#barreOpts').hidden = !cur.barre;
     if (cur.barre) {
@@ -108,11 +107,16 @@
     sync();
   });
   $('#name').addEventListener('input', (e) => { cur.name = e.target.value; drawList(); });
-  $('#base').onchange = (e) => {
-    cur.base = Number(e.target.value);
+  const setBase = (e) => {
+    const n = Math.round(Number(e.target.value));
+    if (!e.target.value || !(n >= 1 && n <= 24)) return;
+    cur.base = n;
     if (cur.barre && (cur.barre.fret < cur.base || cur.barre.fret >= cur.base + ROWS)) cur.barre.fret = cur.base;
     sync();
   };
+  $('#base').addEventListener('input', setBase);
+  $('#base').addEventListener('change', (e) => { setBase(e); e.target.value = cur.base; });
+  $('#base').addEventListener('focus', (e) => e.target.select());
   $('#barre').onchange = (e) => {
     if (!e.target.checked) cur.barre = null;
     else {
