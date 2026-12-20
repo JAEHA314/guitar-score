@@ -304,7 +304,7 @@
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.GS = {
-    diagram: (f) => diagram(f, { title: f.name || '', label: np.label }),
+    diagram: (f, t) => diagram(f, { title: t === undefined ? f.name || '' : t, label: np.label }),
     closeEd,
     startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); openEd(); },
     edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); openEd(); } },

@@ -73,29 +73,40 @@
     render(false);
   }
   G.linkSlot = (songId, slotId, formId) => { const s = songs.find((x) => x.id === songId); const sl = s && s.cset.find((x) => x.id === slotId); if (sl) { sl.form = formId; cur = s; persist(); } };
+  let selSlot = null;
   function drawSlots() {
     const box = $('#cslots'); box.replaceChildren();
     if (!cur.cset.length) { box.append(mk('span', 'hint', '아직 등록한 코드가 없어요.')); return; }
+    if (!cur.cset.some((s) => s.id === selSlot)) selSlot = null;
+    const grid = mk('div', 'slgrid');
     cur.cset.forEach((sl) => {
       const f = formOf(sl);
-      const card = mk('div', 'slotcard' + (f ? ' ok' : ' no'));
-      const top = mk('div', 'sltop');
-      const nm = mk('b', '', sl.name);
-      const mini = mk('div', 'mini');
-      if (f) mini.append(G.diagram(f)); else mini.append(mk('span', 'nolinktxt', '코드폼\n연결 안 됨'));
-      const act = mk('div', 'slact');
-      const btn = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = fn; return e; };
-      act.append(
-        btn(f ? '다른 폼 고르기' : '더미에서 고르기', () => { pickFor = pickFor === sl.id ? null : sl.id; pickQ = ''; drawSlots(); }),
-        btn('이 곡용으로 새로 만들기', () => G.go('chords', { id: cur.id, title: cur.title, slot: sl.id, name: sl.name })),
-      );
-      if (f) act.append(btn('폼 수정', () => G.go('chords', { id: cur.id, title: cur.title, formId: f.id })), btn('연결 해제', () => { sl.form = null; render(false); }));
-      act.append(
-        btn('이름 변경', () => { const v = (prompt('코드 이름', sl.name) || '').trim(); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
-        btn('삭제', () => { const n = cur.bars.filter((b) => b.chord === sl.id || b.chord2 === sl.id).length; if (n) return G.toast(`마디 ${n}개에서 쓰고 있어요. 먼저 그 마디를 지우거나 다른 코드로 바꿔 주세요`); cur.cset = cur.cset.filter((x) => x !== sl); render(false); }, 'danger'));
-      top.append(nm, mini); card.append(top, act); box.append(card);
-      if (pickFor === sl.id) box.append(drawPicker(sl));
+      const card = mk('button', 'slmini' + (f ? '' : ' no') + (sl.id === selSlot ? ' sel' : ''));
+      const m = mk('div', 'mini');
+      if (f) m.append(G.diagram(f, '')); else m.append(mk('span', 'nolinktxt', '폼 없음'));
+      card.append(mk('b', '', sl.name), m);
+      card.onclick = () => { selSlot = selSlot === sl.id ? null : sl.id; if (pickFor !== selSlot) pickFor = null; drawSlots(); };
+      grid.append(card);
     });
+    box.append(grid);
+    const sl = cur.cset.find((s) => s.id === selSlot);
+    if (!sl) { box.append(mk('div', 'hint', '코드를 누르면 코드폼 연결·수정 메뉴가 나와요.')); return; }
+    const f = formOf(sl);
+    const panel = mk('div', 'slpanel');
+    panel.append(mk('b', 'slname', sl.name + (f ? '' : '  — 코드폼이 아직 연결되지 않았어요')));
+    const act = mk('div', 'slact');
+    const btn = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = fn; return e; };
+    act.append(
+      btn(f ? '다른 폼 고르기' : '더미에서 고르기', () => { pickFor = pickFor === sl.id ? null : sl.id; pickQ = ''; drawSlots(); }),
+      btn('이 곡용으로 새로 만들기', () => G.go('chords', { id: cur.id, title: cur.title, slot: sl.id, name: sl.name })),
+    );
+    if (f) act.append(btn('폼 수정', () => G.go('chords', { id: cur.id, title: cur.title, formId: f.id })), btn('연결 해제', () => { sl.form = null; render(false); }));
+    act.append(
+      btn('이름 변경', () => { const v = (prompt('코드 이름', sl.name) || '').trim(); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
+      btn('삭제', () => { const n = cur.bars.filter((b) => b.chord === sl.id || b.chord2 === sl.id).length; if (n) return G.toast(`마디 ${n}개에서 쓰고 있어요. 먼저 그 마디를 지우거나 다른 코드로 바꿔 주세요`); cur.cset = cur.cset.filter((x) => x !== sl); selSlot = null; render(false); }, 'danger'));
+    panel.append(act);
+    if (pickFor === sl.id) panel.append(drawPicker(sl));
+    box.append(panel);
   }
   function drawPicker(sl) {
     const pk = mk('div', 'picker');
