@@ -149,7 +149,13 @@
     $('#name').style.top = (12 / H) * 100 + '%';
     const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / H) * 100 + '%';
   }
+  function openEd() { const sb = $('#srcbar'); $('#msrc').textContent = sb && !sb.hidden ? $('#srctxt').textContent : ''; $('#cmodal').hidden = false; $('#cmodal').scrollTop = 0; document.body.style.overflow = 'hidden'; }
+  function closeEd() { $('#cmodal').hidden = true; document.body.style.overflow = ''; }
+  $('#cnew').onclick = () => { cur = blank(); sync(); openEd(); };
+  $('#mclose').onclick = closeEd;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#cmodal').hidden) closeEd(); });
   function sync() {
+    $('#mtitle').textContent = cur.id ? '코드 수정' : '코드 만들기';
     if (document.activeElement !== $('#name')) $('#name').value = cur.name;
     if (document.activeElement !== $('#base')) $('#base').value = cur.base;
     $('#barre').checked = !!cur.barre;
@@ -164,7 +170,6 @@
     fillGroupSel();
     document.querySelectorAll('#lbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
     $('#mdot').classList.toggle('on', !fmode); $('#mfin').classList.toggle('on', fmode);
-    $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
   }
   let cq = '';
@@ -196,10 +201,10 @@
     drawGroups();
     if (!items.length) { $('#list').innerHTML = `<span class="empty">${lib.length ? (cq ? '검색 결과가 없어요.' : '이 그룹에는 아직 코드폼이 없어요.') : '아직 없어요. 왼쪽에서 만들어 저장해 보세요.'}</span>`; return; }
     $('#list').replaceChildren(...items.map((f) => {
-      const d = document.createElement('div'); d.className = 'cardc' + (f.id === cur.id ? ' on' : '');
+      const d = document.createElement('div'); d.className = 'cardc';
       d.append(diagram(f, { title: f.name || '(이름 없음)', label: np.label }));
       if (f.songId && stitle(f.songId)) { const o = document.createElement('div'); o.className = 'origin'; o.textContent = '♪ ' + stitle(f.songId); d.append(o); }
-      d.onclick = () => { cur = norm(f); sync(); };
+      d.onclick = () => { cur = norm(f); sync(); openEd(); };
       return d;
     }));
   }
@@ -270,7 +275,7 @@
     const idx = lib.findIndex((f) => f.id === cur.id);
     if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && window.GS && window.GS.fromSong) rec.songId = window.GS.fromSong.id; lib.push(rec); } else lib[idx] = rec;
     if (rec.group && !groups.includes(rec.group)) { groups.push(rec.group); saveGroups(); }
-    persist(lib); cur = rec; sync(); toast(`“${name}” 저장했습니다`);
+    persist(lib); cur = rec; sync(); closeEd(); toast(`“${name}” 저장했습니다`);
     const GG = window.GS;
     if (GG.fromSong && GG.fromSong.slot && GG.linkSlot) { GG.linkSlot(GG.fromSong.id, GG.fromSong.slot, rec.id); GG.go('songs'); }
   }
@@ -280,7 +285,7 @@
   $('#del').onclick = () => {
     if (!cur.id) return toast('저장된 코드폼이 아니에요');
     if (!confirm(`“${cur.name}” 코드폼을 삭제할까요?`)) return;
-    lib = lib.filter((f) => f.id !== cur.id); persist(lib); cur = blank(); sync(); toast('삭제했습니다');
+    lib = lib.filter((f) => f.id !== cur.id); persist(lib); cur = blank(); sync(); closeEd(); toast('삭제했습니다');
   };
   const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches);
   const themeBtn = () => { $('#theme').textContent = isDark() ? '☀︎ 흰색으로' : '☾ 검은색으로'; };
@@ -300,8 +305,9 @@
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.GS = {
     diagram: (f) => diagram(f, { title: f.name || '', label: np.label }),
-    startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); },
-    edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); } },
+    closeEd,
+    startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); openEd(); },
+    edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); openEd(); } },
     matchQ, effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   sync();

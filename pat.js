@@ -150,6 +150,7 @@
 
   /* ---------- 화면: 탭 전환 ---------- */
   const show = (p) => {
+    if (G.closeEd) G.closeEd();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'songs' || p === 'sview' ? 'slist' : p)));
     ['chords', 'pats', 'songs', 'slist', 'sview'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
@@ -166,7 +167,7 @@
     try { localStorage.setItem('gs.tab', p); } catch (e) {}
   };
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.p)));
-  G.go = (page, song) => { G.fromSong = song || null; show(page); if (page === 'chords' && song && song.slot && G.startNew) { G.startNew(song.name); show(page); } if (page === 'chords' && song && song.formId && G.edit) { G.edit(song.formId); show(page); } };
+  G.go = (page, song) => { G.fromSong = song || null; show(page); if (page === 'chords' && song && song.slot && G.startNew) G.startNew(song.name); if (page === 'chords' && song && song.formId && G.edit) G.edit(song.formId); };
   $('#srcback').onclick = () => show('songs');
 
   /* ---------- 주법 편집 ---------- */

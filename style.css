@@ -144,3 +144,10 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .pkcard.same{outline:2px solid var(--accent)}
 .pkcard small{font-size:12px;color:var(--mut)}
 .palchip.nolink{border-style:dashed;border-color:var(--accent)}
+
+/* 코드 만들기 창 */
+.mdl{position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;overflow:auto;background:var(--bg);padding:16px;border:0;border-radius:0}
+.mdl-in{max-width:760px;margin:0 auto;padding-bottom:40px}
+.mhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mhead h2{margin:0;font-size:22px}
+#p-chords .lib{max-width:1100px}
