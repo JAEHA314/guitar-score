@@ -211,16 +211,18 @@
     if (!items.length) { box.innerHTML = `<span class="empty">${lib.length ? '검색 결과가 없어요.' : '아직 없어요. 오른쪽 위 “＋ 만들기”로 만들어 보세요.'}</span>`; return; }
     if (!byName.has(openName)) openName = null;
     const sorted = (k) => byName.get(k).map((f, i) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]);
-    box.replaceChildren(...names.map((k) => {
+    const cards = names.map((k) => {
       const forms = sorted(k);
       const d = document.createElement('div'); d.className = 'cardc' + (k === openName ? ' sel' : '');
       d.append(diagram(forms[0], { title: k, label: np.label }));
       if (forms.length > 1) { const n = document.createElement('div'); n.className = 'origin'; n.textContent = `폼 ${forms.length}개`; d.append(n); }
       d.onclick = () => { openName = openName === k ? null : k; drawList(); };
       return d;
-    }));
+    });
+    box.replaceChildren(...cards);
     if (openName) {
       const forms = sorted(openName);
+      const wrap = document.createElement('div'); wrap.className = 'lpwrap';
       const h = document.createElement('div'); h.className = 'lphead';
       const t = document.createElement('b'); t.textContent = `${openName} 코드폼 ${forms.length}개`;
       const add = document.createElement('button'); add.textContent = `＋ ${openName} 폼 추가`; add.onclick = () => { cur = blank(); cur.name = openName === '(이름 없음)' ? '' : openName; autoName = ''; sync(); openEd(); };
@@ -233,9 +235,16 @@
         c.onclick = () => { cur = norm(f); sync(); openEd(); };
         grid.append(c);
       });
-      panel.append(h, grid);
+      wrap.append(h, grid);
+      // 눌린 코드가 있는 줄 바로 뒤(= 그 코드 바로 아래)에 끼워 넣는다
+      const cols = Math.max(1, getComputedStyle(box).gridTemplateColumns.split(' ').filter(Boolean).length);
+      const idx = names.indexOf(openName);
+      const endIdx = Math.min(cards.length - 1, (Math.floor(idx / cols) + 1) * cols - 1);
+      cards[endIdx].after(wrap);
     }
   }
+  let lastCols = 0;
+  window.addEventListener('resize', () => { if (!openName) return; const c = getComputedStyle($('#list')).gridTemplateColumns.split(' ').length; if (c !== lastCols) { lastCols = c; drawList(); } });
   $('#csearch').addEventListener('input', (e) => { cq = e.target.value; drawList(); });
 
   $('#board').addEventListener('click', (e) => {
