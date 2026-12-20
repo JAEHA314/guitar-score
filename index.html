@@ -5,13 +5,13 @@
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼</title>
-<link rel="stylesheet" href="style.css?v=20261221f">
+<link rel="stylesheet" href="style.css?v=20261221g">
 </head>
 <body>
 <header><h1>기타 코드폼</h1><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
 <main>
   <section class="edit">
-    <div id="board"><div class="bw"><input id="name" type="text" placeholder="코드 이름" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
+    <div id="board"><div class="bw"><input id="name" type="text" placeholder="C" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
     <div class="row opts" id="nopts">
       <label class="chk"><input type="checkbox" id="nshow"> 음 이름 표시</label>
       <label><select id="nlang"><option value="en">C D E</option><option value="ko">도 레 미</option></select></label>
@@ -39,6 +39,6 @@
 </main>
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221f"></script>
+<script src="app.js?v=20261221g"></script>
 </body>
 </html>
