@@ -194,13 +194,14 @@
     chip('all', `전체 ${Object.values(cnt).reduce((x, y) => x + y, 0)}`);
     QS.forEach((q) => { if (cnt[q]) chip(q, `${q} ${cnt[q]}`); });
   }
+  const LBLTXT = { note: '표시: 구성음', finger: '표시: 손가락 번호', off: '표시: 끔' }, NEXTL = { note: 'finger', finger: 'off', off: 'note' };
   let openName = null;
   const maxFret = (f) => Math.max(0, ...f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? v : 0; }));
   const rank = (f, i) => (f.main ? -1000 : 0) + (f.barre ? 100 : 0) + maxFret(f) + i / 1000;
   const groupLib = (items) => { const m = new Map(); items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }); return [...m.keys()].sort((x, y) => x.localeCompare(y)).map((k) => ({ name: k, forms: m.get(k).map((f) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]) })); };
   function drawList() {
     drawQual();
-    document.querySelectorAll('#llbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
+    $('#llbl').textContent = (LBLTXT[np.label] || LBLTXT.note) + ' ⟳';
     const items = shown();
     const byName = new Map();
     items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(f); });
@@ -319,7 +320,7 @@
   $('#mdot').onclick = () => { fmode = false; sync(); };
   $('#mfin').onclick = () => { fmode = true; sync(); };
   document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); })); $('#nacc').value = np.acc; $('#nlang').value = np.lang;
-  document.querySelectorAll('#llbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); }));
+  $('#llbl').onclick = () => { np.label = NEXTL[np.label] || 'note'; saveNp(); sync(); };
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.GS = {
@@ -327,7 +328,7 @@
     closeEd,
     startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); openEd(); },
     edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); openEd(); } },
-    getLabel: () => np.label,
+    getLabel: () => np.label, nextLabel: () => { np.label = NEXTL[np.label] || 'note'; saveNp(); sync(); }, labelText: () => LBLTXT[np.label] || LBLTXT.note,
     setLabel: (l) => { np.label = l; saveNp(); sync(); },
     groupedChords: (q) => groupLib(lib.filter((f) => matchQ(q || '', f.name || ''))),
     matchQ, effFret, getChords: () => lib, toast, el, NS, OPEN };

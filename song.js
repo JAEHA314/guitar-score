@@ -267,11 +267,8 @@
     $('#vchords').classList.toggle('on', vcOpen);
     if (!vcOpen) return;
     const t = mk('div', 'vch'); t.append(mk('b', '', `이 곡의 코드 ${cur.cset.length}개`));
-    const seg = mk('span', 'seg');
-    [['note', '구성음 보기'], ['finger', '손가락 번호 보기'], ['off', '표시 끄기']].forEach(([k, txt]) => {
-      const b = mk('button', G.getLabel() === k ? 'on' : '', txt); b.onclick = () => { G.setLabel(k); drawVCodes(); }; seg.append(b);
-    });
-    t.append(seg);
+    const tg = mk('button', '', G.labelText() + ' ⟳'); tg.onclick = () => { G.nextLabel(); drawVCodes(); };
+    t.append(tg);
     const grid = mk('div', 'slgrid vcgrid');
     if (!cur.cset.length) grid.append(mk('span', 'hint', '등록된 코드가 없어요. 수정 화면에서 추가해 주세요.'));
     cur.cset.forEach((sl) => {
