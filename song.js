@@ -117,6 +117,8 @@
     const n = s.bars.filter((b) => b.pat === patId).length; if (n) return `마디 ${n}개에서 쓰고 있어요. 먼저 그 마디의 주법을 바꿔 주세요`;
     s.pats = s.pats.filter((x) => x.id !== patId); if (s.defPat === patId) s.defPat = null; cur = s; persist(); return '';
   };
+  const loadBase = () => { try { return JSON.parse(localStorage.getItem('gs.basepats') || '[]'); } catch (e) { return []; } };
+  const saveBase = (a) => { try { localStorage.setItem('gs.basepats', JSON.stringify(a)); } catch (e) { G.toast('저장하지 못했어요'); } };
   function patCard(p) {
     const d = mk('button', 'rcard');
     d.append(mk('b', '', p.name || '(이름 없음)'), mk('small', '', p.ts), G.tabSVG(p, [previewCh()]));
@@ -143,6 +145,10 @@
       act.append(
         btn('편집', () => G.go('pats', { id: cur.id, title: cur.title, patId: p.id })),
         btn('새 마디 기본 주법으로', () => { cur.defPat = p.id; render(false); }),
+        btn(loadBase().some((x) => x.name === p.name) ? '기본 주법 갱신' : '기본 주법에 등록', () => {
+          const a = loadBase(), q = JSON.parse(JSON.stringify(p)); q.id = 'my' + uid(); const i = a.findIndex((x) => x.name === p.name);
+          if (i >= 0) a[i] = q; else a.push(q); saveBase(a); G.toast(`“${p.name}” 주법을 기본 주법에 ${i >= 0 ? '갱신' : '등록'}했어요`); drawRhythm();
+        }),
         btn('복제', () => { const q = JSON.parse(JSON.stringify(p)); q.id = uid(); q.name = p.name + ' 복사'; cur.pats.push(q); selPat = q.id; render(false); }),
         btn('삭제', () => { if (!confirm(`“${p.name}” 주법을 삭제할까요?`)) return; const err = G.delPat(cur.id, p.id); if (err) return G.toast(err); selPat = null; render(false); }, 'danger'));
       panel.append(act); box.after(panel);
@@ -153,16 +159,25 @@
     const box = $('#rdump'); box.hidden = !rdOpen; box.replaceChildren();
     if (!rdOpen) return;
     const pk = mk('div', 'picker');
-    const list = mk('div', 'rgrid');
-    G.SEED.forEach((p) => {
+    const addTo = (list, arr, mine) => arr.forEach((p) => {
       const has = cur.pats.some((x) => x.name === p.name);
       const c = patCard(p); if (has) { c.classList.add('added'); c.append(mk('span', 'badge', '✓ 가져옴')); }
+      if (mine) {
+        const x = mk('span', 'rmx', '✕'); x.title = '기본 주법에서 빼기';
+        x.onclick = (e) => { e.stopPropagation(); if (!confirm(`“${p.name}”을(를) 기본 주법에서 뺄까요? (곡 안의 주법은 그대로예요)`)) return; saveBase(loadBase().filter((y) => y.id !== p.id)); drawRDump(); drawRhythm(); };
+        c.append(x);
+      }
       c.onclick = () => { if (has) return; const q = JSON.parse(JSON.stringify(p)); q.id = uid(); cur.pats.push(q); if (!cur.defPat) cur.defPat = q.id; render(false); };
       list.append(c);
     });
+    const mine = loadBase();
+    const list = mk('div', 'rgrid'); addTo(list, G.SEED, false);
+    const mylist = mk('div', 'rgrid'); addTo(mylist, mine, true);
     const close = mk('button', '', '닫기'); close.onclick = () => { rdOpen = false; drawRDump(); $('#rdbtn').classList.remove('on'); };
     const hd = mk('div', 'row'); hd.append(mk('div', 'lab', '기본 주법을 눌러 이 곡으로 가져오세요 (가져온 뒤 자유롭게 고칠 수 있어요)'), close); hd.style.justifyContent = 'space-between';
-    pk.append(hd, list); box.append(pk);
+    pk.append(hd, mk('div', 'lab', '내 기본 주법'));
+    if (mine.length) pk.append(mylist); else pk.append(mk('span', 'hint', '아직 없어요. 곡 안의 주법을 눌러 “기본 주법에 등록”을 누르면 여기에 쌓여요.'));
+    pk.append(mk('div', 'lab', '기본 제공'), list); box.append(pk);
   }
   let dumpOpen = false, dumpQ = '';
   function drawDump() {
