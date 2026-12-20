@@ -30,3 +30,11 @@ svg .dot{fill:var(--ink)}
 svg .hit{fill:transparent;cursor:pointer}
 svg .hit:hover{fill:rgba(45,74,122,.12)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px}
+svg .dl{fill:var(--card);pointer-events:none}
+#notes{margin:6px 0 10px}
+.ntrow{display:flex;justify-content:space-between;gap:4px;text-align:center}
+.nt{flex:1;display:flex;flex-direction:column;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 2px}
+.nt b{font-size:18px;font-family:Georgia,serif}.nt i{font-style:normal;font-size:11px;color:var(--mut);margin-top:-2px}
+.nt small{font-size:10px;color:var(--mut)}.nt.off{opacity:.45}
+.ntsum{margin-top:8px;font-size:15px}
+[hidden]{display:none!important}

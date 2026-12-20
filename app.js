@@ -28,11 +28,28 @@
   let lib = load();
   let cur = blank();
 
+  /* ---------- 음 이름 ---------- */
+  const OPEN = [40, 45, 50, 55, 59, 64];                 // E2 A2 D3 G3 B3 E4 (MIDI)
+  const NAMES = { sharp: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], flat: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] };
+  const KOR = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
+  const np = (() => { try { return { show: true, acc: 'sharp', lang: 'en', ...JSON.parse(localStorage.getItem('gs.notes')) }; } catch (e) { return { show: true, acc: 'sharp', lang: 'en' }; } })();
+  const noteName = (p) => {
+    const n = NAMES[np.acc][p % 12];
+    return np.lang === 'ko' ? KOR[n[0]] + n.slice(1) : n;
+  };
+  // 줄별 실제 눌리는 프렛 (바레에 덮인 비어 있는 줄은 바레 프렛)
+  const effFret = (f, i) => {
+    const v = f.frets[i];
+    if (v === null && f.barre && i >= f.barre.from && i <= f.barre.to) return f.barre.fret;
+    return v;
+  };
+  const pitches = (f) => f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? OPEN[i] + v : null; });
+
   /* ---------- 다이어그램 그리기 ---------- */
   const X0 = 26, DX = 18, Y0 = 30, DY = 22, ROWS = 5;
   const sx = (i) => X0 + i * DX;
   const sy = (r) => Y0 + r * DY;            // r = 0..ROWS (줄 위치)
-  function diagram(f, { edit = false, title = '' } = {}) {
+  function diagram(f, { edit = false, title = '', notes = false } = {}) {
     const W = X0 + 5 * DX + 22, H = Y0 + ROWS * DY + 14;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cd' });
     if (title) svg.append(el('text', { x: W / 2, y: 13, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700 }, title));
@@ -43,7 +60,7 @@
     // 바레
     if (f.barre) {
       const r = f.barre.fret - f.base;
-      if (r >= 0 && r < ROWS) svg.append(el('rect', { class: 'dot', x: sx(f.barre.from) - 6, y: sy(r) + DY / 2 - 6, width: (f.barre.to - f.barre.from) * DX + 12, height: 12, rx: 6 }));
+      if (r >= 0 && r < ROWS) svg.append(el('rect', { class: 'dot', x: sx(f.barre.from) - 7, y: sy(r) + DY / 2 - 7, width: (f.barre.to - f.barre.from) * DX + 14, height: 14, rx: 7 }));
     }
     // 점·×·○
     f.frets.forEach((v, i) => {
@@ -52,9 +69,19 @@
       else if (typeof v === 'number') {
         const r = v - f.base;
         const covered = f.barre && v === f.barre.fret && i >= f.barre.from && i <= f.barre.to;
-        if (r >= 0 && r < ROWS && !covered) svg.append(el('circle', { class: 'dot', cx: sx(i), cy: sy(r) + DY / 2, r: 6.2 }));
+        if (r >= 0 && r < ROWS && !covered) svg.append(el('circle', { class: 'dot', cx: sx(i), cy: sy(r) + DY / 2, r: 7.2 }));
       }
     });
+    if (notes) {
+      const ps = pitches(f);
+      f.frets.forEach((_, i) => {
+        const v = effFret(f, i);
+        if (typeof v !== 'number' || ps[i] === null) return;
+        const r = v - f.base;
+        if (r < 0 || r >= ROWS) return;
+        svg.append(el('text', { class: 'dl', x: sx(i), y: sy(r) + DY / 2 + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700 }, noteName(ps[i])));
+      });
+    }
     if (edit) {
       for (let i = 0; i < 6; i++) {
         const t = el('rect', { class: 'hit', x: sx(i) - DX / 2, y: 2, width: DX, height: Y0 - 6, 'data-s': i, 'data-r': -1 }); svg.append(t);
@@ -79,9 +106,24 @@
       fillSel($('#bfret'), Array.from({ length: ROWS }, (_, r) => [cur.base + r, `${cur.base + r}프렛`]));
       $('#bfret').value = cur.barre.fret; $('#bfrom').value = cur.barre.from; $('#bto').value = cur.barre.to;
     }
-    $('#board').replaceChildren(diagram(cur, { edit: true }));
+    $('#board').replaceChildren(diagram(cur, { edit: true, notes: np.show }));
+    drawNotes();
     $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
+  }
+  function drawNotes() {
+    const box = $('#notes');
+    $('#nopts').hidden = false;
+    const ps = pitches(cur);
+    if (!np.show || !ps.some((p) => p !== null)) { box.textContent = np.show ? '손가락을 찍으면 음 이름이 여기에 나와요' : ''; return; }
+    const parts = ps.map((p, i) => {
+      const v = cur.frets[i];
+      const label = `${6 - i}번줄`;
+      if (p !== null) return `<span class="nt"><b>${noteName(p)}</b><i>${Math.floor(p / 12) - 1}</i><small>${label}</small></span>`;
+      return `<span class="nt off"><b>${v === 'x' ? '×' : '·'}</b><small>${label}</small></span>`;
+    });
+    const uniq = [...new Set(ps.filter((p) => p !== null).sort((a, b) => a - b).map((p) => noteName(p)))];
+    box.innerHTML = `<div class="ntrow">${parts.join('')}</div><div class="ntsum">구성음: ${uniq.join(' · ')}</div>`;
   }
   function drawList() {
     $('#count').textContent = lib.length ? `(${lib.length})` : '';
@@ -150,6 +192,11 @@
     if (!confirm(`“${cur.name}” 코드폼을 삭제할까요?`)) return;
     lib = lib.filter((f) => f.id !== cur.id); persist(lib); cur = blank(); sync(); toast('삭제했습니다');
   };
+  const saveNp = () => localStorage.setItem('gs.notes', JSON.stringify(np));
+  $('#nshow').checked = np.show; $('#nacc').value = np.acc; $('#nlang').value = np.lang;
+  $('#nshow').onchange = (e) => { np.show = e.target.checked; saveNp(); sync(); };
+  $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
+  $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.__t = { get lib() { return lib; } };
   sync();
 })();
