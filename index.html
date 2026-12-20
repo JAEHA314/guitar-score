@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
-<link rel="stylesheet" href="style.css?v=20261221x">
+<link rel="stylesheet" href="style.css?v=20261221y">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="pats">주법</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -13,9 +13,9 @@
 <main id="p-chords" class="one">
   <section class="lib">
     <div class="row"><h2 style="margin:0;flex:1">코드 <small id="count"></small></h2><button id="cnew" class="primary">＋ 만들기</button></div>
-    <input id="csearch" class="search" placeholder="코드 검색 (이름·그룹·곡 제목)" autocomplete="off">
-    <div id="cgbar" class="row gbar"></div>
+    <input id="csearch" class="search" placeholder="코드 검색 (예: A, m7)" autocomplete="off">
     <div id="list"></div>
+    <div id="lpanel"></div>
   </section>
   <section class="edit mdl" id="cmodal" hidden>
     <div class="mdl-in">
@@ -24,7 +24,6 @@
     <div id="board"><div class="bw"><input id="name" type="text" placeholder="C" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
     <div class="row opts"><label>입력</label><span class="seg"><button id="mdot" class="on">점 찍기</button><button id="mfin">손가락 번호</button></span></div>
     <div class="row opts"><label>추천 이름</label><span id="sug" class="row gbar" style="margin:0"></span></div>
-    <div class="row opts"><label>그룹</label><select id="cgroup"></select></div>
     <div class="row opts" id="nopts">
       <label>점 안 표시</label><span class="seg" id="lbl"><button data-l="note">음 이름</button><button data-l="finger">손가락 번호</button><button data-l="off">표시 끄기</button></span>
       <label><select id="nlang"><option value="en">C D E</option><option value="ko">도 레 미</option></select></label>
@@ -118,8 +117,8 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221x"></script>
-<script src="song.js?v=20261221x"></script>
-<script src="pat.js?v=20261221x"></script>
+<script src="app.js?v=20261221y"></script>
+<script src="song.js?v=20261221y"></script>
+<script src="pat.js?v=20261221y"></script>
 </body>
 </html>

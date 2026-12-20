@@ -22,16 +22,11 @@
   const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); };
 
   /* 코드폼 데이터: frets[i] = null(비움) | 'x'(뮤트) | 0(개방) | 프렛 번호(절대값) */
-  const GK = 'gs.cgroups';
-  let groups = (() => { try { const v = JSON.parse(localStorage.getItem(GK)); return Array.isArray(v) ? v : []; } catch (e) { return []; } })();
-  const saveGroups = () => localStorage.setItem(GK, JSON.stringify(groups));
-  let gf = 'all';                                   // 목록 필터: 'all' | '' (미분류) | 그룹 이름
-  const blank = () => ({ id: null, name: '', group: gf !== 'all' ? gf : '', frets: Array(6).fill(null), fingers: Array(6).fill(null), base: 1, barre: null });
+  const blank = () => ({ id: null, name: '', group: '', frets: Array(6).fill(null), fingers: Array(6).fill(null), base: 1, barre: null });
   const norm = (f) => { const c = JSON.parse(JSON.stringify(f)); if (!Array.isArray(c.fingers)) c.fingers = Array(6).fill(null); if (typeof c.group !== 'string') c.group = ''; return c; };
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
   const persist = (a) => localStorage.setItem(KEY, JSON.stringify(a));
   let lib = load();
-  lib.forEach((f) => { if (f.group && !groups.includes(f.group)) groups.push(f.group); });
   let cur = blank();
 
   /* ---------- 음 이름 ---------- */
@@ -167,56 +162,52 @@
     $('#bsvg').replaceChildren(diagram(cur, { edit: true, label: np.label }));
     place();
     drawSuggest();
-    fillGroupSel();
     document.querySelectorAll('#lbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
     $('#mdot').classList.toggle('on', !fmode); $('#mfin').classList.toggle('on', fmode);
     drawList();
   }
   let cq = '';
-  const stitle = (id) => (window.GS && window.GS.songTitle ? window.GS.songTitle(id) : '');
   const matchQ = (q, hay) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.toLowerCase().includes(t));
-  const shown = () => lib.filter((f) => (gf === 'all' || (f.group || '') === gf) && matchQ(cq, `${f.name} ${f.group || ''} ${f.songId ? stitle(f.songId) : ''}`));
-  function fillGroupSel() {
-    const sel = $('#cgroup'); sel.replaceChildren();
-    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); };
-    add('', '미분류'); groups.forEach((g) => add(g, g)); add('__new', '＋ 새 그룹…');
-    sel.value = cur.group || '';
-  }
-  function drawGroups() {
-    const bar = $('#cgbar'); bar.replaceChildren();
-    const chip = (v, t) => { const b = document.createElement('button'); b.textContent = t; b.className = 'gchip' + (gf === v ? ' on' : ''); b.onclick = () => { gf = v; drawGroups(); drawList(); }; bar.append(b); };
-    chip('all', `전체 ${lib.length}`);
-    groups.forEach((g) => chip(g, `${g} ${lib.filter((f) => f.group === g).length}`));
-    const un = lib.filter((f) => !f.group).length; if (un) chip('', `미분류 ${un}`);
-    const tool = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.className = 'gtool'; b.onclick = fn; bar.append(b); };
-    tool('＋ 그룹', () => { const n = (prompt('새 그룹 이름 (예: C키, 어쿠스틱 기본)') || '').trim(); if (!n) return; if (!groups.includes(n)) { groups.push(n); saveGroups(); } gf = n; drawGroups(); drawList(); fillGroupSel(); });
-    if (gf !== 'all' && gf !== '') {
-      tool('이름 변경', () => { const n = (prompt('그룹 이름 변경', gf) || '').trim(); if (!n || n === gf) return; if (groups.includes(n)) return toast('이미 있는 그룹 이름이에요'); groups = groups.map((g) => (g === gf ? n : g)); lib.forEach((f) => { if (f.group === gf) f.group = n; }); if (cur.group === gf) cur.group = n; gf = n; saveGroups(); persist(lib); sync(); });
-      tool('그룹 삭제', () => { if (!confirm(`“${gf}” 그룹을 삭제할까요? 안의 코드폼은 지워지지 않고 미분류로 옮겨져요.`)) return; groups = groups.filter((g) => g !== gf); lib.forEach((f) => { if (f.group === gf) f.group = ''; }); if (cur.group === gf) cur.group = ''; gf = 'all'; saveGroups(); persist(lib); sync(); });
-    }
-  }
+  const shown = () => lib.filter((f) => matchQ(cq, f.name || ''));
+  let openName = null;
+  const maxFret = (f) => Math.max(0, ...f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? v : 0; }));
+  const rank = (f, i) => (f.main ? -1000 : 0) + (f.barre ? 100 : 0) + maxFret(f) + i / 1000;
   function drawList() {
     const items = shown();
-    $('#count').textContent = lib.length ? `(${items.length})` : '';
-    drawGroups();
-    if (!items.length) { $('#list').innerHTML = `<span class="empty">${lib.length ? (cq ? '검색 결과가 없어요.' : '이 그룹에는 아직 코드폼이 없어요.') : '아직 없어요. 왼쪽에서 만들어 저장해 보세요.'}</span>`; return; }
-    $('#list').replaceChildren(...items.map((f) => {
-      const d = document.createElement('div'); d.className = 'cardc';
-      d.append(diagram(f, { title: f.name || '(이름 없음)', label: np.label }));
-      if (f.songId && stitle(f.songId)) { const o = document.createElement('div'); o.className = 'origin'; o.textContent = '♪ ' + stitle(f.songId); d.append(o); }
-      d.onclick = () => { cur = norm(f); sync(); openEd(); };
+    const byName = new Map();
+    items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(f); });
+    const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
+    $('#count').textContent = lib.length ? `(${names.length}개 코드 · 폼 ${items.length}개)` : '';
+    const box = $('#list'), panel = $('#lpanel'); panel.replaceChildren();
+    if (!items.length) { box.innerHTML = `<span class="empty">${lib.length ? '검색 결과가 없어요.' : '아직 없어요. 오른쪽 위 “＋ 만들기”로 만들어 보세요.'}</span>`; return; }
+    if (!byName.has(openName)) openName = null;
+    const sorted = (k) => byName.get(k).map((f, i) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]);
+    box.replaceChildren(...names.map((k) => {
+      const forms = sorted(k);
+      const d = document.createElement('div'); d.className = 'cardc' + (k === openName ? ' sel' : '');
+      d.append(diagram(forms[0], { title: k, label: np.label }));
+      if (forms.length > 1) { const n = document.createElement('div'); n.className = 'origin'; n.textContent = `폼 ${forms.length}개`; d.append(n); }
+      d.onclick = () => { openName = openName === k ? null : k; drawList(); };
       return d;
     }));
+    if (openName) {
+      const forms = sorted(openName);
+      const h = document.createElement('div'); h.className = 'lphead';
+      const t = document.createElement('b'); t.textContent = `${openName} 코드폼 ${forms.length}개`;
+      const add = document.createElement('button'); add.textContent = `＋ ${openName} 폼 추가`; add.onclick = () => { cur = blank(); cur.name = openName === '(이름 없음)' ? '' : openName; autoName = ''; sync(); openEd(); };
+      h.append(t, add);
+      const grid = document.createElement('div'); grid.className = 'lpgrid';
+      forms.forEach((f, i) => {
+        const c = document.createElement('div'); c.className = 'cardc';
+        c.append(diagram(f, { title: i === 0 ? `${openName} ★기본` : openName, label: np.label }));
+        if (i > 0) { const b = document.createElement('button'); b.className = 'mainbtn'; b.textContent = '기본으로'; b.onclick = (ev) => { ev.stopPropagation(); lib.forEach((x) => { if (x.name === f.name) delete x.main; }); f.main = true; persist(lib); drawList(); }; c.append(b); }
+        c.onclick = () => { cur = norm(f); sync(); openEd(); };
+        grid.append(c);
+      });
+      panel.append(h, grid);
+    }
   }
   $('#csearch').addEventListener('input', (e) => { cq = e.target.value; drawList(); });
-  $('#cgroup').onchange = (e) => {
-    if (e.target.value === '__new') {
-      const n = (prompt('새 그룹 이름 (예: C키, 어쿠스틱 기본)') || '').trim();
-      if (n) { if (!groups.includes(n)) { groups.push(n); saveGroups(); } cur.group = n; } 
-      fillGroupSel(); drawList(); return;
-    }
-    cur.group = e.target.value;
-  };
 
   $('#board').addEventListener('click', (e) => {
     const t = e.target.closest('.hit'); if (!t) return;
@@ -274,7 +265,6 @@
     const rec = JSON.parse(JSON.stringify({ ...cur, name }));
     const idx = lib.findIndex((f) => f.id === cur.id);
     if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && window.GS && window.GS.fromSong) rec.songId = window.GS.fromSong.id; lib.push(rec); } else lib[idx] = rec;
-    if (rec.group && !groups.includes(rec.group)) { groups.push(rec.group); saveGroups(); }
     persist(lib); cur = rec; sync(); closeEd(); toast(`“${name}” 저장했습니다`);
     const GG = window.GS;
     if (GG.fromSong && GG.fromSong.slot && GG.linkSlot) { GG.linkSlot(GG.fromSong.id, GG.fromSong.slot, rec.id); GG.go('songs'); }
@@ -308,7 +298,7 @@
     closeEd,
     startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); openEd(); },
     edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); openEd(); } },
-    matchQ, effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
+    matchQ, effFret, getChords: () => lib, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   sync();
 })();

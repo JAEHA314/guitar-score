@@ -119,7 +119,7 @@
       all.forEach((c) => {
         const d = mk('button', 'pkcard' + (c.name === sl.name ? ' same' : ''));
         const m = mk('div', 'mini'); m.append(G.diagram(c));
-        d.append(m, mk('small', '', c.group || '미분류'));
+        d.append(m, mk('small', '', c.main ? '★ 기본' : c.base > 1 ? `${c.base}프렛~` : ''));
         d.onclick = () => { sl.form = c.id; pickFor = null; render(false); };
         list.append(d);
       });
