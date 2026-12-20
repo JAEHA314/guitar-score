@@ -470,7 +470,7 @@
     render0(redrawTop); hold(); requestAnimationFrame(hold); setTimeout(hold, 60);
   }
   function render0(redrawTop) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { lyMode = false; cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
@@ -518,9 +518,9 @@
     if (!confirm(`“${cur.title || '이 곡'}”을 삭제할까요?`)) return;
     songs = songs.filter((s) => s.id !== cur.id); cur = null; sel = 0; persist(); G.go('slist'); G.toast('삭제했습니다');
   };
-  $('#stitle').oninput = (e) => { cur.title = e.target.value; persist(); drawPrev(); };
-  $('#sartist').oninput = (e) => { cur.artist = e.target.value; persist(); drawPrev(); };
-  $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); drawPrev(); };
+  $('#stitle').oninput = (e) => { cur.title = e.target.value; persist(); };
+  $('#sartist').oninput = (e) => { cur.artist = e.target.value; persist(); };
+  $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); };
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };
   $('#rnew').onclick = () => G.go('pats', { id: cur.id, title: cur.title, newPat: true });
   $('#rdbtn').onclick = () => { rdOpen = !rdOpen; drawRDump(); $('#rdbtn').classList.toggle('on', rdOpen); };
