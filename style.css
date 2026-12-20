@@ -182,3 +182,8 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .vcgrid .mini{width:92px}
 
 .vch{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 8px}.vch b{font-size:17px}
+
+.steps{display:flex;gap:6px;margin:14px 0 6px;position:sticky;top:0;z-index:5;background:var(--card);padding:8px 0;border-bottom:1px solid var(--line)}
+.steps button{flex:1;padding:12px 8px;font-size:16px;font-weight:700;border-radius:12px}
+.steps button.on{background:var(--ink);color:var(--bg)}
+.nextrow{justify-content:flex-end;margin-top:14px}
