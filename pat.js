@@ -132,7 +132,13 @@
         if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: STEM0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: STEM0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 7, cy: BY - 4, r: 1.8 }));
-        if (it.s.k === 's') svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
+        if (it.s.k === 's') { // 스트럼 방향: TAB 숫자 왼쪽에 물결 화살표
+          const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6, ax = it.x - 11, up = it.s.dir === 'U';
+          const n = Math.max(1, Math.round((y2 - y1) / 6)), seg = (y2 - y1) / n; let d = `M${ax} ${y1}`;
+          for (let q = 0; q < n; q++) d += ` q${q % 2 ? -2.6 : 2.6} ${seg / 2} 0 ${seg}`;
+          svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));
+          svg.append(el('path', { class: 'dot', d: up ? `M${ax} ${y1 - 3} l-3.6 6.5 l7.2 0 z` : `M${ax} ${y2 + 3} l-3.6 -6.5 l7.2 0 z` }));
+        }
       }
       const small = (it) => it.notes.length && it.s.u <= 3;
       let i = 0;
