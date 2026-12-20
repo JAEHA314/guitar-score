@@ -231,11 +231,11 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .lybulk{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--sub);color:var(--ink);margin:8px 0}
 .barchip em.lyd{font-style:normal;font-size:10px;color:var(--accent);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .barchip.on em.lyd{color:inherit;opacity:.8}
-svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:500}
+svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:600}
 
 .sys.lyedit{position:relative}
-.lyov{position:absolute;box-sizing:border-box;border:1px dashed var(--line);border-radius:4px;background:transparent;color:var(--ink);padding:0 4px;font:500 clamp(10px,1.3vw,14px) -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;min-width:0}
-.lyov::placeholder{color:var(--mut);opacity:.55}
-.lyov:focus{outline:2px solid var(--accent);background:var(--sub)}
+#sprev .lyov{position:absolute;box-sizing:border-box;border:1px solid transparent!important;border-radius:4px;background:transparent!important;color:var(--ink);padding:0!important;text-align:center;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:600;font-size:var(--fs,14px)!important;line-height:1;min-width:0;cursor:text;box-shadow:none}
+#sprev .lyov:hover{border:1px dashed var(--mut)!important;background:var(--sub)!important}
+#sprev .lyov:focus{outline:2px solid var(--accent);background:var(--sub)!important;border-color:transparent!important}
 .lyhead{justify-content:space-between;align-items:center}
-@media print{.lyov{border:0}.lyov::placeholder{color:transparent}.lyhead{display:none}}
+@media print{#sprev .lyov{border:0!important;background:transparent!important}.lyhead{display:none}}

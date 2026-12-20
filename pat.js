@@ -66,7 +66,7 @@
   function drawSystem(bars, isFirstSystem, edit) {
     const widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = edit || bars.some((b) => b.lyric), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
+    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + (5 - i) * LH;
     for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
@@ -142,11 +142,13 @@
         }
         i = j;
       }
-      geo.push({ no: bar.no, x: bx + shift + 2, w: barW - shift - 14 });
-      if (bar.lyric && !edit) {
-        const avail = barW - 14 - shift, n = [...bar.lyric].length, fs = Math.max(8, Math.min(14, avail / Math.max(n, 1) / 1.02));
-        svg.append(el('text', { x: bx + shift + 4, y: H - 8, 'font-size': fs, class: 'lyr' }, bar.lyric));
-      }
+      const gb = { no: bar.no, slots: [] }; geo.push(gb);
+      items.forEach((it, k) => {
+        if (it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length)) return;
+        gb.slots.push({ k, x: it.x, w: it.s.u * UX });
+        const w = bar.ly && bar.ly[k];
+        if (w && !edit) { const fs = Math.max(11, Math.min(15, it.s.u * UX * 1.9 / Math.max([...w].length, 1))); svg.append(el('text', { x: it.x, y: H - 9, 'font-size': fs, 'text-anchor': 'middle', class: 'lyr' }, w)); }
+      });
       bx += barW;
     });
     svg._geo = { W, H, bars: geo };

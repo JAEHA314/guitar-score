@@ -245,16 +245,21 @@
     const box = $('#lbulk'); box.hidden = !lbOpen; box.replaceChildren(); $('#lybtn').classList.toggle('on', lbOpen);
     if (!lbOpen) return;
     const pk = mk('div', 'picker');
-    pk.append(mk('div', 'lab', '가사를 한꺼번에 넣기'), mk('div', 'hint', '한 줄 = 한 마디예요. (줄 대신 / 로 나눠도 돼요) 비워 둘 마디는 - 만 적고, 빈 줄은 무시해요.'));
+    pk.append(mk('div', 'lab', '가사를 한꺼번에 넣기'), mk('div', 'hint', '한 줄 = 한 마디, 단어(음절) 하나 = 음표 하나예요. 음표를 건너뛰려면 _ 를, 빈 줄은 가사 없는 마디로 처리해요.'));
     const ta = mk('textarea'); ta.rows = 8; ta.className = 'lybulk';
-    ta.value = cur.bars.map((b) => b.lyric || '-').join('\n'); ta.placeholder = '예)\n지난 밤 지구의\n마지막 날에\n-\n너와 함께';
+    ta.value = cur.bars.map((b) => { const p = patOf(b.pat); if (!p) return ''; lyFix(b, p); return lySlots(p).map((k) => (b.ly && b.ly[k]) || '_').join(' ').replace(/^(_ )*_$/, ''); }).join('\n'); ta.placeholder = '예)\nI text a post card sent to you\nDid it go through- -\n(빈 줄은 가사 없는 마디)';
     const row = mk('div', 'row'); const st = mk('input'); st.type = 'number'; st.min = 1; st.value = 1; st.style.width = '70px';
     const ok = mk('button', 'primary', '적용'), cl = mk('button', '', '닫기');
     ok.onclick = () => {
-      const segs = ta.value.split(/\r?\n|\//).map((x) => x.trim()).filter(Boolean);
+      const segs = ta.value.split(/\r?\n/);
       const s0 = Math.max(1, Math.min(cur.bars.length || 1, Number(st.value) || 1)) - 1;
-      for (let k = s0; k < cur.bars.length; k++) { const v = segs[k - s0]; cur.bars[k].lyric = v && v !== '-' ? v : ''; }
-      if (segs.length > cur.bars.length - s0) G.toast(`가사가 마디보다 ${segs.length - (cur.bars.length - s0)}줄 많아서 남는 줄은 넣지 못했어요`); else G.toast('가사를 적용했어요');
+      for (let k = s0; k < cur.bars.length; k++) {
+        const b = cur.bars[k], p = patOf(b.pat), line = (segs[k - s0] || '').trim(); delete b.lyric; b.ly = [];
+        if (!p || !line) continue;
+        const sl = lySlots(p); line.split(/\s+/).forEach((x, i) => { if (i < sl.length && x !== '_') b.ly[sl[i]] = x; });
+      }
+      const extra = segs.length - (cur.bars.length - s0);
+      if (extra > 0) G.toast(`가사가 마디보다 ${extra}줄 많아서 남는 줄은 넣지 못했어요`); else G.toast('가사를 적용했어요');
       lbOpen = false; render(false);
     };
     cl.onclick = () => { lbOpen = false; drawLBulk(); };
@@ -279,7 +284,7 @@
       const c2 = b.chord2 ? chordOf(b.chord2) : null;
       const nm = mk('b', b.chord2 ? 'two' : '', c ? c.name + (b.chord2 ? ' ' + (c2 ? c2.name : '?') : '') : '코드?');
       d.append(mk('i', '', String(i + 1)), nm, mk('small', '', p ? p.name : '주법?'));
-      if (b.lyric) d.append(mk('em', 'lyd', b.lyric));
+      if (lyText(b)) d.append(mk('em', 'lyd', lyText(b)));
       d.onclick = (e) => {
         if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
         else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
@@ -361,6 +366,12 @@
     const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2);
     ctl.append(head, sec);
   }
+  const lySlots = (p) => p.steps.map((s, k) => (s.k === 'r' || (s.k === 'n' && !s.rows.length) ? -1 : k)).filter((k) => k >= 0);
+  function lyFix(b, p) {
+    if (!b.ly && b.lyric) { const w = b.lyric.split(/\s+/).filter(Boolean), sl = lySlots(p); b.ly = []; w.forEach((x, i) => { if (i < sl.length) b.ly[sl[i]] = x; }); }
+    delete b.lyric; return b.ly || null;
+  }
+  const lyText = (b) => (b.ly || []).filter(Boolean).join(' ');
   function drawPrev(target, mini) {
     const edit = target === undefined;
     const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
@@ -375,21 +386,41 @@
     const bars = cur.bars.map((b, i) => {
       const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH;
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
-      return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', lyric: b.lyric || '', showTS };
+      return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });
     G.systems(bars, 1180, 4, edit).forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg);
       if (edit) {
         w.classList.add('lyedit'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
-        const inps = [];
+        const ro = () => w.style.setProperty('--fs', (w.clientWidth / gm.W * 15) + 'px');
+        if (window.ResizeObserver) new ResizeObserver(ro).observe(w); setTimeout(ro, 0);
         gm.bars.forEach((r) => {
-          const i = mk('input', 'lyov'); i.placeholder = '가사'; i.value = cur.bars[r.no - 1].lyric || ''; i.autocomplete = 'off'; i.spellcheck = false;
-          i.style.left = (r.x / gm.W * 100) + '%'; i.style.width = (r.w / gm.W * 100) + '%'; i.style.top = ((gm.H - 28) / gm.H * 100) + '%'; i.style.height = (24 / gm.H * 100) + '%';
-          i.oninput = () => { cur.bars[r.no - 1].lyric = i.value; persist(); };
-          i.onchange = () => { drawBars(); drawPrev('#bprev', true); };
-          i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('#sprev .lyov')], k = all.indexOf(i); if (all[k + 1]) all[k + 1].focus(); } };
-          inps.push(i); w.append(i);
+          const bar = cur.bars[r.no - 1];
+          r.slots.forEach((sl) => {
+            const i = mk('input', 'lyov'); i.value = (bar.ly && bar.ly[sl.k]) || ''; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('aria-label', `${r.no}번 마디 가사`);
+            const wd = Math.max(sl.w, 26);
+            i.style.left = (sl.x / gm.W * 100) + '%'; i.style.transform = 'translateX(-50%)'; i.style.width = (wd / gm.W * 100) + '%'; i.style.top = ((gm.H - 30) / gm.H * 100) + '%'; i.style.height = (26 / gm.H * 100) + '%';
+            const fit = () => { const em = [...i.value].reduce((s, ch) => s + (ch.charCodeAt(0) < 128 ? 0.62 : 1.02), 0.5); i.style.minWidth = em + 'em'; }; fit();
+            const all = () => [...document.querySelectorAll('#sprev .lyov')];
+            const save = () => { if (!bar.ly) bar.ly = []; bar.ly[sl.k] = i.value.trim(); fit(); persist(); };
+            i.oninput = () => {
+              if (/\s/.test(i.value.trim())) { // 붙여넣기 등으로 여러 단어가 들어오면 다음 칸으로 나눠 넣기
+                const ws = i.value.trim().split(/\s+/); i.value = ws[0]; save();
+                let a2 = all(), k2 = a2.indexOf(i); ws.slice(1).forEach((x, n) => { const nx = a2[k2 + 1 + n]; if (nx) { nx.value = x; nx.dispatchEvent(new Event('input')); } });
+                const last = a2[Math.min(a2.length - 1, k2 + ws.length - 1)]; if (last) last.focus(); return;
+              }
+              if (/\s$/.test(i.value)) { i.value = i.value.trim(); save(); const a2 = all(), nx = a2[a2.indexOf(i) + 1]; if (nx) nx.focus(); return; }
+              save();
+            };
+            i.onchange = () => { drawBars(); drawPrev('#bprev', true); };
+            i.onkeydown = (e) => {
+              const a2 = all(), k2 = a2.indexOf(i);
+              if (e.key === 'Enter') { e.preventDefault(); if (a2[k2 + 1]) a2[k2 + 1].focus(); }
+              else if (e.key === 'Backspace' && !i.value && a2[k2 - 1]) { e.preventDefault(); a2[k2 - 1].focus(); }
+            };
+            w.append(i);
+          });
         });
       }
       box.append(w);
