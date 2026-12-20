@@ -46,7 +46,7 @@
   const pitches = (f) => f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? OPEN[i] + v : null; });
 
   /* ---------- 다이어그램 그리기 ---------- */
-  const X0 = 26, DX = 18, Y0 = 30, DY = 22, ROWS = 5;
+  const X0 = 26, DX = 18, Y0 = 36, DY = 22, ROWS = 5;
   const VBW = X0 + 5 * DX + 22, VBH = Y0 + ROWS * DY + 14;
   const sx = (i) => X0 + i * DX;
   const sy = (r) => Y0 + r * DY;            // r = 0..ROWS (줄 위치)
@@ -66,7 +66,7 @@
     // 점·×·○
     f.frets.forEach((v, i) => {
       if (v === 'x') svg.append(el('text', { x: sx(i), y: Y0 - 10, 'text-anchor': 'middle', 'font-size': 13 }, '×'));
-      else if (v === 0) svg.append(el('circle', { cx: sx(i), cy: Y0 - 14, r: 4, fill: 'none', class: 'ln', 'stroke-width': 1.3 }));
+      else if (v === 0) svg.append(el('circle', { cx: sx(i), cy: Y0 - 14, r: notes ? 6.5 : 4, fill: 'none', class: 'ln', 'stroke-width': 1.3 }));
       else if (typeof v === 'number') {
         const r = v - f.base;
         const covered = f.barre && v === f.barre.fret && i >= f.barre.from && i <= f.barre.to;
@@ -78,6 +78,7 @@
       f.frets.forEach((_, i) => {
         const v = effFret(f, i);
         if (typeof v !== 'number' || ps[i] === null) return;
+        if (v === 0) { svg.append(el('text', { x: sx(i), y: Y0 - 14 + 2.8, 'text-anchor': 'middle', 'font-size': 7.5, 'font-weight': 700 }, noteName(ps[i]))); return; }
         const r = v - f.base;
         if (r < 0 || r >= ROWS) return;
         svg.append(el('text', { class: 'dl', x: sx(i), y: sy(r) + DY / 2 + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700 }, noteName(ps[i])));
@@ -131,7 +132,7 @@
     if (!lib.length) { $('#list').innerHTML = '<span class="empty">아직 없어요. 왼쪽에서 만들어 저장해 보세요.</span>'; return; }
     $('#list').replaceChildren(...lib.map((f) => {
       const d = document.createElement('div'); d.className = 'cardc' + (f.id === cur.id ? ' on' : '');
-      d.append(diagram(f, { title: f.name || '(이름 없음)' }));
+      d.append(diagram(f, { title: f.name || '(이름 없음)', notes: np.show }));
       d.onclick = () => { cur = JSON.parse(JSON.stringify(f)); sync(); };
       return d;
     }));
