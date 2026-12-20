@@ -1,4 +1,4 @@
-const CACHE = 'guitar-score-v2';   // 파일을 고치면 v2, v3… 로 올려야 기기에 반영됩니다
+const CACHE = 'guitar-score-v3';   // 파일을 고치면 v2, v3… 로 올려야 기기에 반영됩니다
 const FILES = ['./', 'index.html', 'style.css', 'music.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];

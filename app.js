@@ -164,8 +164,90 @@ E|-3-----3---|-----------|
   };
 
   /* ---------- 악보 그리기 ---------- */
-  function renderSheet(container, content, shift, useFlat) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, attrs = {}, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+
+  // 글자로 된 TAB → 인쇄 악보 같은 6선 TAB 보표(SVG). 해석이 안 되면 null
+  function tabSVG(lines) {
+    const p = parseTabLines(lines);
+    if (!p) return null;
+    const { strs, cells } = p;
+    const n = strs.length;
+    let last = cells[0].length - 1;
+    while (last > 0 && cells.every((r) => !r[last])) last--;
+    const W = 720, X0 = 38, LS = 12, TOP = 17, CW = 26, BW = 12, MAXX = W - 10, GAP = 14;
+    const H = TOP * 2 + LS * (n - 1);
+    const isBar = (c) => cells.every((r) => r[c] === '|');
+    const wOf = (c) => (isBar(c) ? BW : CW);
+    // 한 줄(시스템)에 들어갈 칸 나누기: 마디선에서 끊는다
+    const systems = [];
+    let sys = [], x = X0;
+    for (let c = 0; c <= last; c++) {
+      if (x + wOf(c) > MAXX && sys.length) {
+        let k = sys.length - 1;
+        while (k > 0 && !isBar(sys[k])) k--;
+        if (k > sys.length * 0.35) { const rest = sys.splice(k + 1); systems.push(sys); sys = rest; } else { systems.push(sys); sys = []; }
+        x = X0 + sys.reduce((a, cc) => a + wOf(cc), 0);
+      }
+      sys.push(c); x += wOf(c);
+    }
+    if (sys.length) systems.push(sys);
+
+    const svg = sv('svg', { class: 'tabsvg', viewBox: `0 0 ${W} ${systems.length * (H + GAP) - GAP}`, role: 'img', 'aria-label': 'TAB 악보' });
+    systems.forEach((cols, si) => {
+      const y0 = si * (H + GAP);
+      const lastSys = si === systems.length - 1;
+      const plain = cols.filter((c) => !isBar(c)).length || 1;
+      const base = cols.reduce((a, c) => a + wOf(c), 0);
+      const full = (MAXX - X0 - base) / plain;
+      const extra = lastSys && base < (MAXX - X0) * 0.35 ? 6 : Math.min(18, Math.max(0, full));
+      const xEnd = X0 + base + extra * plain;
+      const yl = (i) => y0 + TOP + i * LS;
+      for (let i = 0; i < n; i++) svg.append(sv('line', { x1: X0 - 12, x2: xEnd, y1: yl(i), y2: yl(i) }));
+      svg.append(sv('line', { x1: X0 - 12, x2: X0 - 12, y1: yl(0), y2: yl(n - 1) }));
+      const ym = (yl(0) + yl(n - 1)) / 2;
+      ['T', 'A', 'B'].forEach((ch, k) => svg.append(sv('text', { class: 'clef', x: 14, y: ym + (k - 1) * 15 + 5 }, ch)));
+      let cx = X0;
+      for (const c of cols) {
+        const w = wOf(c) + (isBar(c) ? 0 : extra);
+        if (isBar(c)) {
+          svg.append(sv('line', { x1: cx + w / 2, x2: cx + w / 2, y1: yl(0), y2: yl(n - 1) }));
+        } else {
+          for (let r = 0; r < n; r++) {
+            const v = cells[r][c];
+            if (!v) continue;
+            const isNum = /^\d+$/.test(v) || v === 'x';
+            const bw = isNum ? Math.max(11, v.length * 7.6 + 3) : 10;
+            svg.append(sv('rect', { x: cx + w / 2 - bw / 2, y: yl(r) - 6.5, width: bw, height: 13 }));
+            svg.append(sv('text', { class: isNum ? '' : 'tq', x: cx + w / 2, y: yl(r) + (isNum ? 4.4 : 3.8) }, v));
+          }
+        }
+        cx += w;
+      }
+      if (lastSys) {
+        svg.append(sv('line', { x1: xEnd - 4, x2: xEnd - 4, y1: yl(0), y2: yl(n - 1) }));
+        svg.append(sv('line', { class: 'th', x1: xEnd - 0.5, x2: xEnd - 0.5, y1: yl(0), y2: yl(n - 1) }));
+      } else svg.append(sv('line', { x1: xEnd, x2: xEnd, y1: yl(0), y2: yl(n - 1) }));
+    });
+    return svg;
+  }
+
+  function titleBlock(song, keyText, shiftNote) {
+    const meta = [keyText && 'Key ' + keyText, song.capo ? 'Capo ' + song.capo : '', song.tempo ? '♩ = ' + song.tempo : '', shiftNote].filter(Boolean);
+    return h('header', { class: 'tb' },
+      h('div', { class: 'tl' }, ...meta.map((m) => h('div', { text: m }))),
+      h('h2', { class: 'tt', text: song.title || '(제목 없음)' }),
+      h('div', { class: 'ta', text: song.artist || '' }));
+  }
+
+  function renderSheet(container, content, shift, useFlat, head) {
     container.innerHTML = '';
+    if (head) container.append(head);
     const { blocks } = M.parse(content);
     const T = (c) => M.transposeChord(c, shift, useFlat);
     for (const b of blocks) {
@@ -175,18 +257,35 @@ E|-3-----3---|-----------|
       else if (b.t === 'text') node = h('p', { class: 'txt', text: b.text });
       else if (b.t === 'chords') node = h('pre', { class: 'chordline', text: shift ? M.transposeChordLine(b.text, shift, useFlat) : b.text });
       else if (b.t === 'tab') {
-        node = h('div', {}, ...(b.label ? [h('div', { class: 'tablabel', text: b.label })] : []), h('pre', { class: 'tab', text: b.lines.join('\n') }));
+        const g = tabSVG(b.lines);
+        node = h('div', { class: 'tabwrap' }, ...(b.label ? [h('div', { class: 'tablabel', text: b.label })] : []), g || h('pre', { class: 'tab', text: b.lines.join('\n') }));
       } else if (b.t === 'line') {
         const notes = b.segs.some((s) => s.n);
-        node = h('p', { class: 'ln' }, b.segs.map((s) =>
-          h('span', { class: 'seg' },
+        node = h('p', { class: 'ln' }, b.segs.map((s, i) => {
+          const nx = b.segs[i + 1];
+          const mid = s.l && !/\s$/.test(s.l) && nx && nx.l && !/^\s/.test(nx.l);
+          const ly = h('span', { class: 'ly', text: s.l || ' ' });
+          if (mid) ly.dataset.mid = '1';
+          return h('span', { class: 'seg' },
             h('span', { class: 'ch', text: s.c ? T(s.c) : ' ' }),
             ...(notes ? [h('span', { class: 'nt', text: s.n ? M.transposeNote(s.n, shift, useFlat) : ' ' })] : []),
-            h('span', { class: 'ly', text: s.l || ' ' }))));
+            ly);
+        }));
       }
-      if (b.chorus && node) node.classList.add('is-chorus');
+      if (b.chorus && node && b.t !== 'section') node.classList.add('is-chorus');
       if (node && b.ln !== undefined) node.dataset.ln = b.ln;
       container.append(node);
+    }
+    fixHyphens(container);
+  }
+
+  // 단어 중간에서 코드/음이 가사보다 넓어 벌어진 곳에 하이픈 표시
+  function fixHyphens(container) {
+    for (const ly of container.querySelectorAll('.ly[data-mid]')) {
+      const seg = ly.parentElement;
+      if (!seg.offsetWidth) return;
+      const r = document.createRange(); r.selectNodeContents(ly);
+      if (seg.offsetWidth - r.getBoundingClientRect().width > 4) ly.classList.add('hy');
     }
   }
 
@@ -235,7 +334,7 @@ E|-3-----3---|-----------|
     $('#r-acc').textContent = { auto: '♯♭', sharp: '♯', flat: '♭' }[accMode];
     const keyNow = s.key ? M.transposeChord(s.key.replace(/m$/, '') + '', shift, flat) + (/m$/.test(s.key) ? 'm' : '') : '';
     $('#r-sub').textContent = [s.artist, keyNow && 'Key ' + keyNow, s.tempo && s.tempo + ' BPM', shapeMode && '폼 표시'].filter(Boolean).join(' · ');
-    renderSheet($('#sheet'), s.content, shift, flat);
+    renderSheet($('#sheet'), s.content, shift, flat, titleBlock(s, keyNow, s.tr ? `키 변경 ${s.tr > 0 ? '+' : ''}${s.tr}` : ''));
     if (qmode) {
       $('#sheet').append(h('div', { class: 'qadd' },
         h('button', { class: 'btn', text: '＋ 맨 아래에 줄 추가' }),
@@ -396,7 +495,7 @@ E|-3-----3---|-----------|
     cur.title = $('#e-title').value; cur.artist = $('#e-artist').value;
     cur.key = $('#e-key').value; cur.capo = Number($('#e-capo').value);
     cur.tempo = Number($('#e-tempo').value) || 0; cur.content = txt.value;
-    renderSheet($('#e-preview'), cur.content, 0, M.detectFlat(M.parse(cur.content).blocks));
+    renderSheet($('#e-preview'), cur.content, 0, M.detectFlat(M.parse(cur.content).blocks), titleBlock(cur, cur.key, ''));
     $('#e-saved').textContent = '저장 중…';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => { await DB.put(cur); $('#e-saved').textContent = '저장됨'; }, 400);
@@ -418,7 +517,7 @@ E|-3-----3---|-----------|
     $('#e-tempo').value = cur.tempo || ''; txt.value = cur.content;
     $('#e-saved').textContent = '';
     eTools = buildTools($('#e-tools'), txt, () => $('#e-key').value, openTabFromEditor);
-    renderSheet($('#e-preview'), cur.content, 0, M.detectFlat(M.parse(cur.content).blocks));
+    renderSheet($('#e-preview'), cur.content, 0, M.detectFlat(M.parse(cur.content).blocks), titleBlock(cur, cur.key, ''));
   }
   $('#e-back').onclick = async () => { clearTimeout(saveTimer); await DB.put(cur); await openRead(cur.id); };
   $('#e-del').onclick = async () => {
