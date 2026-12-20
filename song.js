@@ -366,6 +366,7 @@
     const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2);
     ctl.append(head, sec);
   }
+  let vdia = false; try { vdia = localStorage.getItem('gs.vdia') === '1'; } catch (e) { /* noop */ }
   const lySlots = (p) => p.steps.map((s, k) => (s.k === 'r' || (s.k === 'n' && !s.rows.length) ? -1 : k)).filter((k) => k >= 0);
   function lyFix(b, p) {
     if (!b.ly && b.lyric) { const w = b.lyric.split(/\s+/).filter(Boolean), sl = lySlots(p); b.ly = []; w.forEach((x, i) => { if (i < sl.length) b.ly[sl[i]] = x; }); }
@@ -388,7 +389,7 @@
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
       return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, split: b.split, no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });
-    G.systems(bars, 1180, 4, edit).forEach((svg) => {
+    G.systems(bars, 1180, 4, edit, target === '#vprev' && vdia).forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg);
       if (edit) {
         w.classList.add('lyedit'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
@@ -453,8 +454,9 @@
     });
     box.append(t, grid);
   }
+  $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
-  G.onView = () => { if (!cur) return G.go('slist'); ensure(); drawVCodes(); drawPrev('#vprev'); };
+  G.onView = () => { if (!cur) return G.go('slist'); ensure(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {

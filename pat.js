@@ -63,7 +63,7 @@
   const UX = 17, LM = 46, TOP = 44, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
   const barWidth = (p, showTS, first) => TS[p.ts].len * UX + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
-  function drawSystem(bars, isFirstSystem, edit) {
+  function drawSystem(bars, isFirstSystem, edit, dia) {
     const widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0));
     const total = LM + widths.reduce((a, w) => a + w, 0);
     const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
@@ -76,7 +76,7 @@
       svg.append(el('text', { x, y: TOP + 20, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.n)));
       svg.append(el('text', { x, y: TOP + 38, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.d)));
     };
-    let bx = LM; const geo = [];
+    let bx = LM; const geo = [], dpts = [];
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       const shift = bar.showTS && b > 0 ? TSX : 0;
@@ -89,6 +89,7 @@
         svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
       }
       svg.append(el('text', { x: bx + shift, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
+      dpts.push({ f: ch, x: bx + shift });
       svg.append(el('text', { x: bx - 4, y: TOP - 18, 'font-size': 9, 'font-style': 'italic', opacity: .6 }, String(bar.no)));
       let tpos = 0; const items = [], half = t.len / 2;
       let si = p.steps.length;                         // 뒤쪽 코드가 시작되는 칸(기본: 마디 절반 이후 첫 칸)
@@ -99,7 +100,7 @@
       }
       p.steps.forEach((s, k) => { const use = bar.ch2 && k >= si ? bar.ch2 : ch; items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       if (bar.ch2 && si < items.length) {
-        const f2 = items[si];
+        const f2 = items[si]; dpts.push({ f: bar.ch2, x: f2.x - 6 });
         svg.append(el('text', { x: f2.x - 6, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, bar.ch2.name.replace(' (예시)', '')));
         svg.append(el('line', { class: 'ln', x1: f2.x - 10, x2: f2.x - 10, y1: TOP - 22, y2: TOP - 4, 'stroke-width': .8, opacity: .45, 'stroke-dasharray': '2 2' }));
       }
@@ -151,14 +152,24 @@
       });
       bx += barW;
     });
-    svg._geo = { W, H, bars: geo };
+    let Hf = H;
+    if (dia && window.GS.diagram) {
+      const made = dpts.filter((d) => d.f && d.f.frets && d.f.frets.some((v) => v !== null && v !== undefined)).map((d) => { const s = window.GS.diagram(d.f, ''); const [, , vw, vh] = s.getAttribute('viewBox').split(' ').map(Number); const dw = 64; s.removeAttribute('class'); s.setAttribute('width', dw); s.setAttribute('height', dw * vh / vw); s.setAttribute("x", d.x - 12); return { s, dh: dw * vh / vw }; });
+      if (made.length) {
+        const DH = Math.max(...made.map((m) => m.dh)) + 4, g = el('g', { transform: `translate(0 ${DH})` });
+        while (svg.firstChild) g.append(svg.firstChild);
+        svg.append(g); made.forEach((m) => { m.s.setAttribute('y', 2); svg.append(m.s); });
+        Hf = H + DH; svg.setAttribute('viewBox', `0 0 ${W} ${Hf}`);
+      }
+    }
+    svg._geo = { W, H: Hf, bars: geo };
     return svg;
   }
   function tabSVG(p, chords) {
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
   }
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
-  function systems(bars, maxW = 1180, perLine = 4, edit = false) {
+  function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false) {
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
@@ -167,7 +178,7 @@
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
-    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
+    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit, dia); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
   }
 
   /* ---------- 화면: 탭 전환 ---------- */
