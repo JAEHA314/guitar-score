@@ -544,6 +544,11 @@
   }
   $('#lymode').onclick = () => setLy(!lyMode);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lyMode && !lyR && !$('#p-songs').hidden) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setLy(false); } });
+  document.addEventListener('keydown', (e) => { // T: 가사 입력 켜기/끄기 (⌘T는 브라우저가 새 탭으로 쓰는 키라 Safari에서는 막을 수 없어요)
+    if (e.key.toLowerCase() !== 't' || e.altKey || e.shiftKey || e.isComposing || !cur || $('#p-songs').hidden || stab !== 'b') return;
+    const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    e.preventDefault(); setLy(!lyMode);
+  });
   const goTab = (t) => { stab = t; if (lyMode) setLy(false); applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
   // ---- 마디 목록 단축키: ⌘/Ctrl+C 복사, ⌘/Ctrl+V 붙여넣기, Backspace/Delete 삭제 ----
