@@ -1,5 +1,14 @@
 (() => {
   'use strict';
+  /* 이전 버전이 이 기기에 남긴 데이터(곡·설정·캐시)를 한 번만 완전히 삭제 */
+  try {
+    if (!localStorage.getItem('gs.reset1')) {
+      indexedDB.deleteDatabase('guitar-score');
+      Object.keys(localStorage).filter((k) => k.startsWith('gs.') && k !== 'gs.chords').forEach((k) => localStorage.removeItem(k));
+      if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k)));
+      localStorage.setItem('gs.reset1', '1');
+    }
+  } catch (e) {}
   const $ = (s) => document.querySelector(s);
   const NS = 'http://www.w3.org/2000/svg';
   const STR = ['E', 'A', 'D', 'G', 'B', 'e'];          // 왼쪽부터 6번줄 → 1번줄
