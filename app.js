@@ -271,6 +271,8 @@
     if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && window.GS && window.GS.fromSong) rec.songId = window.GS.fromSong.id; lib.push(rec); } else lib[idx] = rec;
     if (rec.group && !groups.includes(rec.group)) { groups.push(rec.group); saveGroups(); }
     persist(lib); cur = rec; sync(); toast(`“${name}” 저장했습니다`);
+    const GG = window.GS;
+    if (GG.fromSong && GG.fromSong.slot && GG.linkSlot) { GG.linkSlot(GG.fromSong.id, GG.fromSong.slot, rec.id); GG.go('songs'); }
   }
   $('#save').onclick = () => save(false);
   $('#saveNew').onclick = () => save(true);
@@ -296,7 +298,11 @@
   document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); })); $('#nacc').value = np.acc; $('#nlang').value = np.lang;
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
-  window.GS = { matchQ, effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
+  window.GS = {
+    diagram: (f) => diagram(f, { title: f.name || '', label: np.label }),
+    startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); },
+    edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); } },
+    matchQ, effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   sync();
 })();

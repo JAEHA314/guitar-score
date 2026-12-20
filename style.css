@@ -128,3 +128,19 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .songcard b{font:700 19px Georgia,"Times New Roman",serif}
 .songcard .sa{color:var(--ink);font-size:14px;min-height:1.2em}
 .songcard small{color:var(--mut);font-size:13px}
+
+.slots{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.slotcard{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px}
+.slotcard.no{border-style:dashed;border-color:var(--accent)}
+.sltop{display:flex;align-items:center;gap:12px;min-width:150px}
+.sltop b{font:700 24px Georgia,"Times New Roman",serif;min-width:56px}
+.mini{width:84px;flex:none}.mini svg{width:100%;height:auto;display:block}
+.nolinktxt{display:block;white-space:pre-line;font-size:12px;color:var(--mut);border:1px dashed var(--line);border-radius:8px;padding:10px 8px;text-align:center}
+.slact{display:flex;flex-wrap:wrap;gap:6px;flex:1;justify-content:flex-end}
+.slact button{font-size:14px;padding:7px 10px}
+.picker{border:2px solid var(--accent);border-radius:12px;padding:12px;background:var(--card)}
+.pklist{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-height:340px;overflow:auto}
+.pkcard{display:flex;flex-direction:column;align-items:center;gap:4px;width:110px;padding:8px;border-radius:10px}
+.pkcard.same{outline:2px solid var(--accent)}
+.pkcard small{font-size:12px;color:var(--mut)}
+.palchip.nolink{border-style:dashed;border-color:var(--accent)}

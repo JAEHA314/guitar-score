@@ -6,13 +6,32 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v; } catch (e) {} return []; };
-  let songs = load(), cur = null, sel = 0;
+  const migrate = (s) => {
+    if (Array.isArray(s.cset)) return s;
+    const forms = G.getChords(); s.cset = []; const map = {};
+    const slotFor = (fid) => {
+      if (!fid) return fid;
+      if (!map[fid]) {
+        const f = forms.find((c) => c.id === fid), name = f ? f.name : '?';
+        let sl = s.cset.find((x) => x.name === name);
+        if (!sl) { sl = { id: uid(), name, form: f ? f.id : null }; s.cset.push(sl); }
+        map[fid] = sl.id;
+      }
+      return map[fid];
+    };
+    (s.bars || []).forEach((b) => { b.chord = slotFor(b.chord); if (b.chord2) b.chord2 = slotFor(b.chord2); });
+    return s;
+  };
+  let songs = load().map(migrate), cur = null, sel = 0;
+  try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) {}
   const persist = () => { if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
   G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
-  const newSong = () => ({ id: uid(), title: '', artist: '', capo: 0, defPat: null, bars: [] });
+  const newSong = () => ({ id: uid(), title: '', artist: '', capo: 0, defPat: null, cset: [], bars: [] });
   const chords = () => G.getChords();
   const pats = () => G.patsRef();
-  const chordOf = (id) => chords().find((c) => c.id === id);
+  const slotOf = (id) => cur && cur.cset.find((x) => x.id === id);
+  const formOf = (sl) => sl && sl.form ? chords().find((c) => c.id === sl.form) : null;
+  const chordOf = (id) => { const sl = slotOf(id); if (!sl) return undefined; const f = formOf(sl); return f ? { ...f, name: sl.name } : { ...EMPTY_CH, name: sl.name }; };
   const patOf = (id) => pats().find((p) => p.id === id);
   const EMPTY_CH = { name: '?', frets: Array(6).fill(null), base: 1, barre: null };
   const REST_PAT = { name: '(없음)', ts: '4/4', steps: [{ u: 16, k: 'r', rows: [] }] };
@@ -38,20 +57,75 @@
     $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
   }
-  let pgf = null, pq = '';
-  const usedIds = () => new Set(cur.bars.flatMap((b) => [b.chord, b.chord2].filter(Boolean)));
-  const ofSong = (c) => c.songId === cur.id || usedIds().has(c.id);
+  let pickFor = null, pickQ = '';
+  const parseNames = (t) => t.split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, 14));
+  function addSlots(text) {
+    const names = parseNames(text); let n = 0, auto = 0;
+    names.forEach((nm) => {
+      if (cur.cset.some((s) => s.name === nm)) return;
+      const same = chords().filter((c) => c.name === nm);
+      const sl = { id: uid(), name: nm, form: same.length === 1 ? same[0].id : null };
+      if (sl.form) auto++;
+      cur.cset.push(sl); n++;
+    });
+    if (!n) return G.toast(names.length ? '이미 등록된 코드예요' : '코드 이름을 적어 주세요');
+    G.toast(`${n}개 추가${auto ? ` · 이름이 같은 코드폼 ${auto}개는 자동 연결` : ''}`);
+    render(false);
+  }
+  G.linkSlot = (songId, slotId, formId) => { const s = songs.find((x) => x.id === songId); const sl = s && s.cset.find((x) => x.id === slotId); if (sl) { sl.form = formId; cur = s; persist(); } };
+  function drawSlots() {
+    const box = $('#cslots'); box.replaceChildren();
+    if (!cur.cset.length) { box.append(mk('span', 'hint', '아직 등록한 코드가 없어요.')); return; }
+    cur.cset.forEach((sl) => {
+      const f = formOf(sl);
+      const card = mk('div', 'slotcard' + (f ? ' ok' : ' no'));
+      const top = mk('div', 'sltop');
+      const nm = mk('b', '', sl.name);
+      const mini = mk('div', 'mini');
+      if (f) mini.append(G.diagram(f)); else mini.append(mk('span', 'nolinktxt', '코드폼\n연결 안 됨'));
+      const act = mk('div', 'slact');
+      const btn = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = fn; return e; };
+      act.append(
+        btn(f ? '다른 폼 고르기' : '더미에서 고르기', () => { pickFor = pickFor === sl.id ? null : sl.id; pickQ = ''; drawSlots(); }),
+        btn('이 곡용으로 새로 만들기', () => G.go('chords', { id: cur.id, title: cur.title, slot: sl.id, name: sl.name })),
+      );
+      if (f) act.append(btn('폼 수정', () => G.go('chords', { id: cur.id, title: cur.title, formId: f.id })), btn('연결 해제', () => { sl.form = null; render(false); }));
+      act.append(
+        btn('이름 변경', () => { const v = (prompt('코드 이름', sl.name) || '').trim(); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
+        btn('삭제', () => { const n = cur.bars.filter((b) => b.chord === sl.id || b.chord2 === sl.id).length; if (n) return G.toast(`마디 ${n}개에서 쓰고 있어요. 먼저 그 마디를 지우거나 다른 코드로 바꿔 주세요`); cur.cset = cur.cset.filter((x) => x !== sl); render(false); }, 'danger'));
+      top.append(nm, mini); card.append(top, act); box.append(card);
+      if (pickFor === sl.id) box.append(drawPicker(sl));
+    });
+  }
+  function drawPicker(sl) {
+    const pk = mk('div', 'picker');
+    const inp = mk('input', 'search'); inp.placeholder = `코드폼 더미에서 찾기 (이름·그룹)`; inp.value = pickQ; inp.autocomplete = 'off';
+    const list = mk('div', 'pklist');
+    const fill = () => {
+      list.replaceChildren();
+      const all = chords().filter((c) => G.matchQ(pickQ, `${c.name} ${c.group || ''}`)).sort((a, b) => (b.name === sl.name) - (a.name === sl.name));
+      if (!all.length) { list.append(mk('span', 'hint', chords().length ? '검색 결과가 없어요.' : '코드폼 더미가 비어 있어요. “이 곡용으로 새로 만들기”를 눌러 주세요.')); return; }
+      all.forEach((c) => {
+        const d = mk('button', 'pkcard' + (c.name === sl.name ? ' same' : ''));
+        const m = mk('div', 'mini'); m.append(G.diagram(c));
+        d.append(m, mk('small', '', c.group || '미분류'));
+        d.onclick = () => { sl.form = c.id; pickFor = null; render(false); };
+        list.append(d);
+      });
+    };
+    inp.addEventListener('input', () => { pickQ = inp.value; fill(); });
+    fill();
+    const close = mk('button', '', '닫기'); close.onclick = () => { pickFor = null; drawSlots(); };
+    const hd = mk('div', 'row'); hd.append(inp, close); inp.style.flex = '1'; inp.style.margin = '0';
+    pk.append(mk('div', 'lab', `“${sl.name}”에 연결할 코드폼을 고르세요 (이름이 같은 폼이 먼저 나와요)`), hd, list);
+    return pk;
+  }
   function drawPalette() {
-    const gbox = $('#pgroups'), pbox = $('#ppal'); gbox.replaceChildren(); pbox.replaceChildren();
-    const all = chords(), groups = G.getGroups();
-    if (pgf === null) pgf = all.some(ofSong) ? 'song' : 'all';
-    const chip = (v, t) => { const b = mk('button', 'gchip' + (pgf === v ? ' on' : ''), t); b.onclick = () => { pgf = v; drawPalette(); }; gbox.append(b); };
-    chip('song', `이 곡 ${all.filter(ofSong).length}`); chip('all', '전체'); groups.forEach((g) => chip(g, g)); if (all.some((c) => !c.group)) chip('', '미분류');
-    const list = all.filter((c) => (pgf === 'all' || (pgf === 'song' ? ofSong(c) : (c.group || '') === pgf)) && G.matchQ(pq, `${c.name} ${c.group || ''}`));
-    if (!list.length) pbox.append(mk('span', 'hint', pq ? '검색 결과가 없어요' : pgf === 'song' ? '이 곡에서 쓰는 코드가 아직 없어요 — 아래 “코드폼 만들기”를 누르거나 다른 그룹에서 골라 주세요' : all.length ? '이 그룹에는 코드폼이 없어요' : '아직 코드폼이 없어요 — “코드폼 만들기”를 눌러 주세요'));
-    list.forEach((c) => {
-      const b = mk('button', 'palchip', c.name || '?');
-      b.onclick = () => { if (!cur.defPat) return G.toast('주법을 먼저 만들어 주세요'); cur.bars.push({ chord: c.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; render(false); };
+    const pbox = $('#ppal'); pbox.replaceChildren();
+    if (!cur.cset.length) { pbox.append(mk('span', 'hint', '위 ①에서 이 곡의 코드를 먼저 등록해 주세요.')); return; }
+    cur.cset.forEach((sl) => {
+      const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), sl.name);
+      b.onclick = () => { if (!cur.defPat) return G.toast('주법을 먼저 만들어 주세요'); cur.bars.push({ chord: sl.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; render(false); };
       pbox.append(b);
     });
   }
@@ -73,11 +147,10 @@
     const b = cur.bars[sel];
     const btn = (txt, fn, cls = '') => { const e = mk('button', cls, txt); e.onclick = fn; return e; };
     const r1 = mk('div', 'row'); r1.append(mk('span', 'lab', `앞 코드`));
-    chords().forEach((c) => r1.append(btn(c.name || '?', () => { b.chord = c.id; render(); }, b.chord === c.id ? 'on' : '')));
-    if (!chords().length) r1.append(mk('span', 'hint', '먼저 “코드폼” 탭에서 코드를 저장해 주세요'));
+    cur.cset.forEach((c) => r1.append(btn(c.name, () => { b.chord = c.id; render(); }, b.chord === c.id ? 'on' : '')));
     const r1b = mk('div', 'row'); r1b.append(mk('span', 'lab', '뒤 코드'));
     r1b.append(btn('없음', () => { delete b.chord2; delete b.split; render(); }, !b.chord2 ? 'on' : ''));
-    chords().forEach((c) => r1b.append(btn(c.name || '?', () => { b.chord2 = c.id; render(); }, b.chord2 === c.id ? 'on' : '')));
+    cur.cset.forEach((c) => r1b.append(btn(c.name, () => { b.chord2 = c.id; render(); }, b.chord2 === c.id ? 'on' : '')));
     // 코드 바뀌는 칸 선택 (주법의 칸 단위)
     const pat = patOf(b.pat);
     let rsplit = null;
@@ -119,13 +192,13 @@
       btn('→', () => { if (sel < cur.bars.length - 1) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(++sel, 0, x); render(); } }),
       btn('이 주법을 모든 마디에', () => { cur.bars.forEach((x) => (x.pat = b.pat)); render(); }),
       btn('마디 삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); render(); }, 'danger'));
-    const head = mk('div', 'sh2'); head.textContent = `② ${sel + 1}번째 마디 고치기`;
+    const head = mk('div', 'sh2'); head.textContent = `③ ${sel + 1}번째 마디 고치기`;
     const sec1 = mk('div', 'sec'); sec1.append(r1, r1b); if (rsplit) sec1.append(rsplit);
     const sec2 = mk('div', 'sec'); sec2.append(r2, r3);
     ctl.append(head, sec1, sec2);
   }
-  function drawPrev() {
-    const box = $('#sprev'); box.replaceChildren();
+  function drawPrev(target) {
+    const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
     const head = mk('div', 'shead');
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
     const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : ''].filter(Boolean).join('  ·  ');
@@ -141,11 +214,15 @@
     G.systems(bars).forEach((svg) => { const w = mk('div', 'sys'); w.append(svg); box.append(w); });
   }
   function render(redrawTop = true) {
-    ensure(); if (redrawTop) fillTop(); drawPalette(); drawBars(); drawPrev(); persist();
+    ensure(); if (redrawTop) fillTop(); drawSlots(); drawPalette(); drawBars(); drawPrev(); persist();
   }
-  const openSong = (s) => { cur = s; sel = 0; pgf = null; G.go('songs'); };
-  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); openSong(s); };
-  $('#sback').onclick = () => G.go('slist');
+  const openSong = (s) => { cur = s; sel = 0; pickFor = null; G.go('sview'); };
+  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; pickFor = null; G.go('songs'); };
+  $('#sback').onclick = () => G.go('sview');
+  $('#vback').onclick = () => G.go('slist');
+  $('#vedit').onclick = () => G.go('songs');
+  $('#vprint').onclick = () => window.print();
+  G.onView = () => { if (!cur) return G.go('slist'); ensure(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
@@ -169,8 +246,9 @@
   $('#sartist').oninput = (e) => { cur.artist = e.target.value; persist(); drawPrev(); };
   $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); drawPrev(); };
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };
-  $('#psearchS').addEventListener('input', (e) => { pq = e.target.value; drawPalette(); });
-  $('#mkchord').onclick = () => G.go('chords', { id: cur.id, title: cur.title });
+  const doAdd = () => { const i = $('#cadd'); const t = i.value; i.value = ''; addSlots(t); i.focus(); };
+  $('#caddbtn').onclick = doAdd;
+  $('#cadd').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) doAdd(); });
   $('#mkpat').onclick = () => G.go('pats', { id: cur.id, title: cur.title });
   $('#sprint').onclick = () => window.print();
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; render(); } };

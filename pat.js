@@ -150,19 +150,23 @@
 
   /* ---------- 화면: 탭 전환 ---------- */
   const show = (p) => {
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'songs' ? 'slist' : p)));
-    ['chords', 'pats', 'songs', 'slist'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'songs' || p === 'sview' ? 'slist' : p)));
+    ['chords', 'pats', 'songs', 'slist', 'sview'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
     if (p === 'pats') { fillChords(); draw(); }
     if (p === 'slist') { G.fromSong = null; if (G.onList) G.onList(); }
+    if (p === 'sview') { G.fromSong = null; if (G.onView) G.onView(); }
     if (p === 'songs') { G.fromSong = null; if (G.onSongs) G.onSongs(); }
     const sb = $('#srcbar');
     sb.hidden = !(G.fromSong && (p === 'chords' || p === 'pats'));
-    if (!sb.hidden) $('#srctxt').textContent = `♪ “${G.fromSong.title || '새 곡'}” 곡에서 만드는 중 — 저장하면 이 곡의 코드/주법 목록에 바로 나와요`;
+    if (!sb.hidden) {
+      const fs = G.fromSong, tt = `♪ “${fs.title || '새 곡'}”`;
+      $('#srctxt').textContent = fs.slot ? `${tt} — “${fs.name}” 코드폼을 만드는 중 · 저장하면 이 곡의 “${fs.name}”에 자동으로 연결돼요` : fs.formId ? `${tt} — 코드폼을 고치는 중 · 끝나면 곡으로 돌아가세요` : `${tt} 곡에서 만드는 중 — 저장하면 코드폼 더미에도 쌓여요`;
+    }
     try { localStorage.setItem('gs.tab', p); } catch (e) {}
   };
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.p)));
-  G.go = (page, song) => { G.fromSong = song || null; show(page); };
+  G.go = (page, song) => { G.fromSong = song || null; show(page); if (page === 'chords' && song && song.slot && G.startNew) { G.startNew(song.name); show(page); } if (page === 'chords' && song && song.formId && G.edit) { G.edit(song.formId); show(page); } };
   $('#srcback').onclick = () => show('songs');
 
   /* ---------- 주법 편집 ---------- */
