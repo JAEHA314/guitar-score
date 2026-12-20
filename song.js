@@ -7,7 +7,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v; } catch (e) {} return []; };
   let songs = load(), cur = null, sel = 0;
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
+  const persist = () => { if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
   G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
   const newSong = () => ({ id: uid(), title: '', artist: '', capo: 0, defPat: null, bars: [] });
   const chords = () => G.getChords();
@@ -28,14 +28,10 @@
     return [g1, g2];
   }
   function ensure() {
-    if (!cur) cur = songs[0] || null;
-    if (!cur) { cur = newSong(); cur.title = '새 곡'; songs.push(cur); persist(); }
     if (!cur.defPat || !patOf(cur.defPat)) cur.defPat = (pats()[0] || {}).id || null;
     if (sel >= cur.bars.length) sel = Math.max(0, cur.bars.length - 1);
   }
   function fillTop() {
-    $('#ssel').replaceChildren(...songs.map((s) => opt(s.id, s.title || '(제목 없음)')));
-    $('#ssel').value = cur.id;
     if (document.activeElement !== $('#stitle')) $('#stitle').value = cur.title;
     if (document.activeElement !== $('#sartist')) $('#sartist').value = cur.artist;
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
@@ -147,13 +143,29 @@
   function render(redrawTop = true) {
     ensure(); if (redrawTop) fillTop(); drawPalette(); drawBars(); drawPrev(); persist();
   }
-  $('#ssel').onchange = (e) => { cur = songs.find((s) => s.id === e.target.value); sel = 0; pgf = null; render(); };
-  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); cur = s; sel = 0; pgf = null; render(); };
+  const openSong = (s) => { cur = s; sel = 0; pgf = null; G.go('songs'); };
+  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); openSong(s); };
+  $('#sback').onclick = () => G.go('slist');
+  let lq = '';
+  $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
+  function drawList() {
+    $('#slcount').textContent = songs.length ? `(${songs.length})` : '';
+    const items = songs.filter((s) => G.matchQ(lq, `${s.title} ${s.artist}`)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const box = $('#sllist'); box.replaceChildren();
+    if (!items.length) { box.append(mk('span', 'empty', songs.length ? '검색 결과가 없어요.' : '아직 곡이 없어요. “＋ 새 곡”으로 시작해 보세요.')); return; }
+    items.forEach((s) => {
+      const d = mk('button', 'songcard');
+      const t = mk('b', '', s.title || '(제목 없음)'); const a = mk('span', 'sa', s.artist || '');
+      const m = mk('small', '', `마디 ${s.bars.length}개${s.capo ? ' · 카포 ' + s.capo : ''}`);
+      d.append(t, a, m); d.onclick = () => openSong(s); box.append(d);
+    });
+  }
+  G.onList = drawList;
   $('#sdel').onclick = () => {
     if (!confirm(`“${cur.title || '이 곡'}”을 삭제할까요?`)) return;
-    songs = songs.filter((s) => s.id !== cur.id); cur = null; sel = 0; persist(); render(); G.toast('삭제했습니다');
+    songs = songs.filter((s) => s.id !== cur.id); cur = null; sel = 0; persist(); G.go('slist'); G.toast('삭제했습니다');
   };
-  $('#stitle').oninput = (e) => { cur.title = e.target.value; persist(); drawPrev(); $('#ssel').selectedOptions[0].textContent = cur.title || '(제목 없음)'; };
+  $('#stitle').oninput = (e) => { cur.title = e.target.value; persist(); drawPrev(); };
   $('#sartist').oninput = (e) => { cur.artist = e.target.value; persist(); drawPrev(); };
   $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); drawPrev(); };
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };
@@ -162,5 +174,5 @@
   $('#mkpat').onclick = () => G.go('pats', { id: cur.id, title: cur.title });
   $('#sprint').onclick = () => window.print();
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; render(); } };
-  G.onSongs = () => { render(); };
+  G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();

@@ -150,10 +150,11 @@
 
   /* ---------- 화면: 탭 전환 ---------- */
   const show = (p) => {
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
-    ['chords', 'pats', 'songs'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'songs' ? 'slist' : p)));
+    ['chords', 'pats', 'songs', 'slist'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
     if (p === 'pats') { fillChords(); draw(); }
+    if (p === 'slist') { G.fromSong = null; if (G.onList) G.onList(); }
     if (p === 'songs') { G.fromSong = null; if (G.onSongs) G.onSongs(); }
     const sb = $('#srcbar');
     sb.hidden = !(G.fromSong && (p === 'chords' || p === 'pats'));
@@ -256,5 +257,5 @@
   window.GS.pats = () => pats;
   window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.patsRef = () => pats;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
-  show(['pats', 'songs'].includes(t0) ? t0 : 'chords');
+  show(t0 === 'pats' ? 'pats' : ['songs', 'slist'].includes(t0) ? 'slist' : 'chords');
 })();
