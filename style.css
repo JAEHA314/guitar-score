@@ -187,3 +187,14 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .steps button{flex:1;padding:12px 8px;font-size:16px;font-weight:700;border-radius:12px}
 .steps button.on{background:var(--ink);color:var(--bg)}
 .nextrow{justify-content:flex-end;margin-top:14px}
+
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:10px}
+.rcard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.rcard b{font-size:16px}.rcard small{color:var(--mut)}
+.rcard svg{width:100%;height:auto;display:block;pointer-events:none}
+.rcard.sel{outline:3px solid var(--ink);outline-offset:1px}
+.rcard.added{opacity:.5}
+.rcard .badge{position:absolute;top:8px;right:10px;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--ink);color:var(--bg)}
+#rdbtn.on{background:var(--ink);color:var(--bg)}
+
+#spv.on{background:var(--ink);color:var(--bg)}

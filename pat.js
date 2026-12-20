@@ -162,12 +162,12 @@
     sb.hidden = !(G.fromSong && (p === 'chords' || p === 'pats'));
     if (!sb.hidden) {
       const fs = G.fromSong, tt = `♪ “${fs.title || '새 곡'}”`;
-      $('#srctxt').textContent = fs.slot ? `${tt} — “${fs.name}” 코드폼을 만드는 중 · 저장하면 이 곡의 “${fs.name}”에 자동으로 연결돼요` : fs.formId ? `${tt} — 코드폼을 고치는 중 · 끝나면 곡으로 돌아가세요` : `${tt} 곡에서 만드는 중 — 저장하면 코드폼 더미에도 쌓여요`;
+      $('#srctxt').textContent = fs.newPat ? `${tt} — 주법을 만드는 중 · 저장하면 이 곡의 주법에 자동으로 추가돼요` : fs.patId ? `${tt} — 주법을 고치는 중 · 저장하면 곡으로 돌아가요` : fs.slot ? `${tt} — “${fs.name}” 코드폼을 만드는 중 · 저장하면 이 곡의 “${fs.name}”에 자동으로 연결돼요` : fs.formId ? `${tt} — 코드폼을 고치는 중 · 끝나면 곡으로 돌아가세요` : `${tt} 곡에서 만드는 중 — 저장하면 코드폼 더미에도 쌓여요`;
     }
     try { localStorage.setItem('gs.tab', p); } catch (e) {}
   };
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.p)));
-  G.go = (page, song) => { G.fromSong = song || null; show(page); if (page === 'chords' && song && song.slot && G.startNew) G.startNew(song.name); if (page === 'chords' && song && song.formId && G.edit) G.edit(song.formId); };
+  G.go = (page, song) => { G.fromSong = song || null; show(page); if (page === 'chords' && song && song.slot && G.startNew) G.startNew(song.name); if (page === 'chords' && song && song.formId && G.edit) G.edit(song.formId); if (page === 'pats' && song && song.newPat) G.startNewPat(); if (page === 'pats' && song && song.patId) G.editPat(song.patId); };
   $('#srcback').onclick = () => show('songs');
 
   /* ---------- 주법 편집 ---------- */
@@ -249,7 +249,10 @@
     const rec = clone({ ...cur, name });
     const idx = pats.findIndex((p) => p.id === cur.id);
     if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && G.fromSong) rec.songId = G.fromSong.id; pats.push(rec); } else pats[idx] = rec;
-    persist(); cur = clone(rec); G.toast(`“${name}” 저장했습니다`); show('pats');
+    persist(); cur = clone(rec); G.toast(`“${name}” 저장했습니다`);
+    const fs = G.fromSong;
+    if (fs && (fs.newPat || fs.patId) && G.linkPat) { G.linkPat(fs.id, rec.id); G.go('songs'); return; }
+    show('pats');
   }
   $('#psave').onclick = () => save(false);
   $('#psaveNew').onclick = () => save(true);
@@ -259,6 +262,8 @@
     if (!confirm(`“${cur.name}” 주법을 삭제할까요?`)) return;
     pats = pats.filter((p) => p.id !== cur.id); persist(); cur = blank(); sel = 0; $('#pname').value = ''; show('pats'); G.toast('삭제했습니다');
   };
+  G.startNewPat = () => { cur = blank(); sel = 0; $('#pname').value = ''; draw(); };
+  G.editPat = (id) => { const q = pats.find((x) => x.id === id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
   window.GS.pats = () => pats;
   window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.ROWS = ROWS; window.GS.patsRef = () => pats;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
