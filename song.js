@@ -39,7 +39,9 @@
     cur.bars.forEach((b, i) => {
       const c = chordOf(b.chord), p = patOf(b.pat);
       const d = mk('button', 'barchip' + (i === sel ? ' on' : '') + (!c || !p ? ' bad' : ''));
-      d.append(mk('i', '', String(i + 1)), mk('b', '', c ? c.name : '코드?'), mk('small', '', p ? p.name : '주법?'));
+      const c2 = b.chord2 ? chordOf(b.chord2) : null;
+      const nm = mk('b', b.chord2 ? 'two' : '', c ? c.name + (b.chord2 ? ' ' + (c2 ? c2.name : '?') : '') : '코드?');
+      d.append(mk('i', '', String(i + 1)), nm, mk('small', '', p ? p.name : '주법?'));
       d.onclick = () => { sel = i; render(false); };
       box.append(d);
     });
@@ -51,19 +53,22 @@
     const r1 = mk('div', 'row'); r1.append(mk('span', 'hint', `${sel + 1}번째 마디 코드`));
     chords().forEach((c) => r1.append(btn(c.name || '?', () => { b.chord = c.id; render(); }, b.chord === c.id ? 'on' : '')));
     if (!chords().length) r1.append(mk('span', 'hint', '먼저 “코드폼” 탭에서 코드를 저장해 주세요'));
+    const r1b = mk('div', 'row'); r1b.append(mk('span', 'hint', '마디 뒤쪽 코드'));
+    r1b.append(btn('없음', () => { delete b.chord2; render(); }, !b.chord2 ? 'on' : ''));
+    chords().forEach((c) => r1b.append(btn(c.name || '?', () => { b.chord2 = c.id; render(); }, b.chord2 === c.id ? 'on' : '')));
     const r2 = mk('div', 'row'); r2.append(mk('span', 'hint', '주법'));
     const ps = mk('select'); ps.append(...pats().map((p) => opt(p.id, `${p.name} (${p.ts})`))); ps.value = b.pat; ps.onchange = () => { b.pat = ps.value; render(); };
     const lab = mk('input'); lab.placeholder = '구절 이름 (예: Verse, 후렴)'; lab.value = b.label || ''; lab.oninput = () => { b.label = lab.value; persist(); drawPrev(); };
     r2.append(ps, lab);
     const r3 = mk('div', 'row');
     r3.append(
-      btn('＋ 마디 추가', () => { cur.bars.splice(sel + 1, 0, { chord: b.chord, pat: b.pat, label: '' }); sel++; render(); }),
+      btn('＋ 마디 추가', () => { cur.bars.splice(sel + 1, 0, { chord: b.chord, ...(b.chord2 ? { chord2: b.chord2 } : {}), pat: b.pat, label: '' }); sel++; render(); }),
       btn('⧉ 복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; render(); }),
       btn('←', () => { if (sel > 0) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(--sel, 0, x); render(); } }),
       btn('→', () => { if (sel < cur.bars.length - 1) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(++sel, 0, x); render(); } }),
       btn('이 주법을 모든 마디에', () => { cur.bars.forEach((x) => (x.pat = b.pat)); render(); }),
       btn('마디 삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); render(); }, 'danger'));
-    ctl.append(r1, r2, r3);
+    ctl.append(r1, r1b, r2, r3);
   }
   function drawPrev() {
     const box = $('#sprev'); box.replaceChildren();
@@ -77,7 +82,7 @@
     const bars = cur.bars.map((b, i) => {
       const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH;
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
-      return { p, ch, no: i + 1, label: b.label || '', showTS };
+      return { p, ch, ch2: b.chord2 ? (chordOf(b.chord2) || EMPTY_CH) : null, no: i + 1, label: b.label || '', showTS };
     });
     G.systems(bars).forEach((svg) => { const w = mk('div', 'sys'); w.append(svg); box.append(w); });
   }
@@ -98,13 +103,19 @@
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; render(); } };
   $('#sprogbtn').onclick = () => {
     const toks = $('#sprog').value.split(/[\s|,]+/).filter(Boolean);
-    if (!toks.length) return G.toast('코드 진행을 입력해 주세요 (예: Am F C G)');
+    if (!toks.length) return G.toast('코드 진행을 입력해 주세요 (예: Am F+G C)');
     const all = chords(), miss = [];
-    const found = toks.map((t) => all.find((c) => c.name === t) || all.find((c) => (c.name || '').toLowerCase() === t.toLowerCase()));
-    toks.forEach((t, i) => { if (!found[i] && !miss.includes(t)) miss.push(t); });
+    const find = (t) => all.find((c) => c.name === t) || all.find((c) => (c.name || '').toLowerCase() === t.toLowerCase());
+    const parsed = toks.map((t) => {
+      const whole = find(t);
+      if (whole) return [whole];
+      const parts = t.split('+').filter(Boolean).slice(0, 2).map(find);
+      return parts.length && t.includes('+') ? parts : [null];
+    });
+    toks.forEach((t, i) => parsed[i].forEach((c, k) => { if (!c) { const nm = t.includes('+') ? t.split('+')[k] : t; if (nm && !miss.includes(nm)) miss.push(nm); } }));
     if (miss.length) return G.toast(`저장된 코드폼이 없어요: ${miss.join(', ')} — 코드폼 탭에서 먼저 만들어 주세요`);
     if (!cur.defPat) return G.toast('주법을 먼저 만들어 주세요');
-    found.forEach((c) => cur.bars.push({ chord: c.id, pat: cur.defPat, label: '' }));
+    parsed.forEach(([c1, c2]) => cur.bars.push({ chord: c1.id, ...(c2 ? { chord2: c2.id } : {}), pat: cur.defPat, label: '' }));
     sel = cur.bars.length - 1; $('#sprog').value = ''; render();
   };
   $('#sprog').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#sprogbtn').click(); });

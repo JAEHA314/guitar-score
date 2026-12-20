@@ -76,8 +76,13 @@
       }
       svg.append(el('text', { x: bx + shift, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       svg.append(el('text', { x: bx - 4, y: TOP - 18, 'font-size': 9, 'font-style': 'italic', opacity: .6 }, String(bar.no)));
-      let tpos = 0; const items = [];
-      for (const s of p.steps) { items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, ch) }); tpos += s.u; }
+      let tpos = 0; const items = [], half = t.len / 2;
+      for (const s of p.steps) { const use = bar.ch2 && tpos >= half ? bar.ch2 : ch; items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; }
+      if (bar.ch2) {
+        const f2 = items.find((it) => it.t >= half);
+        svg.append(el('text', { x: (f2 ? f2.x : px(half)) - 6, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, bar.ch2.name.replace(' (예시)', '')));
+        svg.append(el('line', { class: 'ln', x1: (f2 ? f2.x : px(half)) - 10, x2: (f2 ? f2.x : px(half)) - 10, y1: TOP - 22, y2: TOP - 4, 'stroke-width': .8, opacity: .45, 'stroke-dasharray': '2 2' }));
+      }
       for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
