@@ -61,10 +61,23 @@
 
   /* ---------- TAB + 음표 기둥 그리기 ---------- */
   const UX = 17, LM = 46, TOP = 44, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
-  const barWidth = (p, showTS, first) => TS[p.ts].len * UX + 16 + (showTS && !first ? TSX : 0);
+  // 가사가 길면 그 마디의 음표 간격을 넓혀서 겹치지 않게
+  const lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.6 : 1.05), 0) * 14 + 10;
+  function barScale(bar) {
+    if (!bar.ly || !bar.p) return 1;
+    let f = 1, t = 0, prev = null;
+    bar.p.steps.forEach((s, k) => {
+      const w = bar.ly[k];
+      if (w) { const cw = lyW(w); if (prev) f = Math.max(f, ((prev.w + cw) / 2) / ((t - prev.t) * UX)); prev = { t, w: cw }; }
+      t += s.u;
+    });
+    if (prev) f = Math.max(f, (prev.w / 2 + 6) / ((TS[bar.p.ts].len - prev.t) * UX + 6));
+    return Math.min(f, 3);
+  }
+  const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia) {
-    const widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0));
+    const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     const total = LM + widths.reduce((a, w) => a + w, 0);
     const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
@@ -81,7 +94,7 @@
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       const shift = bar.showTS && b > 0 ? TSX : 0;
       if (bar.showTS) drawTS(t, b === 0 ? 30 : bx + 12);
-      const px = (u) => bx + shift + 8 + u * UX + 6;
+      const px = (u) => bx + shift + 8 + u * UX * scl[b] + 6;
       svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: sy(5), y2: sy(0), 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : 1.2 }));
       if (bar.label) {
         const w = bar.label.length * 7.5 + 10;
@@ -146,9 +159,9 @@
       const gb = { no: bar.no, slots: [] }; geo.push(gb);
       items.forEach((it, k) => {
         if (it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length)) return;
-        gb.slots.push({ k, x: it.x, w: it.s.u * UX });
+        gb.slots.push({ k, x: it.x, w: it.s.u * UX * scl[b] });
         const w = bar.ly && bar.ly[k];
-        if (w && !edit) { const fs = Math.max(11, Math.min(15, it.s.u * UX * 1.9 / Math.max([...w].length, 1))); svg.append(el('text', { x: it.x, y: H - 9, 'font-size': fs, 'text-anchor': 'middle', class: 'lyr' }, w)); }
+        if (w && !edit) { svg.append(el('text', { x: it.x, y: H - 9, 'font-size': 14, 'text-anchor': 'middle', class: 'lyr' }, w)); }
       });
       bx += barW;
     });
@@ -173,8 +186,8 @@
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
-      const bw = barWidth(b.p, b.showTS, cur.length === 0);
-      if (cur.length && cur.length >= perLine) flush();
+      const bw = barWidth(b.p, b.showTS, cur.length === 0, barScale(b));
+      if (cur.length && (cur.length >= perLine || w + bw > maxW * 1.3)) flush();
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }

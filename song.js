@@ -240,7 +240,38 @@
       pbox.append(b);
     });
   }
-  let labOpen = false, dragIdx = null, lbOpen = false;
+  let labOpen = false, dragIdx = null, lbOpen = false, lyDrag = false, lyStart = null, lyR = null;
+  let lyPending = false;
+  document.addEventListener('focusout', (e) => { if (!lyPending) return; const n = e.relatedTarget; if (n && n.classList && n.classList.contains('lyov')) return; lyPending = false; setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('lyov')) drawPrev(); }, 0); });
+  const lyAll = () => [...document.querySelectorAll('#sprev .lyov')];
+  function lyClear() { lyR = null; lyAll().forEach((x) => x.classList.remove('lysel')); const sp = $('#sprev'); if (sp) sp.classList.remove('ranging'); }
+  function lySetRange(a, b) {
+    lyR = [a, b]; lyAll().forEach((x, k) => x.classList.toggle('lysel', k >= a && k <= b)); $('#sprev').classList.add('ranging');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const s = window.getSelection(); if (s) s.removeAllRanges();
+  }
+  const lyCopyText = () => lyAll().slice(lyR[0], lyR[1] + 1).map((x) => x.value.trim() || '_').join(' ');
+  document.addEventListener('mousedown', (e) => {
+    lyClear(); const t = e.target; const inp = t.classList && t.classList.contains('lyov');
+    lyDrag = !!(inp || (t.closest && t.closest('.lyedit'))); lyStart = inp ? t : null;
+  });
+  document.addEventListener('mouseup', () => { lyDrag = false; });
+  document.addEventListener('keydown', (e) => {
+    if (!lyR) return; const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+    if (e.key === 'Escape') { lyClear(); return; }
+    if (mod && (k === 'c' || k === 'x')) {
+      e.preventDefault(); const txt = lyCopyText(), n = lyR[1] - lyR[0] + 1;
+      try { navigator.clipboard.writeText(txt); } catch (x) { /* noop */ }
+      if (k === 'x') lyAll().slice(lyR[0], lyR[1] + 1).forEach((x) => x._set(''));
+      G.toast(`가사 ${n}칸을 ${k === 'x' ? '잘라냈어요' : '복사했어요'}`); if (k === 'x') { lyClear(); drawBars(); drawPrev('#bprev', true); }
+    } else if (!mod && (e.key === 'Backspace' || e.key === 'Delete')) {
+      e.preventDefault(); const n = lyR[1] - lyR[0] + 1; lyAll().slice(lyR[0], lyR[1] + 1).forEach((x) => x._set('')); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast(`가사 ${n}칸을 지웠어요`);
+    }
+  });
+  document.addEventListener('paste', (e) => {
+    if (!lyR) return; const txt = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (!txt.trim()) return; e.preventDefault();
+    const ws = txt.trim().split(/\s+/), a = lyAll(), s0 = lyR[0];
+    ws.forEach((x, n) => { if (a[s0 + n]) a[s0 + n]._set(x === '_' ? '' : x); }); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast('가사를 붙여 넣었어요');
+  });
   function drawLBulk() {
     const box = $('#lbulk'); box.hidden = !lbOpen; box.replaceChildren(); $('#lybtn').classList.toggle('on', lbOpen);
     if (!lbOpen) return;
@@ -403,18 +434,24 @@
             const wd = Math.max(sl.w, 26);
             i.style.left = (sl.x / gm.W * 100) + '%'; i.style.transform = 'translateX(-50%)'; i.style.width = (wd / gm.W * 100) + '%'; i.style.top = ((gm.H - 30) / gm.H * 100) + '%'; i.style.height = (26 / gm.H * 100) + '%';
             const fit = () => { const em = [...i.value].reduce((s, ch) => s + (ch.charCodeAt(0) < 128 ? 0.62 : 1.02), 0.5); i.style.minWidth = em + 'em'; }; fit();
-            const all = () => [...document.querySelectorAll('#sprev .lyov')];
+            const all = lyAll;
             const save = () => { if (!bar.ly) bar.ly = []; bar.ly[sl.k] = i.value.trim(); fit(); persist(); };
+            i._set = (v) => { i.value = v; save(); };
+            i.onmouseenter = () => {
+              if (!lyDrag) return; const a2 = all();
+              if (!lyStart) { lyStart = i; return; }
+              const s = a2.indexOf(lyStart), e2 = a2.indexOf(i); if (s < 0) return; if (s === e2 && !lyR) return; lySetRange(Math.min(s, e2), Math.max(s, e2));
+            };
             i.oninput = () => {
               if (/\s/.test(i.value.trim())) { // 붙여넣기 등으로 여러 단어가 들어오면 다음 칸으로 나눠 넣기
-                const ws = i.value.trim().split(/\s+/); i.value = ws[0]; save();
-                let a2 = all(), k2 = a2.indexOf(i); ws.slice(1).forEach((x, n) => { const nx = a2[k2 + 1 + n]; if (nx) { nx.value = x; nx.dispatchEvent(new Event('input')); } });
+                const ws = i.value.trim().split(/\s+/); i.value = ws[0] === '_' ? '' : ws[0]; save();
+                let a2 = all(), k2 = a2.indexOf(i); ws.slice(1).forEach((x, n) => { const nx = a2[k2 + 1 + n]; if (nx) nx._set(x === '_' ? '' : x); });
                 const last = a2[Math.min(a2.length - 1, k2 + ws.length - 1)]; if (last) last.focus(); return;
               }
               if (/\s$/.test(i.value)) { i.value = i.value.trim(); save(); const a2 = all(), nx = a2[a2.indexOf(i) + 1]; if (nx) nx.focus(); return; }
               save();
             };
-            i.onchange = () => { drawBars(); drawPrev('#bprev', true); };
+            i.onchange = () => { lyPending = true; drawBars(); drawPrev('#bprev', true); };
             i.onkeydown = (e) => {
               const a2 = all(), k2 = a2.indexOf(i);
               if (e.key === 'Enter') { e.preventDefault(); if (a2[k2 + 1]) a2[k2 + 1].focus(); }

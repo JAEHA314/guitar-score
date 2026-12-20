@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
-<link rel="stylesheet" href="style.css?v=20261221zza">
+<link rel="stylesheet" href="style.css?v=20261221zzc">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -123,7 +123,7 @@
       <div id="sbar"></div>
     </div>
     <div data-pane="p" hidden>
-      <div class="row lyhead"><span class="hint">음표 아래 빈 자리에 마우스를 올리고 클릭해서 입력하세요 (띄어쓰기·Enter: 다음 음표)</span><button id="lybtn" class="linkbtn">가사 한꺼번에 넣기</button></div>
+      <div class="row lyhead"><span class="hint">음표 아래 빈 자리를 클릭해서 입력하세요 (띄어쓰기·Enter: 다음 음표) · 여러 칸은 마우스로 끌어서 선택 → ⌘C 복사, Backspace 지우기, ⌘V 붙여넣기</span><button id="lybtn" class="linkbtn">가사 한꺼번에 넣기</button></div>
       <div id="lbulk" hidden></div>
       <div id="sprev"></div>
     </div>
@@ -132,8 +132,8 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221zza"></script>
-<script src="song.js?v=20261221zza"></script>
-<script src="pat.js?v=20261221zza"></script>
+<script src="app.js?v=20261221zzc"></script>
+<script src="song.js?v=20261221zzc"></script>
+<script src="pat.js?v=20261221zzc"></script>
 </body>
 </html>

@@ -239,3 +239,6 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 #sprev .lyov:focus{outline:2px solid var(--accent);background:var(--sub)!important;border-color:transparent!important}
 .lyhead{justify-content:space-between;align-items:center}
 @media print{#sprev .lyov{border:0!important;background:transparent!important}.lyhead{display:none}}
+
+#sprev.ranging{user-select:none;-webkit-user-select:none}
+#sprev .lyov.lysel{background:color-mix(in srgb,var(--accent) 38%,transparent)!important;border:1px solid transparent!important}
