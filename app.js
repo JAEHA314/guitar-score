@@ -216,7 +216,7 @@
       const d = document.createElement('div'); d.className = 'cardc' + (k === openName ? ' sel' : '');
       d.append(diagram(forms[0], { title: k, label: np.label }));
       if (forms.length > 1) { const n = document.createElement('div'); n.className = 'origin'; n.textContent = `폼 ${forms.length}개`; d.append(n); }
-      d.onclick = () => { openName = openName === k ? null : k; drawList(); };
+      d.onclick = () => { if (forms.length === 1) { cur = norm(forms[0]); sync(); openEd(); return; } openName = openName === k ? null : k; drawList(); };
       return d;
     });
     box.replaceChildren(...cards);
