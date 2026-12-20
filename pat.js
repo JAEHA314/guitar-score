@@ -154,10 +154,15 @@
     ['chords', 'pats', 'songs'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
     if (p === 'pats') { fillChords(); draw(); }
-    if (p === 'songs' && window.GS.onSongs) window.GS.onSongs();
+    if (p === 'songs') { G.fromSong = null; if (G.onSongs) G.onSongs(); }
+    const sb = $('#srcbar');
+    sb.hidden = !(G.fromSong && (p === 'chords' || p === 'pats'));
+    if (!sb.hidden) $('#srctxt').textContent = `♪ “${G.fromSong.title || '새 곡'}” 곡에서 만드는 중 — 저장하면 이 곡의 코드/주법 목록에 바로 나와요`;
     try { localStorage.setItem('gs.tab', p); } catch (e) {}
   };
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.p)));
+  G.go = (page, song) => { G.fromSong = song || null; show(page); };
+  $('#srcback').onclick = () => show('songs');
 
   /* ---------- 주법 편집 ---------- */
   $('#pts').replaceChildren(...Object.keys(TS).map((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k + ' 박자'; return o; }));
@@ -210,13 +215,19 @@
     $('#pprev').replaceChildren(tabSVG(cur, [chosen()]));
     drawList();
   }
+  let pq = '';
+  $('#psearch').addEventListener('input', (e) => { pq = e.target.value; drawList(); });
   function drawList() {
     $('#pcount').textContent = pats.length ? `(${pats.length})` : '';
-    $('#plist').replaceChildren(...pats.map((p) => {
+    const items = pats.filter((p) => G.matchQ(pq, `${p.name} ${p.ts} ${p.songId && G.songTitle ? G.songTitle(p.songId) : ''}`));
+    $('#pcount').textContent = pats.length ? `(${items.length})` : '';
+    if (!items.length) { $('#plist').innerHTML = `<span class="empty">${pq ? '검색 결과가 없어요.' : '아직 없어요.'}</span>`; return; }
+    $('#plist').replaceChildren(...items.map((p) => {
       const d = document.createElement('div'); d.className = 'pcard' + (p.id === cur.id ? ' on' : '');
       const hd = document.createElement('div'); hd.innerHTML = `<b></b><small class="hint"></small>`;
       hd.firstChild.textContent = p.name || '(이름 없음)'; hd.lastChild.textContent = p.ts;
       d.append(hd, tabSVG(p, [chosen()]));
+      if (p.songId && G.songTitle && G.songTitle(p.songId)) { const o = document.createElement('div'); o.className = 'origin'; o.textContent = '♪ ' + G.songTitle(p.songId); d.append(o); }
       d.onclick = () => { cur = clone(p); sel = 0; $('#pname').value = cur.name; show('pats'); };
       return d;
     }));
@@ -231,7 +242,7 @@
     if (!cur.steps.some((s) => s.k === 's' || s.rows.length)) return G.toast('칠 줄이나 스트럼을 하나 이상 찍어 주세요');
     const rec = clone({ ...cur, name });
     const idx = pats.findIndex((p) => p.id === cur.id);
-    if (asNew || idx < 0) { rec.id = uid(); pats.push(rec); } else pats[idx] = rec;
+    if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && G.fromSong) rec.songId = G.fromSong.id; pats.push(rec); } else pats[idx] = rec;
     persist(); cur = clone(rec); G.toast(`“${name}” 저장했습니다`); show('pats');
   }
   $('#psave').onclick = () => save(false);

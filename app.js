@@ -116,6 +116,34 @@
     fillSel($('#bfrom'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
   fillSel($('#bto'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
 
+
+  // ---- 구성음으로 코드 이름 찾기 ----
+  const TPL = [['', [0,4,7]], ['m', [0,3,7]], ['7', [0,4,7,10]], ['maj7', [0,4,7,11]], ['m7', [0,3,7,10]], ['sus4', [0,5,7]], ['sus2', [0,2,7]], ['add9', [0,2,4,7]], ['6', [0,4,7,9]], ['m6', [0,3,7,9]], ['madd9', [0,2,3,7]], ['7sus4', [0,5,7,10]], ['dim', [0,3,6]], ['m7b5', [0,3,6,10]], ['dim7', [0,3,6,9]], ['aug', [0,4,8]], ['9', [0,2,4,7,10]], ['maj9', [0,2,4,7,11]], ['m9', [0,2,3,7,10]], ['5', [0,7]], ['7', [0,4,10]], ['maj7', [0,4,11]], ['m7', [0,3,10]]];
+  const SH = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FL = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  function suggest(f) {
+    const ps = pitches(f).filter((v) => v !== null);
+    if (ps.length < 2) return [];
+    const nm = np.acc === 'flat' ? FL : SH, bass = Math.min(...ps) % 12, set = new Set(ps.map((v) => v % 12)), out = [];
+    for (let r = 0; r < 12; r++) {
+      if (!set.has(r)) continue;
+      TPL.forEach(([suf, iv], ti) => {
+        const t = new Set(iv.map((x) => (x + r) % 12));
+        if (t.size !== set.size || [...set].some((x) => !t.has(x))) return;
+        const slash = bass !== r;
+        out.push({ name: nm[r] + suf + (slash ? '/' + nm[bass] : ''), sc: (slash ? 100 : 0) + ti + (iv.length === 3 && ti > 18 ? 30 : 0) });
+      });
+    }
+    const seen = new Set();
+    return out.sort((a, b) => a.sc - b.sc).filter((o) => !seen.has(o.name) && seen.add(o.name)).slice(0, 4).map((o) => o.name);
+  }
+  let autoName = '';
+  function drawSuggest() {
+    const list = suggest(cur), box = $('#sug');
+    box.replaceChildren();
+    if (list.length && (!cur.name || cur.name === autoName)) { cur.name = autoName = list[0]; if (document.activeElement !== $('#name')) $('#name').value = cur.name; }
+    if (!list.length) { if (cur.name === autoName) { cur.name = ''; $('#name').value = ''; } autoName = ''; const h = document.createElement('span'); h.className = 'hint'; h.textContent = '음을 2개 이상 찍으면 코드 이름을 찾아 줘요'; box.append(h); return; }
+    list.forEach((n) => { const b = document.createElement('button'); b.className = 'gchip' + (n === cur.name ? ' on' : ''); b.textContent = n; b.onclick = () => { cur.name = n; autoName = n; $('#name').value = n; drawSuggest(); }; box.append(b); });
+  }
   function place() {
     const H = vbH(true);
     $('#name').style.top = (12 / H) * 100 + '%';
@@ -132,13 +160,17 @@
     }
     $('#bsvg').replaceChildren(diagram(cur, { edit: true, label: np.label }));
     place();
+    drawSuggest();
     fillGroupSel();
     document.querySelectorAll('#lbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
     $('#mdot').classList.toggle('on', !fmode); $('#mfin').classList.toggle('on', fmode);
     $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
   }
-  const shown = () => lib.filter((f) => gf === 'all' || (f.group || '') === gf);
+  let cq = '';
+  const stitle = (id) => (window.GS && window.GS.songTitle ? window.GS.songTitle(id) : '');
+  const matchQ = (q, hay) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.toLowerCase().includes(t));
+  const shown = () => lib.filter((f) => (gf === 'all' || (f.group || '') === gf) && matchQ(cq, `${f.name} ${f.group || ''} ${f.songId ? stitle(f.songId) : ''}`));
   function fillGroupSel() {
     const sel = $('#cgroup'); sel.replaceChildren();
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); };
@@ -162,14 +194,16 @@
     const items = shown();
     $('#count').textContent = lib.length ? `(${items.length})` : '';
     drawGroups();
-    if (!items.length) { $('#list').innerHTML = `<span class="empty">${lib.length ? '이 그룹에는 아직 코드폼이 없어요.' : '아직 없어요. 왼쪽에서 만들어 저장해 보세요.'}</span>`; return; }
+    if (!items.length) { $('#list').innerHTML = `<span class="empty">${lib.length ? (cq ? '검색 결과가 없어요.' : '이 그룹에는 아직 코드폼이 없어요.') : '아직 없어요. 왼쪽에서 만들어 저장해 보세요.'}</span>`; return; }
     $('#list').replaceChildren(...items.map((f) => {
       const d = document.createElement('div'); d.className = 'cardc' + (f.id === cur.id ? ' on' : '');
       d.append(diagram(f, { title: f.name || '(이름 없음)', label: np.label }));
+      if (f.songId && stitle(f.songId)) { const o = document.createElement('div'); o.className = 'origin'; o.textContent = '♪ ' + stitle(f.songId); d.append(o); }
       d.onclick = () => { cur = norm(f); sync(); };
       return d;
     }));
   }
+  $('#csearch').addEventListener('input', (e) => { cq = e.target.value; drawList(); });
   $('#cgroup').onchange = (e) => {
     if (e.target.value === '__new') {
       const n = (prompt('새 그룹 이름 (예: C키, 어쿠스틱 기본)') || '').trim();
@@ -234,7 +268,7 @@
     if (!cur.frets.some((v) => v !== null)) return toast('손가락 위치나 ×/○를 하나 이상 찍어 주세요');
     const rec = JSON.parse(JSON.stringify({ ...cur, name }));
     const idx = lib.findIndex((f) => f.id === cur.id);
-    if (asNew || idx < 0) { rec.id = uid(); lib.push(rec); } else lib[idx] = rec;
+    if (asNew || idx < 0) { rec.id = uid(); if (!rec.songId && window.GS && window.GS.fromSong) rec.songId = window.GS.fromSong.id; lib.push(rec); } else lib[idx] = rec;
     if (rec.group && !groups.includes(rec.group)) { groups.push(rec.group); saveGroups(); }
     persist(lib); cur = rec; sync(); toast(`“${name}” 저장했습니다`);
   }
@@ -262,7 +296,7 @@
   document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); })); $('#nacc').value = np.acc; $('#nlang').value = np.lang;
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
-  window.GS = { effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
+  window.GS = { matchQ, effFret, getChords: () => lib, getGroups: () => groups, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   sync();
 })();

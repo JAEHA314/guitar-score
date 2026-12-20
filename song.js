@@ -8,6 +8,7 @@
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v; } catch (e) {} return []; };
   let songs = load(), cur = null, sel = 0;
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
+  G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
   const newSong = () => ({ id: uid(), title: '', artist: '', capo: 0, defPat: null, bars: [] });
   const chords = () => G.getChords();
   const pats = () => G.patsRef();
@@ -18,6 +19,14 @@
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 
+  function patOptions() {
+    const mine = pats().filter((p) => p.songId === cur.id), rest = pats().filter((p) => p.songId !== cur.id);
+    const o = (p) => opt(p.id, `${p.name} (${p.ts})`);
+    if (!mine.length) return rest.map(o);
+    const g1 = mk('optgroup'); g1.label = '이 곡 주법'; g1.append(...mine.map(o));
+    const g2 = mk('optgroup'); g2.label = '전체 주법'; g2.append(...rest.map(o));
+    return [g1, g2];
+  }
   function ensure() {
     if (!cur) cur = songs[0] || null;
     if (!cur) { cur = newSong(); cur.title = '새 곡'; songs.push(cur); persist(); }
@@ -30,17 +39,20 @@
     if (document.activeElement !== $('#stitle')) $('#stitle').value = cur.title;
     if (document.activeElement !== $('#sartist')) $('#sartist').value = cur.artist;
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
-    $('#sdefpat').replaceChildren(...pats().map((p) => opt(p.id, `${p.name} (${p.ts})`)));
+    $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
   }
-  let pgf = 'all';
+  let pgf = null, pq = '';
+  const usedIds = () => new Set(cur.bars.flatMap((b) => [b.chord, b.chord2].filter(Boolean)));
+  const ofSong = (c) => c.songId === cur.id || usedIds().has(c.id);
   function drawPalette() {
     const gbox = $('#pgroups'), pbox = $('#ppal'); gbox.replaceChildren(); pbox.replaceChildren();
     const all = chords(), groups = G.getGroups();
+    if (pgf === null) pgf = all.some(ofSong) ? 'song' : 'all';
     const chip = (v, t) => { const b = mk('button', 'gchip' + (pgf === v ? ' on' : ''), t); b.onclick = () => { pgf = v; drawPalette(); }; gbox.append(b); };
-    chip('all', '전체'); groups.forEach((g) => chip(g, g)); if (all.some((c) => !c.group)) chip('', '미분류');
-    const list = all.filter((c) => pgf === 'all' || (c.group || '') === pgf);
-    if (!list.length) pbox.append(mk('span', 'hint', all.length ? '이 그룹에는 코드폼이 없어요' : '먼저 “코드폼” 탭에서 코드를 저장해 주세요'));
+    chip('song', `이 곡 ${all.filter(ofSong).length}`); chip('all', '전체'); groups.forEach((g) => chip(g, g)); if (all.some((c) => !c.group)) chip('', '미분류');
+    const list = all.filter((c) => (pgf === 'all' || (pgf === 'song' ? ofSong(c) : (c.group || '') === pgf)) && G.matchQ(pq, `${c.name} ${c.group || ''}`));
+    if (!list.length) pbox.append(mk('span', 'hint', pq ? '검색 결과가 없어요' : pgf === 'song' ? '이 곡에서 쓰는 코드가 아직 없어요 — 아래 “코드폼 만들기”를 누르거나 다른 그룹에서 골라 주세요' : all.length ? '이 그룹에는 코드폼이 없어요' : '아직 코드폼이 없어요 — “코드폼 만들기”를 눌러 주세요'));
     list.forEach((c) => {
       const b = mk('button', 'palchip', c.name || '?');
       b.onclick = () => { if (!cur.defPat) return G.toast('주법을 먼저 만들어 주세요'); cur.bars.push({ chord: c.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; render(false); };
@@ -96,7 +108,7 @@
       rsplit.append(strip);
     }
     const r2 = mk('div', 'row'); r2.append(mk('span', 'hint', '주법'));
-    const ps = mk('select'); ps.append(...pats().map((p) => opt(p.id, `${p.name} (${p.ts})`))); ps.value = b.pat; ps.onchange = () => { b.pat = ps.value; render(); };
+    const ps = mk('select'); ps.append(...patOptions()); ps.value = b.pat; ps.onchange = () => { b.pat = ps.value; render(); };
     const lab = mk('input'); lab.placeholder = '구절 이름 (예: Verse, 후렴)'; lab.value = b.label || ''; lab.oninput = () => { b.label = lab.value; persist(); drawPrev(); };
     r2.append(ps, lab);
     const r3 = mk('div', 'row');
@@ -128,8 +140,8 @@
   function render(redrawTop = true) {
     ensure(); if (redrawTop) fillTop(); drawPalette(); drawBars(); drawPrev(); persist();
   }
-  $('#ssel').onchange = (e) => { cur = songs.find((s) => s.id === e.target.value); sel = 0; render(); };
-  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); cur = s; sel = 0; render(); };
+  $('#ssel').onchange = (e) => { cur = songs.find((s) => s.id === e.target.value); sel = 0; pgf = null; render(); };
+  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); cur = s; sel = 0; pgf = null; render(); };
   $('#sdel').onclick = () => {
     if (!confirm(`“${cur.title || '이 곡'}”을 삭제할까요?`)) return;
     songs = songs.filter((s) => s.id !== cur.id); cur = null; sel = 0; persist(); render(); G.toast('삭제했습니다');
@@ -138,6 +150,9 @@
   $('#sartist').oninput = (e) => { cur.artist = e.target.value; persist(); drawPrev(); };
   $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); drawPrev(); };
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };
+  $('#psearchS').addEventListener('input', (e) => { pq = e.target.value; drawPalette(); });
+  $('#mkchord').onclick = () => G.go('chords', { id: cur.id, title: cur.title });
+  $('#mkpat').onclick = () => G.go('pats', { id: cur.id, title: cur.title });
   $('#sprint').onclick = () => window.print();
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; render(); } };
   G.onSongs = () => { render(); };

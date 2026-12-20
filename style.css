@@ -95,3 +95,9 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .cell b{font-size:14px}.cell small{font-size:10px;color:var(--mut)}
 .cell.two{background:var(--ink);color:var(--bg)}.cell.two small{color:inherit;opacity:.7}
 .cell.at{outline:2px solid var(--accent);outline-offset:1px}
+
+.search{width:100%;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sub);color:inherit;font:inherit}
+.origin{font-size:11px;color:var(--mut);text-align:center;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .origin{text-align:left}
+.srcbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;background:var(--sub);border-bottom:1px solid var(--line);font-size:14px}
+.srcbar button{margin-left:auto}
