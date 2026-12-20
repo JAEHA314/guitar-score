@@ -175,3 +175,8 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .pkcard.added{opacity:.5}
 #cdbtn.on{background:var(--ink);color:var(--bg)}
 #list .empty{grid-column:1/-1}
+
+#vchords.on{background:var(--ink);color:var(--bg)}
+#vcodes{margin:6px 0 14px;padding:4px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sub)}
+.vcgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.vcgrid .mini{width:92px}

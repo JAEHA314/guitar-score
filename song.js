@@ -255,13 +255,30 @@
   function render(redrawTop = true) {
     ensure(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawPalette(); drawBars(); drawPrev(); persist();
   }
-  const openSong = (s) => { cur = s; sel = 0; pickFor = null; G.go('sview'); };
+  const openSong = (s) => { cur = s; sel = 0; pickFor = null; vcOpen = false; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; pickFor = null; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
   $('#vedit').onclick = () => G.go('songs');
   $('#vprint').onclick = () => window.print();
-  G.onView = () => { if (!cur) return G.go('slist'); ensure(); drawPrev('#vprev'); };
+  let vcOpen = false;
+  function drawVCodes() {
+    const box = $('#vcodes'); box.hidden = !vcOpen; box.replaceChildren();
+    $('#vchords').classList.toggle('on', vcOpen);
+    if (!vcOpen) return;
+    const t = mk('div', 'sh2', `이 곡의 코드 ${cur.cset.length}개`);
+    const grid = mk('div', 'slgrid vcgrid');
+    if (!cur.cset.length) grid.append(mk('span', 'hint', '등록된 코드가 없어요. 수정 화면에서 추가해 주세요.'));
+    cur.cset.forEach((sl) => {
+      const f = formOf(sl), c = mk('div', 'slmini' + (f ? '' : ' no'));
+      const m = mk('div', 'mini');
+      if (f) m.append(G.diagram(f, '')); else m.append(mk('span', 'nolinktxt', '폼 없음'));
+      c.append(mk('b', '', sl.name), m); grid.append(c);
+    });
+    box.append(t, grid);
+  }
+  $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
+  G.onView = () => { if (!cur) return G.go('slist'); ensure(); drawVCodes(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
