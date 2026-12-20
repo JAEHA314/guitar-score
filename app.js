@@ -327,6 +327,8 @@
     closeEd,
     startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); openEd(); },
     edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); openEd(); } },
+    getLabel: () => np.label,
+    setLabel: (l) => { np.label = l; saveNp(); sync(); },
     groupedChords: (q) => groupLib(lib.filter((f) => matchQ(q || '', f.name || ''))),
     matchQ, effFret, getChords: () => lib, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };

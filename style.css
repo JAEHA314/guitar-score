@@ -180,3 +180,5 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 #vcodes{margin:6px 0 14px;padding:4px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sub)}
 .vcgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .vcgrid .mini{width:92px}
+
+.vch{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 8px}.vch b{font-size:17px}
