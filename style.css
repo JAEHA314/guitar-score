@@ -72,3 +72,16 @@ svg .bg{fill:var(--bg)}
 svg .fn{font-family:-apple-system,system-ui,sans-serif;font-weight:700}
 .hint{color:var(--mut);font-size:13px}
 .seg{display:flex;background:var(--sub);padding:3px;border-radius:999px;border:1px solid var(--line)}.seg button{border:0;background:transparent;padding:7px 16px;border-radius:999px}.seg button.on{background:var(--ink);color:var(--bg)}
+
+main.one{grid-template-columns:1fr;max-width:1240px}
+#sbars{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.barchip{display:flex;flex-direction:column;align-items:center;min-width:76px;padding:6px 8px;line-height:1.2;position:relative}
+.barchip i{position:absolute;top:3px;left:6px;font-size:10px;color:var(--mut);font-style:italic}
+.barchip b{font:700 17px Georgia,serif;margin-top:6px}.barchip small{font-size:10px;color:var(--mut);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barchip.on{background:var(--ink);color:var(--bg)}.barchip.on small,.barchip.on i{color:inherit;opacity:.7}
+.barchip.bad{border-color:var(--danger)}
+#sbar{margin:6px 0 14px}
+#sbar button.on{background:var(--ink);color:var(--bg)}
+.shead{margin:18px 0 6px}.shead h2{font:700 26px Georgia,"Times New Roman",serif;margin:0}.smeta{color:var(--mut);font-size:14px}
+.sys{margin:4px 0 10px}.sys svg{height:auto;display:block}
+@media print{.noprint,header{display:none!important}main{display:block;padding:0}section{border:0;padding:0}body{background:#fff;color:#000}:root{--bg:#fff;--card:#fff;--ink:#000;--mut:#555}}

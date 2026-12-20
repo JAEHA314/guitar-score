@@ -5,10 +5,10 @@
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
-<link rel="stylesheet" href="style.css?v=20261221k">
+<link rel="stylesheet" href="style.css?v=20261221m">
 </head>
 <body>
-<header><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드폼</button><button data-p="pats">주법</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
+<header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드폼</button><button data-p="pats">주법</button><button data-p="songs">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
 <main id="p-chords">
   <section class="edit">
     <div id="board"><div class="bw"><input id="name" type="text" placeholder="C" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
@@ -61,9 +61,37 @@
     <div id="plist"></div>
   </section>
 </main>
+<main id="p-songs" class="one" hidden>
+  <section class="edit">
+    <div class="row noprint">
+      <select id="ssel"></select>
+      <button id="snew">＋ 새 곡</button>
+      <button id="sdel" class="danger">곡 삭제</button>
+      <button id="sprint">인쇄 / PDF</button>
+    </div>
+    <div class="row noprint">
+      <input id="stitle" placeholder="곡 제목" autocomplete="off">
+      <input id="sartist" placeholder="가수 / 설명" autocomplete="off">
+      <label>카포 <input id="scapo" inputmode="numeric" maxlength="2" style="width:3.5em" autocomplete="off"></label>
+    </div>
+    <div class="noprint">
+      <div class="row">
+        <input id="sprog" placeholder="코드 진행 입력 (예: Am F C G)  — 저장한 코드 이름 그대로" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;min-width:220px">
+        <label>주법 <select id="sdefpat"></select></label>
+        <button id="sprogbtn" class="primary">마디 만들기</button>
+        <button id="sclear" class="danger">마디 전부 지우기</button>
+      </div>
+      <div id="sbars"></div>
+      <div id="sbar"></div>
+    </div>
+    <div id="sprev"></div>
+  </section>
+</main>
+
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221k"></script>
-<script src="pat.js?v=20261221k"></script>
+<script src="app.js?v=20261221m"></script>
+<script src="song.js?v=20261221m"></script>
+<script src="pat.js?v=20261221m"></script>
 </body>
 </html>

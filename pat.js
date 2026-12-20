@@ -46,45 +46,55 @@
   }
 
   /* ---------- TAB + 음표 기둥 그리기 ---------- */
-  const UX = 17, LM = 46, TOP = 44, LH = 11, STEM0 = TOP + 5 * LH + 10;
-  function tabSVG(p, chords) {
-    const t = TS[p.ts], barW = t.len * UX + 16;
-    const W = LM + chords.length * barW + 2, H = STEM0 + 62;
+  const UX = 17, LM = 46, TOP = 44, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
+  const barWidth = (p, showTS, first) => TS[p.ts].len * UX + 16 + (showTS && !first ? TSX : 0);
+  // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
+  function drawSystem(bars, isFirstSystem) {
+    const widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0));
+    const total = LM + widths.reduce((a, w) => a + w, 0);
+    const W = total + 2, H = STEM0 + 62;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + (5 - i) * LH;
-    for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM + chords.length * barW - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
+    for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
     svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: sy(5), y2: sy(0), 'stroke-width': 1.4 }));
     ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
-    svg.append(el('text', { x: 30, y: TOP + 20, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.n)));
-    svg.append(el('text', { x: 30, y: TOP + 38, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.d)));
-    chords.forEach((ch, b) => {
-      const bx = LM + b * barW, px = (u) => bx + 8 + u * UX + 6;
-      svg.append(el('line', { class: 'ln', x1: bx + barW - 8 + (b === chords.length - 1 ? 0 : 0), x2: bx + barW - 8, y1: sy(5), y2: sy(0), 'stroke-width': b === chords.length - 1 ? 2.6 : 1.2 }));
-      svg.append(el('text', { x: bx, y: TOP - 14, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
-      svg.append(el('text', { x: bx - 4, y: TOP - 4, 'font-size': 9, 'font-style': 'italic', opacity: .6 }, String(b + 1)));
-      // 시간 위치
+    const drawTS = (t, x) => {
+      svg.append(el('text', { x, y: TOP + 20, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.n)));
+      svg.append(el('text', { x, y: TOP + 38, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.d)));
+    };
+    let bx = LM;
+    bars.forEach((bar, b) => {
+      const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
+      const shift = bar.showTS && b > 0 ? TSX : 0;
+      if (bar.showTS) drawTS(t, b === 0 ? 30 : bx + 12);
+      const px = (u) => bx + shift + 8 + u * UX + 6;
+      svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: sy(5), y2: sy(0), 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : 1.2 }));
+      if (bar.label) {
+        const w = bar.label.length * 7.5 + 10;
+        svg.append(el('rect', { x: bx - 2, y: 3, width: w, height: 15, fill: 'none', class: 'ln', 'stroke-width': 1 }));
+        svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
+      }
+      svg.append(el('text', { x: bx + shift, y: TOP - 8, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
+      svg.append(el('text', { x: bx - 4, y: TOP - 18, 'font-size': 9, 'font-style': 'italic', opacity: .6 }, String(bar.no)));
       let tpos = 0; const items = [];
       for (const s of p.steps) { items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, ch) }); tpos += s.u; }
       for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
       }
-      // 리듬 기둥
       const BY = STEM0 + 30;
-      const live = items.filter((it) => it.notes.length);
       for (const it of items) {
         const u = it.s.u;
-        if (!it.notes.length) {                      // 쉼표
+        if (!it.notes.length) {
           const x = it.x;
           svg.append(el('path', { class: 'ln', d: `M${x + 2} ${STEM0 + 4} L${x - 2} ${STEM0 + 12} L${x + 2} ${STEM0 + 14} L${x - 2} ${STEM0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
           continue;
         }
-        if (u === 16) { svg.append(el('circle', { class: 'ln', cx: it.x, cy: STEM0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 })); }
+        if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: STEM0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: STEM0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 7, cy: BY - 4, r: 1.8 }));
         if (it.s.k === 's') svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
-      // 빔(8분·16분) / 꼬리
       const small = (it) => it.notes.length && it.s.u <= 3;
       let i = 0;
       while (i < items.length) {
@@ -99,9 +109,7 @@
             if (g.s.u !== 1) return;
             const nx = grp[k + 1], pv = grp[k - 1];
             if (nx && nx.s.u === 1) svg.append(el('rect', { class: 'dot', x: g.x - .75, y: BY - 8, width: nx.x - g.x + 1.5, height: 3 }));
-            else if (!(pv && pv.s.u === 1)) {
-              const dir = pv ? -1 : 1; svg.append(el('rect', { class: 'dot', x: dir > 0 ? g.x : g.x - 6, y: BY - 8, width: 6, height: 3 }));
-            }
+            else if (!(pv && pv.s.u === 1)) { const dir = pv ? -1 : 1; svg.append(el('rect', { class: 'dot', x: dir > 0 ? g.x : g.x - 6, y: BY - 8, width: 6, height: 3 })); }
           });
         } else {
           const flags = it.s.u === 1 ? 2 : 1;
@@ -109,16 +117,33 @@
         }
         i = j;
       }
+      bx += barW;
     });
     return svg;
+  }
+  function tabSVG(p, chords) {
+    return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
+  }
+  // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
+  function systems(bars, maxW = 1180) {
+    const out = []; let cur = [], w = LM;
+    const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
+    bars.forEach((b) => {
+      const bw = barWidth(b.p, b.showTS, cur.length === 0);
+      if (cur.length && w + bw > maxW) flush();
+      cur.push({ ...b }); w += bw;
+    });
+    if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
+    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = Math.min(100, (vw / maxW) * 100) + '%'; return svg; });
   }
 
   /* ---------- 화면: 탭 전환 ---------- */
   const show = (p) => {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
-    $('#p-chords').hidden = p !== 'chords'; $('#p-pats').hidden = p !== 'pats';
+    ['chords', 'pats', 'songs'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
     if (p === 'pats') { fillChords(); draw(); }
+    if (p === 'songs' && window.GS.onSongs) window.GS.onSongs();
     try { localStorage.setItem('gs.tab', p); } catch (e) {}
   };
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.p)));
@@ -207,7 +232,7 @@
     pats = pats.filter((p) => p.id !== cur.id); persist(); cur = blank(); sel = 0; $('#pname').value = ''; show('pats'); G.toast('삭제했습니다');
   };
   window.GS.pats = () => pats;
-  window.GS.tabSVG = tabSVG;
+  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.patsRef = () => pats;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
-  show(t0 === 'pats' ? 'pats' : 'chords');
+  show(['pats', 'songs'].includes(t0) ? t0 : 'chords');
 })();
