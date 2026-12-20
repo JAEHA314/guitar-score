@@ -140,3 +140,50 @@ canvas.pdfpage{width:100%;display:block;margin:0 auto 12px;background:#fff;box-s
 
 #e-preview.sheet{--fs:15px;box-shadow:none;border:1px solid var(--line);padding:1.2em 1.3em;margin-top:8px}
 #e-right{background:var(--bg)}
+
+/* 코드폼 다이어그램 · 연주 TAB */
+.forms{display:flex;flex-wrap:wrap;gap:6px 14px;margin:.4em 0 .9em}
+svg.cd{width:68px;height:auto;display:block;cursor:pointer}
+.cd text{fill:var(--ink)}
+.cd .cdn{font:700 14px var(--serif);text-anchor:middle}
+.cd .cdm{font:600 11px var(--sans);text-anchor:middle}
+.cd .cdb{font:italic 10px var(--serif);text-anchor:end}
+.cd .cdq{font:600 22px var(--sans);text-anchor:middle;fill:var(--muted)}
+.cd line{stroke:var(--ink);stroke-width:.8}
+.cd line.cdnut{stroke-width:2.8}
+.cd .cdd{fill:var(--ink)}
+.cd .cdo{fill:none;stroke:var(--ink);stroke-width:1}
+.tabsvg .cname{font:700 15px var(--serif);text-anchor:start}
+.tabsvg .cname.bad{fill:var(--danger)}
+.tabsvg .mno{font:italic 9px var(--serif);fill:var(--muted);text-anchor:start}
+.tabsvg .tsn{font:700 17px var(--serif);text-anchor:middle}
+.tabsvg line.stem{stroke-width:1.2}
+.tabsvg line.beam{stroke-width:2.4;shape-rendering:auto}
+.tabsvg line.rest{stroke-width:2.4}
+.tabsvg path.flag{fill:none;stroke:var(--ink);stroke-width:1.4}
+.tabsvg circle.dotc{fill:var(--ink)}
+.tabsvg text.arr{font:600 13px var(--sans)}
+.warn{padding:10px 12px;border:1px dashed var(--danger);color:var(--danger);border-radius:8px;font:500 .8em var(--sans);margin:.6em 0}
+/* 편집기들 */
+.cfgrid{border-collapse:collapse;margin:0}
+.cfgrid td{width:46px;height:38px;border:1px solid var(--line);text-align:center;background:var(--card);touch-action:manipulation;font:600 15px var(--sans)}
+.cfgrid td.mk{border:none;background:none;height:30px;font-size:18px}
+.cfgrid td.nm{border:none;background:none;width:30px;color:var(--muted);font-size:13px}
+.cfgrid td.on::after{content:'';display:block;width:20px;height:20px;border-radius:50%;background:var(--ink);margin:auto}
+.cfgrid td.bar{background:#2f4a7822}
+.cfbody{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.cfbody svg.cd{width:120px}
+.ptgrid{border-collapse:collapse}
+.ptgrid td{min-width:48px;height:38px;border:1px solid var(--line);text-align:center;background:var(--card);font:600 14px var(--sans);touch-action:manipulation}
+.ptgrid td.nm{border:none;background:none;min-width:56px;color:var(--muted);font-size:12px}
+.ptgrid td.hd{background:var(--btn);font-size:12px}
+.ptgrid td.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.ptgrid td.on{background:var(--ink);color:var(--paper)}
+.ptgrid td.dis{opacity:.35}
+.barbox{display:flex;gap:3px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.barbox .btn{min-width:48px;padding:0 10px}
+.barbox .btn.on{outline:2px solid var(--accent)}
+.barbox .no{font:italic 11px var(--serif);color:var(--muted);align-self:flex-start}
+.chip-sec{font-size:12px;color:var(--muted);min-width:44px}
+#cfm{z-index:60}#ptm{z-index:62}#plm{z-index:55}
+.card>*{flex:none}

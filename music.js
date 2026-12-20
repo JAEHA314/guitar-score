@@ -67,7 +67,9 @@
     const lines = String(text || '').replace(/\r/g, '').split('\n');
     let chorus = false;
     let tab = null;
+    let play = null;
     const push = (b, i) => { b.ln = i; if (chorus) b.chorus = true; blocks.push(b); };
+    const closePlay = (endLn) => { if (play) blocks.push({ t: 'play', pattern: play.pattern, bars: play.bars, ln: play.start, end: endLn }); play = null; };
     const flush = (endLn) => {
       if (tab && tab.lines.length) blocks.push({ t: 'tab', lines: tab.lines, label: tab.label, ln: tab.start, end: endLn });
       tab = null;
@@ -84,6 +86,9 @@
         else if (k === 'key') meta.key = v;
         else if (k === 'capo') meta.capo = parseInt(v, 10) || 0;
         else if (k === 'tempo') meta.tempo = parseInt(v, 10) || 0;
+        else if (k === 'play' || k === 'start_of_play' || k === 'sop') { flush(i - 1); closePlay(i - 1); play = { pattern: v, start: i, bars: [] }; }
+        else if (k === 'end_play' || k === 'eop') closePlay(i);
+        else if (k === 'chordforms' || k === 'forms') push({ t: 'forms', names: v ? v.split(/[\s,]+/).filter(Boolean) : null }, i);
         else if (k === 'start_of_tab' || k === 'sot') { flush(i - 1); tab = { label: v, start: i, lines: [] }; }
         else if (k === 'end_of_tab' || k === 'eot') flush(i);
         else if (k === 'start_of_chorus' || k === 'soc') { chorus = true; if (v) push({ t: 'section', text: v }, i); }
@@ -93,6 +98,10 @@
         continue;
       }
       if (tab) { tab.lines.push(raw); continue; }
+      if (play) {
+        if (raw.trim()) for (const cell of raw.split('|').map((x) => x.trim()).filter(Boolean)) play.bars.push(cell.split(/\s+/));
+        continue;
+      }
 
       // 지시어 없이 붙여 넣은 TAB 자동 인식 (연속 4줄 이상)
       if (TAB_LINE.test(raw)) {
@@ -133,6 +142,7 @@
       push({ t: 'text', text: raw }, i);
     }
     flush(lines.length - 1);
+    closePlay(lines.length - 1);
     return { meta, blocks };
   }
 
@@ -141,6 +151,7 @@
     for (const b of blocks) {
       if (b.t === 'line') b.segs.forEach((s) => s.c && out.push(s.c));
       else if (b.t === 'chords') b.text.split(/\s+/).forEach((t) => isChord(t) && out.push(t));
+      else if (b.t === 'play') b.bars.forEach((bar) => bar.forEach((t) => isChord(t) && out.push(t)));
     }
     return out;
   }

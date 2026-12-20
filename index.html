@@ -125,8 +125,56 @@
   </div>
 </div>
 
+
+<!-- 코드폼 편집기 -->
+<div id="cfm" class="modal" hidden>
+  <div class="card">
+    <div class="row between">
+      <div class="row"><input id="cf-name" placeholder="코드 이름 (예: Am7, Dm(no5))" style="width:230px"><button class="btn" id="cf-auto">자동 채우기</button></div>
+      <div class="row"><button class="btn danger" id="cf-del">삭제</button><button class="btn" id="cf-close">닫기</button><button class="btn primary" id="cf-save">저장</button></div>
+    </div>
+    <div class="cfbody"><div id="cf-edit"></div><div id="cf-prev"></div></div>
+    <div class="row" id="cf-opts"></div>
+    <div class="muted s">저장된 코드폼 — 탭하면 불러옵니다. 저장한 코드폼은 곡의 코드 다이어그램과 TAB 자동 생성에 먼저 쓰입니다.</div>
+    <div id="cf-list" class="forms"></div>
+  </div>
+</div>
+
+<!-- 주법 편집기 -->
+<div id="ptm" class="modal" hidden>
+  <div class="card">
+    <div class="row between">
+      <div class="row"><input id="pt-name" placeholder="주법 이름 (예: 8비트 아르페지오)" style="width:250px"><select id="pt-ts"></select></div>
+      <div class="row"><button class="btn danger" id="pt-del">삭제</button><button class="btn" id="pt-close">닫기</button><button class="btn primary" id="pt-save">저장</button></div>
+    </div>
+    <div class="gridwrap"><table id="pt-grid" class="ptgrid"></table></div>
+    <div class="row" id="pt-ctl"></div>
+    <div class="muted s" id="pt-sum"></div>
+    <div class="row"><span class="muted s">미리보기 코드</span><select id="pt-chord"></select></div>
+    <div id="pt-prev"></div>
+    <div class="muted s">저장된 주법 — 탭하면 불러옵니다</div>
+    <div class="row" id="pt-list"></div>
+  </div>
+</div>
+
+<!-- 연주(코드+주법) 블록 편집기 -->
+<div id="plm" class="modal" hidden>
+  <div class="card">
+    <div class="row between">
+      <div class="row"><span class="muted s">주법</span><select id="pl-pat"></select><button class="btn" id="pl-editpat">주법 편집</button></div>
+      <div class="row"><button class="btn" id="pl-cancel">취소</button><button class="btn primary" id="pl-ok">저장</button></div>
+    </div>
+    <div class="row" id="pl-bars"></div>
+    <div class="row" id="pl-ctl"></div>
+    <div id="pl-tools" class="etools"></div>
+    <div id="pl-prev"></div>
+  </div>
+</div>
+
 <div id="menu" class="modal" hidden>
   <div class="card small">
+    <button class="btn" id="m-chords">코드폼 관리</button>
+    <button class="btn" id="m-pats">주법 관리</button>
     <button class="btn" id="m-export">전체 백업 파일 저장</button>
     <button class="btn" id="m-restore">백업 파일 복원</button>
     <button class="btn" id="m-close">닫기</button>
@@ -138,6 +186,7 @@
   accept=".txt,.cho,.crd,.chopro,.chordpro,.pro,.pdf,.json,image/*,text/plain">
 
 <script src="music.js"></script>
+<script src="score.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

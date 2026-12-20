@@ -42,4 +42,12 @@ assert.deepStrictEqual(L.segs.map((s) => [s.c, s.n, s.l]), [['C', 'E4', 'Hel'], 
 assert.strictEqual(n.blocks[1].label, '베이스');
 assert.strictEqual(n.blocks[1].ln, 1);
 assert.strictEqual(n.blocks[1].end, 6);
+const pl = M.parse('{play: 아르페지오}\n| Am | Dm E7 |\n| % | C |\n{end_play}\n{chordforms}\n{forms: Am G}\n[G]x');
+assert.strictEqual(pl.blocks[0].t, 'play');
+assert.strictEqual(pl.blocks[0].pattern, '아르페지오');
+assert.deepStrictEqual(pl.blocks[0].bars, [['Am'], ['Dm', 'E7'], ['%'], ['C']]);
+assert.strictEqual(pl.blocks[0].end, 3);
+assert.strictEqual(pl.blocks[1].t, 'forms'); assert.strictEqual(pl.blocks[1].names, null);
+assert.deepStrictEqual(pl.blocks[2].names, ['Am', 'G']);
+assert.deepStrictEqual(M.chordsOf(pl.blocks).slice(0, 4), ['Am', 'Dm', 'E7', 'C']);
 console.log('music.js OK');

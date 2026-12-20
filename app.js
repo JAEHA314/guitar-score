@@ -23,20 +23,26 @@
     db: null,
     open() {
       return new Promise((res, rej) => {
-        const r = indexedDB.open('guitar-score', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
+        const r = indexedDB.open('guitar-score', 2);
+        r.onupgradeneeded = () => {
+          const d = r.result;
+          if (!d.objectStoreNames.contains('songs')) d.createObjectStore('songs', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('lib')) d.createObjectStore('lib', { keyPath: 'key' });
+        };
         r.onsuccess = () => { this.db = r.result; res(); };
         r.onerror = () => rej(r.error);
       });
     },
-    tx(mode, fn) {
+    tx(mode, fn, store = 'songs') {
       return new Promise((res, rej) => {
-        const t = this.db.transaction('songs', mode);
-        const out = fn(t.objectStore('songs'));
+        const t = this.db.transaction(store, mode);
+        const out = fn(t.objectStore(store));
         t.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
         t.onerror = () => rej(t.error);
       });
     },
+    libGet(key) { return this.tx('readonly', (s) => s.get(key), 'lib'); },
+    libPut(key, value) { return this.tx('readwrite', (s) => s.put({ key, value }), 'lib'); },
     all() { return this.tx('readonly', (s) => s.getAll()); },
     get(id) { return this.tx('readonly', (s) => s.get(id)); },
     put(song) { song.updated = Date.now(); return this.tx('readwrite', (s) => s.put(song)); },
@@ -151,13 +157,18 @@ E|-3-----3---|-----------|
       if (s.blobData) { s.blob = await (await fetch(s.blobData)).blob(); delete s.blobData; }
       await DB.put(s);
     }
+    if (data.lib) {
+      Object.assign(window.Score.LIB.chords, data.lib.chords || {});
+      Object.assign(window.Score.LIB.patterns, data.lib.patterns || {});
+      await DB.libPut('chords', window.Score.LIB.chords); await DB.libPut('patterns', window.Score.LIB.patterns);
+    }
     return data.songs.length;
   }
   $('#m-export').onclick = async () => {
     $('#menu').hidden = true;
     const all = await DB.all();
     for (const s of all) if (s.blob) { s.blobData = await b2d(s.blob); delete s.blob; }
-    const blob = new Blob([JSON.stringify({ app: 'guitar-score', v: 1, songs: all })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'guitar-score', v: 2, songs: all, lib: window.Score.LIB })], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `기타악보-백업-${new Date().toISOString().slice(0, 10)}.json` });
     document.body.append(a); a.click(); a.remove();
     toast('백업 파일을 저장했습니다 (파일 앱 > 다운로드)');
@@ -256,6 +267,8 @@ E|-3-----3---|-----------|
       else if (b.t === 'section') node = h('div', { class: 'sec', text: b.text });
       else if (b.t === 'text') node = h('p', { class: 'txt', text: b.text });
       else if (b.t === 'chords') node = h('pre', { class: 'chordline', text: shift ? M.transposeChordLine(b.text, shift, useFlat) : b.text });
+      else if (b.t === 'forms') node = window.Score.formsDiv((b.names || [...new Set(M.chordsOf(blocks))]).map(T));
+      else if (b.t === 'play') node = window.Score.playSVG(b, shift, useFlat);
       else if (b.t === 'tab') {
         const g = tabSVG(b.lines);
         node = h('div', { class: 'tabwrap' }, ...(b.label ? [h('div', { class: 'tablabel', text: b.label })] : []), g || h('pre', { class: 'tab', text: b.lines.join('\n') }));
@@ -338,8 +351,10 @@ E|-3-----3---|-----------|
     if (qmode) {
       $('#sheet').append(h('div', { class: 'qadd' },
         h('button', { class: 'btn', text: '＋ 맨 아래에 줄 추가' }),
-        h('button', { class: 'btn', text: '＋ 맨 아래에 TAB 추가' })));
-      const [a, t] = $('#sheet .qadd').children;
+        h('button', { class: 'btn', text: '＋ 맨 아래에 TAB 추가' }),
+        h('button', { class: 'btn', text: '＋ 맨 아래에 연주(코드+주법) 추가' })));
+      const [a, t, pl] = $('#sheet .qadd').children;
+      pl.onclick = () => openPlay({ insertAt: cur.content.split('\n').length, onSave: saveRange });
       a.onclick = () => openQuick(cur.content.split('\n').length);
       t.onclick = () => openTab({ insertAt: cur.content.split('\n').length, onSave: saveRange });
     }
@@ -460,7 +475,7 @@ E|-3-----3---|-----------|
   const QUALS = ['', 'm', '7', 'maj7', 'm7', 'sus4', 'sus2', 'add9', '6', 'dim', 'aug', '9'];
   const KEYS = ['', ...ROOTS.flatMap((r) => [r, r + 'm'])];
 
-  function buildTools(host, ta, getKey, onTab) {
+  function buildTools(host, ta, getKey, hd = {}) {
     const st = { root: 'C', acc: '', oct: 4 };
     host.onpointerdown = (e) => { if (e.target.closest('button')) e.preventDefault(); }; // 키보드 포커스 유지
     const ins = (s) => { ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); ta.dispatchEvent(new Event('input')); };
@@ -477,7 +492,8 @@ E|-3-----3---|-----------|
         row('멜로디', ...['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((n) => btn(n + (st.acc === '#' ? '♯' : st.acc === 'b' ? '♭' : ''), () => { ins(`<${n}${st.acc}${st.oct}>`); st.acc = ''; draw(); }, 'note')),
           btn(accTxt, () => { st.acc = { '': '#', '#': 'b', b: '' }[st.acc]; draw(); }),
           btn('−', () => { st.oct = Math.max(1, st.oct - 1); draw(); }), h('span', { class: 'lbl', text: '옥타브 ' + st.oct }), btn('+', () => { st.oct = Math.min(7, st.oct + 1); draw(); })),
-        row('', btn('[섹션]', () => ins('[Verse]\n')), btn('{후렴 시작}', () => ins('{soc}\n')), btn('{후렴 끝}', () => ins('{eoc}\n')), ...(onTab ? [btn('TAB 입력', onTab, 'primary')] : [])));
+        row('', btn('[섹션]', () => ins('[Verse]\n')), btn('{후렴 시작}', () => ins('{soc}\n')), btn('{후렴 끝}', () => ins('{eoc}\n')), btn('코드폼 표시', () => ins('{chordforms}\n'))),
+        row('만들기', ...(hd.onTab ? [btn('TAB 입력', hd.onTab, 'primary')] : []), ...(hd.onPlay ? [btn('코드+주법 연주 블록', hd.onPlay, 'primary')] : []), btn('코드폼 편집', () => openChordEd('')), btn('주법 편집', () => openPatEd(''))));
     };
     draw();
     return { redraw: draw };
@@ -516,7 +532,7 @@ E|-3-----3---|-----------|
     $('#e-key').value = cur.key || ''; $('#e-capo').value = cur.capo || 0;
     $('#e-tempo').value = cur.tempo || ''; txt.value = cur.content;
     $('#e-saved').textContent = '';
-    eTools = buildTools($('#e-tools'), txt, () => $('#e-key').value, openTabFromEditor);
+    eTools = buildTools($('#e-tools'), txt, () => $('#e-key').value, { onTab: openTabFromEditor, onPlay: openPlayFromEditor });
     renderSheet($('#e-preview'), cur.content, 0, M.detectFlat(M.parse(cur.content).blocks), titleBlock(cur, cur.key, ''));
   }
   $('#e-back').onclick = async () => { clearTimeout(saveTimer); await DB.put(cur); await openRead(cur.id); };
@@ -539,13 +555,14 @@ E|-3-----3---|-----------|
   let qTools = null;
   $('#r-qedit').onclick = () => { qmode = !qmode; drawRead(); };
   $('#sheet').addEventListener('click', (e) => {
-    if (!qmode) return;
+    if (!qmode) { const cd = e.target.closest('svg.cd'); if (cd) openChordEd(cd.dataset.name); return; }
     if (e.target.closest('.qadd')) return;
     const n = e.target.closest('[data-ln]');
     if (!n) return;
     const ln = Number(n.dataset.ln);
     const blk = M.parse(cur.content).blocks.find((b) => b.ln === ln);
     if (blk && blk.t === 'tab') return openTab({ block: blk, onSave: saveRange });
+    if (blk && blk.t === 'play') return openPlay({ block: blk, onSave: saveRange });
     openQuick(ln);
   });
   function saveRange(nl, range) { cur.content = replaceLines(cur.content, range.ln, range.end, nl); saveCur(); drawRead(); }
@@ -580,22 +597,7 @@ E|-3-----3---|-----------|
     '베이스 4현': ['G', 'D', 'A', 'E'], '베이스 5현': ['G', 'D', 'A', 'E', 'B'], '우쿨렐레': ['A', 'E', 'C', 'G'],
   };
   $('#t-inst').append(...Object.keys(INST).map((k) => h('option', { value: k, text: k })));
-  const OPEN = { C: 'x32010', Cmaj7: 'x32000', C7: 'x32310', D: 'xx0232', Dm: 'xx0231', D7: 'xx0212', Dm7: 'xx0211', Dmaj7: 'xx0222', Dsus4: 'xx0233',
-    E: '022100', Em: '022000', E7: '020100', Em7: '022030', G: '320003', G7: '320001', A: 'x02220', Am: 'x02210', A7: 'x02020', Am7: 'x02010', Amaj7: 'x02120', Asus4: 'x02230', B7: 'x21202' };
-  const SHAPE = { // [E형(6번줄 루트), A형(5번줄 루트)] , 값은 루트 프렛 f 기준 오프셋 (null=안 침)
-    '': [[0, 2, 2, 1, 0, 0], [null, 0, 2, 2, 2, 0]], m: [[0, 2, 2, 0, 0, 0], [null, 0, 2, 2, 1, 0]], 7: [[0, 2, 0, 1, 0, 0], [null, 0, 2, 0, 2, 0]],
-    m7: [[0, 2, 0, 0, 0, 0], [null, 0, 2, 0, 1, 0]], maj7: [[0, 2, 1, 1, 0, 0], [null, 0, 2, 1, 2, 0]], sus4: [[0, 2, 2, 2, 0, 0], [null, 0, 2, 2, 3, 0]] };
   const TQUALS = ['', 'm', '7', 'm7', 'maj7', 'sus4'];
-  // 저음(6번줄)→고음(1번줄) 순서의 프렛 배열, 못 만들면 null
-  function chordFrets(root, q) {
-    const key = root + q;
-    if (OPEN[key]) return [...OPEN[key]].map((c) => (c === 'x' ? null : Number(c)));
-    const sh = SHAPE[q]; if (!sh) return null;
-    const idx = M.IDX[root];
-    const fE = (idx - 4 + 12) % 12, fA = (idx - 9 + 12) % 12;
-    const [shape, f] = fE <= fA ? [sh[0], fE] : [sh[1], fA];
-    return shape.map((o) => (o === null ? null : f + o));
-  }
 
   let T = null; // TAB 편집 상태
   const isBar = (c) => T.cells.every((r) => r[c] === '|');
@@ -690,7 +692,7 @@ E|-3-----3---|-----------|
     drawTab();
   }
   function stamp(q) {
-    const fr = chordFrets(T.root, q);
+    const fr = (SC.formFor(T.root + q) || {}).frets;
     if (T.strs.length !== 6 || T.strs.join() !== 'e,B,G,D,A,E') return toast('코드 채우기는 기타 6현 표준 튜닝에서만 됩니다');
     if (!fr || fr.some((x) => x !== null && x > 24)) return toast('이 코드는 자동으로 만들 수 없어요');
     snap();
@@ -698,6 +700,8 @@ E|-3-----3---|-----------|
     fr.forEach((x, i) => { T.cells[5 - i][T.c] = x === null ? '' : String(x); });
     T.lastAt = 0; drawTab();
   }
+
+  function stampName(n) { const f = LIBR.chords[n]; if (!f) return; const q = n; const keep = T.root; T.root = ''; stamp(q); T.root = keep; }
 
   function buildTabControls() {
     const b = (text, fn, cls = '') => { const e = h('button', { class: 'btn ' + cls, text }); e.onclick = fn; return e; };
@@ -721,7 +725,7 @@ E|-3-----3---|-----------|
     buildQual();
     function buildQual() {
       $('#t-roots').replaceChildren(...ROOTS.map((r) => b(r, () => { T.root = r; buildQual(); }, r === T.root ? 'on' : '')));
-      $('#t-quals').replaceChildren(...TQUALS.map((q) => b(T.root + q, () => stamp(q), 'primary')));
+      $('#t-quals').replaceChildren(...TQUALS.map((q) => b(T.root + q, () => stamp(q), 'primary')), ...Object.keys(LIBR.chords).sort().map((n) => b(n, () => stampName(n))));
     }
     refresh();
   }
@@ -747,11 +751,264 @@ E|-3-----3---|-----------|
     T.onSave(lines, T.range);
   };
 
+  /* ---------- 라이브러리(코드폼·주법) ---------- */
+  const SC = window.Score;
+  const LIBR = SC.LIB;
+  const BUILTIN = {
+    '8비트 아르페지오': { ts: '4/4', steps: [[0], [3], [4], [5], [4], [3], [4], [3]].map((r) => ({ u: 2, k: 'n', rows: r })) },
+    '포크 알터네이팅 베이스': { ts: '4/4', steps: [[0], [3, 4, 5], [1], [3, 4, 5]].map((r) => ({ u: 4, k: 'n', rows: r })) },
+    '스트럼 ↓ ↓↑ ↑↓↑': { ts: '4/4', steps: [['s', 'D'], ['r'], ['s', 'D'], ['s', 'U'], ['r'], ['s', 'U'], ['s', 'D'], ['s', 'U']].map(([k, d]) => (k === 's' ? { u: 2, k: 's', dir: d, rows: [] } : { u: 2, k: 'r', rows: [] })) },
+    '3/4 왈츠 아르페지오': { ts: '3/4', steps: [[0], [3, 4, 5], [3, 4, 5]].map((r) => ({ u: 4, k: 'n', rows: r })) },
+    '6/8 아르페지오': { ts: '6/8', steps: [[0], [3], [4], [5], [4], [3]].map((r) => ({ u: 2, k: 'n', rows: r })) },
+  };
+  async function loadLib() {
+    const c = await DB.libGet('chords'), p = await DB.libGet('patterns');
+    Object.assign(LIBR.chords, (c && c.value) || {});
+    Object.assign(LIBR.patterns, (p && p.value) || {});
+    if (!pref.get('patSeed', false)) {
+      for (const [k, v] of Object.entries(BUILTIN)) if (!LIBR.patterns[k]) LIBR.patterns[k] = v;
+      pref.set('patSeed', true);
+      await saveLib();
+    }
+  }
+  const saveLib = async () => { await DB.libPut('chords', LIBR.chords); await DB.libPut('patterns', LIBR.patterns); };
+  function redrawAll() {
+    if (!views.read.hidden) drawRead();
+    if (!views.edit.hidden) renderSheet($('#e-preview'), cur.content, 0, M.detectFlat(M.parse(cur.content).blocks), titleBlock(cur, cur.key, ''));
+    if (!$('#plm').hidden) plDraw();
+  }
+
+  /* ---------- 코드폼 편집기 ---------- */
+  const STRN = ['E', 'A', 'D', 'G', 'B', 'e'];
+  let CF = null;
+  function cfAbs() { return CF.barre ? { fret: CF.base + CF.barre.rel - 1, from: CF.barre.from, to: CF.barre.to } : null; }
+  function openChordEd(name) {
+    const f = name ? SC.formFor(name) : null;
+    CF = { frets: f ? [...f.frets] : Array(6).fill(null), base: f ? f.base : 1,
+      barre: f && f.barre ? { rel: f.barre.fret - f.base + 1, from: f.barre.from, to: f.barre.to } : null };
+    $('#cf-name').value = name || '';
+    cfDraw(); cfList();
+    $('#cfm').hidden = false;
+  }
+  function cfDraw() {
+    const g = h('table', { class: 'cfgrid' });
+    const mk = h('tr', {}, h('td', { class: 'nm' }));
+    CF.frets.forEach((v, i) => {
+      const td = h('td', { class: 'mk', text: v === null ? '×' : v === 0 ? '○' : '' });
+      td.onclick = () => { CF.frets[i] = v > 0 ? null : v === 0 ? null : 0; cfDraw(); };
+      mk.append(td);
+    });
+    g.append(mk);
+    for (let rel = 1; rel <= 5; rel++) {
+      const tr = h('tr', {}, h('td', { class: 'nm', text: String(CF.base + rel - 1) }));
+      CF.frets.forEach((v, i) => {
+        const inBarre = CF.barre && CF.barre.rel === rel && i >= CF.barre.from && i <= CF.barre.to;
+        const td = h('td', { class: (v === CF.base + rel - 1 ? 'on ' : '') + (inBarre ? 'bar' : '') });
+        td.onclick = () => { const fr = CF.base + rel - 1; CF.frets[i] = CF.frets[i] === fr ? null : fr; cfDraw(); };
+        tr.append(td);
+      });
+      g.append(tr);
+    }
+    g.append(h('tr', {}, h('td', { class: 'nm' }), ...STRN.map((s) => h('td', { class: 'nm', text: s }))));
+    $('#cf-edit').replaceChildren(g);
+    $('#cf-prev').replaceChildren(SC.diagram($('#cf-name').value || '?', { frets: CF.frets, base: CF.base, barre: cfAbs() }));
+    // 옵션: 시작 프렛 / 바레
+    const sel = (opts, val, fn) => { const s = h('select', {}, ...opts.map(([v, t]) => h('option', { value: v, text: t }))); s.value = String(val); s.onchange = () => fn(s.value); return s; };
+    const baseSel = sel(Array.from({ length: 15 }, (_, i) => [i + 1, `${i + 1}프렛부터`]), CF.base, (v) => { CF.base = Number(v); if (CF.barre) CF.barre.rel = Math.min(CF.barre.rel, 5); cfDraw(); });
+    const bOn = h('button', { class: 'btn' + (CF.barre ? ' on' : ''), text: '바레' });
+    bOn.onclick = () => { CF.barre = CF.barre ? null : { rel: 1, from: 0, to: 5 }; cfDraw(); };
+    const opts = [h('span', { class: 'muted s', text: '시작' }), baseSel, bOn];
+    if (CF.barre) {
+      opts.push(sel([1, 2, 3, 4, 5].map((n) => [n, `${n}번째 칸`]), CF.barre.rel, (v) => { CF.barre.rel = Number(v); cfDraw(); }));
+      opts.push(sel(STRN.map((s, i) => [i, `${s}줄부터`]), CF.barre.from, (v) => { CF.barre.from = Number(v); cfDraw(); }));
+      opts.push(sel(STRN.map((s, i) => [i, `${s}줄까지`]), CF.barre.to, (v) => { CF.barre.to = Number(v); cfDraw(); }));
+    }
+    $('#cf-opts').replaceChildren(...opts);
+  }
+  function cfList() {
+    const names = Object.keys(LIBR.chords).sort();
+    $('#cf-list').replaceChildren(...(names.length ? names.map((n) => { const d = SC.diagram(n, SC.formFor(n)); d.onclick = () => openChordEd(n); return d; }) : [h('span', { class: 'muted s', text: '아직 없습니다' })]));
+  }
+  $('#cf-name').addEventListener('input', cfDraw);
+  $('#cf-auto').onclick = () => {
+    const name = $('#cf-name').value.trim();
+    const fr = SC.genFrets(name);
+    if (!fr) return toast('이 이름은 자동으로 만들 수 없어요. 직접 눌러서 만들어 주세요.');
+    CF.frets = fr; CF.base = SC.autoBase(fr);
+    const b = SC.autoBarre(fr); CF.barre = b ? { rel: b.fret - CF.base + 1, from: b.from, to: b.to } : null;
+    cfDraw();
+  };
+  $('#cf-save').onclick = async () => {
+    const name = $('#cf-name').value.trim();
+    if (!name) return toast('코드 이름을 입력해 주세요');
+    LIBR.chords[name] = { frets: [...CF.frets], base: CF.base, barre: cfAbs() };
+    await saveLib(); cfList(); redrawAll(); toast(`“${name}” 코드폼을 저장했습니다`);
+  };
+  $('#cf-del').onclick = async () => {
+    const name = $('#cf-name').value.trim();
+    if (!LIBR.chords[name]) return toast('저장된 코드폼이 아니에요');
+    if (!confirm(`“${name}” 코드폼을 삭제할까요?`)) return;
+    delete LIBR.chords[name]; await saveLib(); cfList(); redrawAll(); openChordEd('');
+  };
+  $('#cf-close').onclick = () => ($('#cfm').hidden = true);
+
+  /* ---------- 주법 편집기 ---------- */
+  const DURS = [1, 2, 3, 4, 6, 8, 12, 16];
+  let PT = null;
+  $('#pt-ts').append(...Object.keys(SC.TS).map((k) => h('option', { value: k, text: k })));
+  $('#pt-chord').append(...['Am', 'C', 'G', 'D', 'E', 'Dm', 'Em', 'F'].map((c) => h('option', { value: c, text: c })));
+  function openPatEd(name) {
+    const p = name && LIBR.patterns[name];
+    PT = p ? { ...JSON.parse(JSON.stringify(p)), name, sel: 0 } : { name: '', ts: '4/4', sel: 0, steps: Array.from({ length: 8 }, () => ({ u: 2, k: 'n', rows: [] })) };
+    $('#pt-name').value = PT.name; $('#pt-ts').value = PT.ts;
+    ptDraw(); ptList();
+    $('#ptm').hidden = false;
+  }
+  function ptDraw() {
+    const g = $('#pt-grid'); g.innerHTML = '';
+    const st = PT.steps;
+    g.append(h('tr', {}, h('td', { class: 'nm', text: '길이' }), ...st.map((s, i) => {
+      const td = h('td', { class: 'hd' + (i === PT.sel ? ' sel' : ''), text: (s.k === 'r' ? '쉼 ' : '') + SC.DUR[s.u] });
+      td.onclick = () => { PT.sel = i; ptDraw(); };
+      return td;
+    })));
+    g.append(h('tr', {}, h('td', { class: 'nm', text: '스트럼' }), ...st.map((s) => {
+      const td = h('td', { class: s.k === 's' ? 'on' : '', text: s.k === 's' ? (s.dir === 'U' ? '↑' : '↓') : '' });
+      td.onclick = () => {
+        if (s.k !== 's') { s.k = 's'; s.dir = 'D'; } else if (s.dir === 'D') s.dir = 'U'; else { s.k = 'n'; delete s.dir; }
+        ptDraw();
+      };
+      return td;
+    })));
+    SC.ROWS.forEach((name, r) => {
+      g.append(h('tr', {}, h('td', { class: 'nm', text: name }), ...st.map((s) => {
+        const on = s.k === 'n' && s.rows.includes(r);
+        const td = h('td', { class: (on ? 'on' : '') + (s.k === 's' || s.k === 'r' ? ' dis' : ''), text: on ? '●' : '' });
+        td.onclick = () => {
+          if (s.k !== 'n') { s.k = 'n'; delete s.dir; s.rows = []; }
+          s.rows = s.rows.includes(r) ? s.rows.filter((x) => x !== r) : [...s.rows, r].sort();
+          ptDraw();
+        };
+        return td;
+      })));
+    });
+    const b = (text, fn, cls = '') => { const e = h('button', { class: 'btn ' + cls, text }); e.onclick = fn; return e; };
+    const s = st[PT.sel];
+    $('#pt-ctl').replaceChildren(
+      h('span', { class: 'muted s', text: `${PT.sel + 1}번째 칸 길이` }),
+      ...DURS.map((u) => b(SC.DUR[u], () => { s.u = u; ptDraw(); }, s.u === u ? 'on' : '')),
+      b('쉼표', () => { s.k = s.k === 'r' ? 'n' : 'r'; delete s.dir; s.rows = []; ptDraw(); }, s.k === 'r' ? 'on' : ''),
+      b('＋ 칸 추가', () => { st.splice(PT.sel + 1, 0, { u: s.u, k: 'n', rows: [] }); PT.sel++; ptDraw(); }),
+      b('⧉ 복제', () => { st.splice(PT.sel + 1, 0, JSON.parse(JSON.stringify(s))); PT.sel++; ptDraw(); }),
+      b('칸 삭제', () => { if (st.length > 1) { st.splice(PT.sel, 1); PT.sel = Math.min(PT.sel, st.length - 1); ptDraw(); } }));
+    const sum = SC.patLen(PT), len = SC.TS[PT.ts].len;
+    $('#pt-sum').textContent = `길이 합계 ${sum} / ${len} (16분음표 단위)` + (sum === len ? ' ✓' : sum < len ? ' — 부족해요' : ' — 넘쳐요');
+    $('#pt-sum').style.color = sum === len ? '' : 'var(--danger)';
+    const chord = $('#pt-chord').value || 'Am';
+    LIBR.patterns.__pt = { ts: PT.ts, steps: PT.steps };
+    $('#pt-prev').replaceChildren(SC.playSVG({ pattern: '__pt', bars: [[chord], [chord]] }, 0, false));
+    delete LIBR.patterns.__pt;
+  }
+  function ptList() {
+    const names = Object.keys(LIBR.patterns).sort();
+    $('#pt-list').replaceChildren(...names.map((n) => { const e = h('button', { class: 'btn', text: n }); e.onclick = () => openPatEd(n); return e; }));
+  }
+  $('#pt-ts').onchange = (e) => { PT.ts = e.target.value; ptDraw(); };
+  $('#pt-chord').onchange = ptDraw;
+  $('#pt-save').onclick = async () => {
+    const name = $('#pt-name').value.trim();
+    if (!name) return toast('주법 이름을 입력해 주세요');
+    if (SC.patLen(PT) !== SC.TS[PT.ts].len) return toast('길이 합계를 마디 길이와 맞춰 주세요 (쉼표로 채울 수 있어요)');
+    LIBR.patterns[name] = { ts: PT.ts, steps: PT.steps.map((s) => ({ u: s.u, k: s.k, ...(s.dir ? { dir: s.dir } : {}), rows: s.rows || [] })) };
+    await saveLib(); ptList(); redrawAll(); toast(`“${name}” 주법을 저장했습니다`);
+  };
+  $('#pt-del').onclick = async () => {
+    const name = $('#pt-name').value.trim();
+    if (!LIBR.patterns[name]) return toast('저장된 주법이 아니에요');
+    if (!confirm(`“${name}” 주법을 삭제할까요? 이 주법을 쓰는 곡은 경고가 표시됩니다.`)) return;
+    delete LIBR.patterns[name]; await saveLib(); ptList(); redrawAll(); openPatEd('');
+  };
+  $('#pt-close').onclick = () => { $('#ptm').hidden = true; if (!$('#plm').hidden) plFillPats(); };
+
+  /* ---------- 연주(코드+주법) 블록 편집기 ---------- */
+  let PL = null;
+  function openPlay(opts) {
+    const names = Object.keys(LIBR.patterns).sort();
+    let range;
+    if (opts.block) range = { ln: opts.block.ln, end: opts.block.end };
+    else range = { ln: opts.insertAt, end: opts.insertAt - 1 };
+    PL = {
+      pattern: opts.block ? opts.block.pattern : (names.includes('8비트 아르페지오') ? '8비트 아르페지오' : names[0] || ''),
+      bars: opts.block ? opts.block.bars.map((b) => [...b]) : [['C'], ['G'], ['Am'], ['F']],
+      bi: 0, ci: 0, range, onSave: opts.onSave, root: 'C',
+    };
+    plFillPats();
+    plDraw();
+    $('#plm').hidden = false;
+  }
+  function plFillPats() {
+    const names = Object.keys(LIBR.patterns).sort();
+    if (PL.pattern && !names.includes(PL.pattern)) names.push(PL.pattern);
+    $('#pl-pat').replaceChildren(...names.map((n) => h('option', { value: n, text: n })));
+    $('#pl-pat').value = PL.pattern;
+    if (!PL.pattern && names[0]) PL.pattern = names[0];
+  }
+  function plDraw() {
+    const b = (text, fn, cls = '') => { const e = h('button', { class: 'btn ' + cls, text }); e.onclick = fn; return e; };
+    const cur1 = PL.bars[PL.bi];
+    $('#pl-bars').replaceChildren(...PL.bars.map((bar, bi) => h('div', { class: 'barbox' },
+      h('span', { class: 'no', text: String(bi + 1) }),
+      ...bar.map((c, ci) => b(c, () => { PL.bi = bi; PL.ci = ci; plDraw(); }, bi === PL.bi && ci === PL.ci ? 'on' : '')))));
+    $('#pl-ctl').replaceChildren(
+      b('＋ 마디', () => { PL.bars.splice(PL.bi + 1, 0, [cur1[0] === '%' ? '%' : cur1[0]]); PL.bi++; PL.ci = 0; plDraw(); }),
+      b('⧉ 마디 복제', () => { PL.bars.splice(PL.bi + 1, 0, [...cur1]); PL.bi++; PL.ci = 0; plDraw(); }),
+      b('앞 마디 반복(%)', () => { PL.bars[PL.bi] = ['%']; PL.ci = 0; plDraw(); }),
+      b('마디 나누기 +', () => { if (cur1.length < 4 && cur1[0] !== '%') { cur1.push(cur1[cur1.length - 1]); PL.ci = cur1.length - 1; plDraw(); } }),
+      b('나누기 −', () => { if (cur1.length > 1) { cur1.pop(); PL.ci = Math.min(PL.ci, cur1.length - 1); plDraw(); } }),
+      b('←', () => { if (PL.bi > 0) { const [x] = PL.bars.splice(PL.bi, 1); PL.bars.splice(--PL.bi, 0, x); plDraw(); } }),
+      b('→', () => { if (PL.bi < PL.bars.length - 1) { const [x] = PL.bars.splice(PL.bi, 1); PL.bars.splice(++PL.bi, 0, x); plDraw(); } }),
+      b('마디 삭제', () => { if (PL.bars.length > 1) { PL.bars.splice(PL.bi, 1); PL.bi = Math.min(PL.bi, PL.bars.length - 1); PL.ci = 0; plDraw(); } }, 'danger'));
+    // 코드 칩
+    const setChord = (c) => { const bar = PL.bars[PL.bi]; if (bar[0] === '%') PL.bars[PL.bi] = [c]; else bar[Math.min(PL.ci, bar.length - 1)] = c; plDraw(); };
+    const key = cur && cur.key ? cur.key : '';
+    const dia = M.diatonic(key, M.keyIsFlat(key));
+    const row = (label, ...kids) => h('div', { class: 'row' }, h('span', { class: 'lbl2', text: label }), ...kids);
+    const libNames = Object.keys(LIBR.chords).sort();
+    $('#pl-tools').replaceChildren(
+      row('코드', ...ROOTS.map((r) => b(r, () => { PL.root = r; plDraw(); }, r === PL.root ? 'on' : ''))),
+      row('', ...['', 'm', '7', 'maj7', 'm7', 'sus4', 'sus2', 'add9', '6'].map((q) => b(PL.root + q, () => setChord(PL.root + q), 'primary'))),
+      ...(dia.length ? [row(key + '키', ...dia.map((c) => b(c, () => setChord(c))))] : []),
+      ...(libNames.length ? [row('내 코드폼', ...libNames.map((c) => b(c, () => setChord(c))))] : []));
+    const flat = M.detectFlat([{ t: 'play', bars: PL.bars }]);
+    $('#pl-prev').replaceChildren(SC.playSVG({ pattern: PL.pattern, bars: PL.bars }, 0, flat));
+  }
+  $('#pl-pat').onchange = (e) => { PL.pattern = e.target.value; plDraw(); };
+  $('#pl-editpat').onclick = () => openPatEd(PL.pattern);
+  $('#pl-cancel').onclick = () => ($('#plm').hidden = true);
+  $('#pl-ok').onclick = () => {
+    if (!PL.pattern) return toast('주법을 먼저 만들어 주세요');
+    const rows = [];
+    for (let i = 0; i < PL.bars.length; i += 4) rows.push('| ' + PL.bars.slice(i, i + 4).map((b) => b.join(' ')).join(' | ') + ' |');
+    $('#plm').hidden = true;
+    PL.onSave([`{play: ${PL.pattern}}`, ...rows, '{end_play}'], PL.range);
+  };
+  function openPlayFromEditor() {
+    const cl = txt.value.slice(0, txt.selectionStart).split('\n').length - 1;
+    const blk = M.parse(txt.value).blocks.find((b) => b.t === 'play' && b.ln <= cl && cl <= b.end);
+    const onSave = (nl, range) => { txt.value = replaceLines(txt.value, range.ln, range.end, nl); onEdit(); };
+    if (blk) openPlay({ block: blk, onSave });
+    else openPlay({ insertAt: cl + 1, onSave });
+  }
+  $('#m-chords').onclick = () => { $('#menu').hidden = true; openChordEd(''); };
+  $('#m-pats').onclick = () => { $('#menu').hidden = true; openPatEd(''); };
+
+
   /* ---------- 시작 ---------- */
   async function init() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     navigator.storage?.persist?.().catch(() => {});
     await DB.open();
+    await loadLib();
     if (!(await DB.all()).length && !pref.get('seeded', false)) { await DB.put(SEED); pref.set('seeded', true); }
     await loadList();
     show('lib');
