@@ -37,7 +37,7 @@
   const pats = () => (cur ? cur.pats : []);
   const slotOf = (id) => cur && cur.cset.find((x) => x.id === id);
   const formOf = (sl) => sl && sl.form ? chords().find((c) => c.id === sl.form) : null;
-  const chordOf = (id) => { const sl = slotOf(id); if (!sl) return undefined; const f = formOf(sl); return f ? { ...f, name: sl.name } : { ...EMPTY_CH, name: sl.name }; };
+  const chordOf = (id) => { const sl = slotOf(id); if (!sl) return undefined; const f = formOf(sl); return f ? { ...f, name: slLabel(sl) } : { ...EMPTY_CH, name: slLabel(sl) }; };
   const patOf = (id) => pats().find((p) => p.id === id);
   G.getPat = (id) => patOf(id);
   const EMPTY_CH = { name: '?', frets: Array(6).fill(null), base: 1, barre: null };
@@ -75,6 +75,8 @@
   }
   G.linkSlot = (songId, slotId, formId) => { const s = songs.find((x) => x.id === songId); const sl = s && s.cset.find((x) => x.id === slotId); if (sl) { sl.form = formId; cur = s; persist(); } };
   let selSlot = null;
+  const CIRC = '①②③④⑤⑥⑦⑧⑨⑩';
+  const slLabel = (sl) => { const same = cur.cset.filter((s) => s.name === sl.name); return same.length > 1 ? sl.name + ' ' + (CIRC[same.indexOf(sl)] || same.indexOf(sl) + 1) : sl.name; };
   function drawSlots() {
     const box = $('#cslots'); box.replaceChildren();
     if (!cur.cset.length) { box.append(mk('span', 'hint', '아직 등록한 코드가 없어요.')); return; }
@@ -85,7 +87,7 @@
       const card = mk('button', 'slmini' + (f ? '' : ' no') + (sl.id === selSlot ? ' sel' : ''));
       const m = mk('div', 'mini');
       if (f) m.append(G.diagram(f, '')); else m.append(mk('span', 'nolinktxt', '폼 없음'));
-      card.append(mk('b', '', sl.name), m);
+      card.append(mk('b', '', slLabel(sl)), m);
       card.onclick = () => { selSlot = selSlot === sl.id ? null : sl.id; if (pickFor !== selSlot) pickFor = null; drawSlots(); };
       grid.append(card);
     });
@@ -94,13 +96,16 @@
     if (!sl) { box.append(mk('div', 'hint', '코드를 누르면 코드폼 연결·수정 메뉴가 나와요.')); return; }
     const f = formOf(sl);
     const panel = mk('div', 'slpanel');
-    panel.append(mk('b', 'slname', sl.name + (f ? '' : '  — 코드폼이 아직 연결되지 않았어요')));
+    panel.append(mk('b', 'slname', slLabel(sl) + (f ? '' : '  — 코드폼이 아직 연결되지 않았어요')));
     const act = mk('div', 'slact');
     const btn = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = fn; return e; };
     act.append(
       btn(f ? '다른 폼 고르기' : '더미에서 고르기', () => { pickFor = pickFor === sl.id ? null : sl.id; pickQ = ''; drawSlots(); }),
       btn('이 곡용으로 새로 만들기', () => G.go('chords', { id: cur.id, title: cur.title, slot: sl.id, name: sl.name })),
     );
+    act.append(btn('＋ 같은 코드, 다른 폼 추가', () => {
+      const n = { id: uid(), name: sl.name, form: null }; cur.cset.splice(cur.cset.indexOf(sl) + 1, 0, n); selSlot = n.id; pickFor = n.id; pickQ = ''; render(false);
+    }));
     if (f) act.append(btn('폼 수정', () => G.go('chords', { id: cur.id, title: cur.title, formId: f.id })), btn('연결 해제', () => { sl.form = null; render(false); }));
     act.append(
       btn('이름 변경', () => { const v = (prompt('코드 이름', sl.name) || '').trim(); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
@@ -235,7 +240,7 @@
     const pbox = $('#ppal'); pbox.replaceChildren();
     if (!cur.cset.length) { pbox.append(mk('span', 'hint', '① 코드 탭에서 이 곡의 코드를 먼저 등록해 주세요.')); return; }
     cur.cset.forEach((sl) => {
-      const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), sl.name);
+      const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), slLabel(sl));
       b.onclick = () => { if (!cur.defPat) return G.toast('② 주법 탭에서 주법을 먼저 만들어 주세요'); cur.bars.push({ chord: sl.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
       pbox.append(b);
     });
@@ -330,7 +335,7 @@
       const w = mk('div', 'pm-w');
       cur.cset.forEach((sl) => {
         const on = k === 0 ? b.chord === sl.id : b.chord2 === sl.id && (b.split || 0) === k;
-        const e = mk('button', on ? 'on' : '', sl.name);
+        const e = mk('button', on ? 'on' : '', slLabel(sl));
         e.onclick = () => { if (k === 0) b.chord = sl.id; else { b.chord2 = sl.id; b.split = k; } closeMenu(); render(false); };
         w.append(e);
       });
@@ -492,7 +497,7 @@
       const f = formOf(sl), c = mk('div', 'slmini' + (f ? '' : ' no'));
       const m = mk('div', 'mini');
       if (f) m.append(G.diagram(f, '')); else m.append(mk('span', 'nolinktxt', '폼 없음'));
-      c.append(mk('b', '', sl.name), m); grid.append(c);
+      c.append(mk('b', '', slLabel(sl)), m); grid.append(c);
     });
     box.append(t, grid);
   }
