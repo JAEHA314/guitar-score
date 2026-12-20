@@ -46,14 +46,14 @@
   const pitches = (f) => f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? OPEN[i] + v : null; });
 
   /* ---------- 다이어그램 그리기 ---------- */
-  const X0 = 26, DX = 18, Y0 = 36, DY = 22, ROWS = 5;
+  const X0 = 26, DX = 18, Y0 = 42, DY = 22, ROWS = 5;
   const VBW = X0 + 5 * DX + 22, VBH = Y0 + ROWS * DY + 14;
   const sx = (i) => X0 + i * DX;
   const sy = (r) => Y0 + r * DY;            // r = 0..ROWS (줄 위치)
   function diagram(f, { edit = false, title = '', notes = false } = {}) {
     const W = X0 + 5 * DX + 22, H = Y0 + ROWS * DY + 14;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cd' });
-    if (title) svg.append(el('text', { x: W / 2, y: 13, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700 }, title));
+    if (title) svg.append(el('text', { x: W / 2, y: 14, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700 }, title));
     // 프렛선·줄
     for (let r = 0; r <= ROWS; r++) svg.append(el('line', { class: 'ln', x1: sx(0), x2: sx(5), y1: sy(r), y2: sy(r), 'stroke-width': r === 0 && f.base === 1 ? 3.2 : 1 }));
     for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: sx(i), x2: sx(i), y1: sy(0), y2: sy(ROWS), 'stroke-width': 1 }));
@@ -86,7 +86,7 @@
     }
     if (edit) {
       for (let i = 0; i < 6; i++) {
-        const t = el('rect', { class: 'hit', x: sx(i) - DX / 2, y: 2, width: DX, height: Y0 - 6, 'data-s': i, 'data-r': -1 }); svg.append(t);
+        const t = el('rect', { class: 'hit', x: sx(i) - DX / 2, y: Y0 - 26, width: DX, height: 22, 'data-s': i, 'data-r': -1 }); svg.append(t);
         for (let r = 0; r < ROWS; r++) svg.append(el('rect', { class: 'hit', x: sx(i) - DX / 2, y: sy(r), width: DX, height: DY, 'data-s': i, 'data-r': r }));
         svg.append(el('text', { x: sx(i), y: sy(ROWS) + 12, 'text-anchor': 'middle', 'font-size': 9, opacity: .55 }, STR[i]));
       }
@@ -100,7 +100,7 @@
   fillSel($('#bto'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
 
   function sync() {
-    $('#name').value = cur.name;
+    if (document.activeElement !== $('#name')) $('#name').value = cur.name;
     if (document.activeElement !== $('#base')) $('#base').value = cur.base;
     $('#barre').checked = !!cur.barre;
     $('#barreOpts').hidden = !cur.barre;
@@ -109,23 +109,8 @@
       $('#bfret').value = cur.barre.fret; $('#bfrom').value = cur.barre.from; $('#bto').value = cur.barre.to;
     }
     $('#bsvg').replaceChildren(diagram(cur, { edit: true, notes: np.show }));
-    drawNotes();
     $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
     drawList();
-  }
-  function drawNotes() {
-    const box = $('#notes');
-    $('#nopts').hidden = false;
-    const ps = pitches(cur);
-    if (!np.show || !ps.some((p) => p !== null)) { box.textContent = np.show ? '손가락을 찍으면 음 이름이 여기에 나와요' : ''; return; }
-    const parts = ps.map((p, i) => {
-      const v = cur.frets[i];
-      const label = `${6 - i}번줄`;
-      if (p !== null) return `<span class="nt"><b>${noteName(p)}</b><i>${Math.floor(p / 12) - 1}</i><small>${label}</small></span>`;
-      return `<span class="nt off"><b>${v === 'x' ? '×' : '·'}</b><small>${label}</small></span>`;
-    });
-    const uniq = [...new Set(ps.filter((p) => p !== null).sort((a, b) => a - b).map((p) => noteName(p)))];
-    box.innerHTML = `<div class="ntrow">${parts.join('')}</div><div class="ntsum">구성음: ${uniq.join(' · ')}</div>`;
   }
   function drawList() {
     $('#count').textContent = lib.length ? `(${lib.length})` : '';
@@ -211,6 +196,7 @@
   $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
   $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.__t = { get lib() { return lib; } };
+  { const nm = $('#name'); nm.style.top = (12 / VBH) * 100 + '%'; }
   { const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / VBH) * 100 + '%'; }
   sync();
 })();

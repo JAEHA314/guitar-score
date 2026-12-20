@@ -11,7 +11,7 @@ main{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:18px;padding
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
 input[type=text],input:not([type]),select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sub);color:inherit}
-#name{width:100%;font-size:18px}
+
 label{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px}
 .chk{color:var(--ink)}
 button{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--sub);color:inherit;cursor:pointer}
@@ -47,3 +47,5 @@ svg .dl{fill:var(--card);pointer-events:none}
 #base::selection{background:rgba(45,74,122,.25)}
 
 #theme{margin-left:auto;padding:8px 14px;border-radius:999px;font-size:14px}
+#name{position:absolute;left:50%;transform:translate(-50%,-50%);width:92%;padding:0;margin:0;text-align:center;font:700 22px Georgia,"Times New Roman",serif;color:var(--ink);background:transparent!important;border:0!important;border-radius:0;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none;z-index:2}
+#name::placeholder{color:var(--mut);font-weight:400}
