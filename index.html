@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>기타 코드폼</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>기타 코드폼</h1><span id="state"></span></header>
+<main>
+  <section class="edit">
+    <div class="row">
+      <input id="name" placeholder="코드 이름 (예: Am7, Dmaj7, D/F#)" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <div id="board"></div>
+    <p class="hint">위쪽 줄 표시를 누르면 × → ○ → 비움 순으로 바뀌고, 칸을 누르면 손가락 위치가 찍힙니다.</p>
+    <div class="row opts">
+      <label>시작 프렛 <select id="base"></select></label>
+      <label class="chk"><input type="checkbox" id="barre"> 바레</label>
+    </div>
+    <div class="row opts" id="barreOpts" hidden>
+        <label>프렛 <select id="bfret"></select></label>
+        <label>시작줄 <select id="bfrom"></select></label>
+        <label>끝줄 <select id="bto"></select></label>
+    </div>
+    <div class="row btns">
+      <button id="save" class="primary">저장</button>
+      <button id="saveNew">새 코드로 저장</button>
+      <button id="clear">처음부터</button>
+      <button id="del" class="danger">삭제</button>
+    </div>
+  </section>
+  <section class="lib">
+    <h2>저장한 코드폼 <small id="count"></small></h2>
+    <div id="list"></div>
+  </section>
+</main>
+<div id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

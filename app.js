@@ -1,0 +1,142 @@
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const STR = ['E', 'A', 'D', 'G', 'B', 'e'];          // 왼쪽부터 6번줄 → 1번줄
+  const KEY = 'gs.chords';
+  const el = (tag, attrs = {}, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); };
+
+  /* 코드폼 데이터: frets[i] = null(비움) | 'x'(뮤트) | 0(개방) | 프렛 번호(절대값) */
+  const blank = () => ({ id: null, name: '', frets: Array(6).fill(null), base: 1, barre: null });
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+  const persist = (a) => localStorage.setItem(KEY, JSON.stringify(a));
+  let lib = load();
+  let cur = blank();
+
+  /* ---------- 다이어그램 그리기 ---------- */
+  const X0 = 26, DX = 18, Y0 = 30, DY = 22, ROWS = 5;
+  const sx = (i) => X0 + i * DX;
+  const sy = (r) => Y0 + r * DY;            // r = 0..ROWS (줄 위치)
+  function diagram(f, { edit = false, title = '' } = {}) {
+    const W = X0 + 5 * DX + 22, H = Y0 + ROWS * DY + 14;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cd' });
+    if (title) svg.append(el('text', { x: W / 2, y: 13, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700 }, title));
+    // 프렛선·줄
+    for (let r = 0; r <= ROWS; r++) svg.append(el('line', { class: 'ln', x1: sx(0), x2: sx(5), y1: sy(r), y2: sy(r), 'stroke-width': r === 0 && f.base === 1 ? 3.2 : 1 }));
+    for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: sx(i), x2: sx(i), y1: sy(0), y2: sy(ROWS), 'stroke-width': 1 }));
+    if (f.base > 1) svg.append(el('text', { x: sx(0) - 9, y: sy(0) + DY / 2 + 4, 'text-anchor': 'end', 'font-size': 11, 'font-style': 'italic' }, String(f.base)));
+    // 바레
+    if (f.barre) {
+      const r = f.barre.fret - f.base;
+      if (r >= 0 && r < ROWS) svg.append(el('rect', { class: 'dot', x: sx(f.barre.from) - 6, y: sy(r) + DY / 2 - 6, width: (f.barre.to - f.barre.from) * DX + 12, height: 12, rx: 6 }));
+    }
+    // 점·×·○
+    f.frets.forEach((v, i) => {
+      if (v === 'x') svg.append(el('text', { x: sx(i), y: Y0 - 10, 'text-anchor': 'middle', 'font-size': 13 }, '×'));
+      else if (v === 0) svg.append(el('circle', { cx: sx(i), cy: Y0 - 14, r: 4, fill: 'none', class: 'ln', 'stroke-width': 1.3 }));
+      else if (typeof v === 'number') {
+        const r = v - f.base;
+        const covered = f.barre && v === f.barre.fret && i >= f.barre.from && i <= f.barre.to;
+        if (r >= 0 && r < ROWS && !covered) svg.append(el('circle', { class: 'dot', cx: sx(i), cy: sy(r) + DY / 2, r: 6.2 }));
+      }
+    });
+    if (edit) {
+      for (let i = 0; i < 6; i++) {
+        const t = el('rect', { class: 'hit', x: sx(i) - DX / 2, y: 2, width: DX, height: Y0 - 6, 'data-s': i, 'data-r': -1 }); svg.append(t);
+        for (let r = 0; r < ROWS; r++) svg.append(el('rect', { class: 'hit', x: sx(i) - DX / 2, y: sy(r), width: DX, height: DY, 'data-s': i, 'data-r': r }));
+        svg.append(el('text', { x: sx(i), y: sy(ROWS) + 12, 'text-anchor': 'middle', 'font-size': 9, opacity: .55 }, STR[i]));
+      }
+    }
+    return svg;
+  }
+
+  /* ---------- 편집 화면 ---------- */
+  const fillSel = (sel, opts) => { sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; })); };
+  fillSel($('#base'), Array.from({ length: 15 }, (_, i) => [i + 1, `${i + 1}프렛`]));
+  fillSel($('#bfrom'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
+  fillSel($('#bto'), STR.map((s, i) => [i, `${6 - i}번줄 (${s})`]));
+
+  function sync() {
+    $('#name').value = cur.name;
+    $('#base').value = cur.base;
+    $('#barre').checked = !!cur.barre;
+    $('#barreOpts').hidden = !cur.barre;
+    if (cur.barre) {
+      fillSel($('#bfret'), Array.from({ length: ROWS }, (_, r) => [cur.base + r, `${cur.base + r}프렛`]));
+      $('#bfret').value = cur.barre.fret; $('#bfrom').value = cur.barre.from; $('#bto').value = cur.barre.to;
+    }
+    $('#board').replaceChildren(diagram(cur, { edit: true }));
+    $('#state').textContent = cur.id ? '저장된 코드폼 수정 중' : '새 코드폼';
+    drawList();
+  }
+  function drawList() {
+    $('#count').textContent = lib.length ? `(${lib.length})` : '';
+    if (!lib.length) { $('#list').innerHTML = '<span class="empty">아직 없어요. 왼쪽에서 만들어 저장해 보세요.</span>'; return; }
+    $('#list').replaceChildren(...lib.map((f) => {
+      const d = document.createElement('div'); d.className = 'cardc' + (f.id === cur.id ? ' on' : '');
+      d.append(diagram(f, { title: f.name || '(이름 없음)' }));
+      d.onclick = () => { cur = JSON.parse(JSON.stringify(f)); sync(); };
+      return d;
+    }));
+  }
+
+  $('#board').addEventListener('click', (e) => {
+    const t = e.target.closest('.hit'); if (!t) return;
+    const i = Number(t.dataset.s), r = Number(t.dataset.r);
+    if (r < 0) {                                   // 위쪽 표시: 비움 → × → ○ → 비움
+      const v = cur.frets[i];
+      cur.frets[i] = v === null ? 'x' : v === 'x' ? 0 : null;
+    } else {
+      const fret = cur.base + r;
+      cur.frets[i] = cur.frets[i] === fret ? null : fret;
+    }
+    sync();
+  });
+  $('#name').addEventListener('input', (e) => { cur.name = e.target.value; drawList(); });
+  $('#base').onchange = (e) => {
+    cur.base = Number(e.target.value);
+    if (cur.barre && (cur.barre.fret < cur.base || cur.barre.fret >= cur.base + ROWS)) cur.barre.fret = cur.base;
+    sync();
+  };
+  $('#barre').onchange = (e) => {
+    if (!e.target.checked) cur.barre = null;
+    else {
+      cur.barre = { fret: cur.base, from: 0, to: 5 };
+    }
+    sync();
+  };
+  const barreChange = () => {
+    let from = Number($('#bfrom').value), to = Number($('#bto').value);
+    if (from > to) [from, to] = [to, from];
+    cur.barre = { fret: Number($('#bfret').value), from, to };
+    sync();
+  };
+  ['#bfret', '#bfrom', '#bto'].forEach((s) => ($(s).onchange = barreChange));
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function save(asNew) {
+    const name = cur.name.trim();
+    if (!name) return toast('코드 이름을 먼저 입력해 주세요');
+    if (!cur.frets.some((v) => v !== null)) return toast('손가락 위치나 ×/○를 하나 이상 찍어 주세요');
+    const rec = JSON.parse(JSON.stringify({ ...cur, name }));
+    const idx = lib.findIndex((f) => f.id === cur.id);
+    if (asNew || idx < 0) { rec.id = uid(); lib.push(rec); } else lib[idx] = rec;
+    persist(lib); cur = rec; sync(); toast(`“${name}” 저장했습니다`);
+  }
+  $('#save').onclick = () => save(false);
+  $('#saveNew').onclick = () => save(true);
+  $('#clear').onclick = () => { cur = blank(); sync(); };
+  $('#del').onclick = () => {
+    if (!cur.id) return toast('저장된 코드폼이 아니에요');
+    if (!confirm(`“${cur.name}” 코드폼을 삭제할까요?`)) return;
+    lib = lib.filter((f) => f.id !== cur.id); persist(lib); cur = blank(); sync(); toast('삭제했습니다');
+  };
+  window.__t = { get lib() { return lib; } };
+  sync();
+})();
