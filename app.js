@@ -172,6 +172,7 @@
   let openName = null;
   const maxFret = (f) => Math.max(0, ...f.frets.map((_, i) => { const v = effFret(f, i); return typeof v === 'number' ? v : 0; }));
   const rank = (f, i) => (f.main ? -1000 : 0) + (f.barre ? 100 : 0) + maxFret(f) + i / 1000;
+  const groupLib = (items) => { const m = new Map(); items.forEach((f) => { const k = f.name || '(이름 없음)'; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }); return [...m.keys()].sort((x, y) => x.localeCompare(y)).map((k) => ({ name: k, forms: m.get(k).map((f) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]) })); };
   function drawList() {
     const items = shown();
     const byName = new Map();
@@ -298,6 +299,7 @@
     closeEd,
     startNew: (name) => { cur = blank(); cur.name = name || ''; autoName = ''; sync(); openEd(); },
     edit: (id) => { const f = lib.find((x) => x.id === id); if (f) { cur = norm(f); sync(); openEd(); } },
+    groupedChords: (q) => groupLib(lib.filter((f) => matchQ(q || '', f.name || ''))),
     matchQ, effFret, getChords: () => lib, toast, el, NS, OPEN };
   window.__t = { get lib() { return lib; } };
   sync();

@@ -108,6 +108,34 @@
     if (pickFor === sl.id) panel.append(drawPicker(sl));
     box.append(panel);
   }
+  let dumpOpen = false, dumpQ = '';
+  function drawDump() {
+    const box = $('#cdump'); box.hidden = !dumpOpen; box.replaceChildren();
+    $('#cdbtn').classList.toggle('on', dumpOpen);
+    if (!dumpOpen) return;
+    const pk = mk('div', 'picker');
+    const inp = mk('input', 'search'); inp.placeholder = '코드 이름으로 찾기'; inp.value = dumpQ; inp.autocomplete = 'off';
+    const list = mk('div', 'pklist');
+    const fill = () => {
+      list.replaceChildren();
+      const gs = G.groupedChords(dumpQ);
+      if (!gs.length) { list.append(mk('span', 'hint', chords().length ? '검색 결과가 없어요.' : '코드 더미가 비어 있어요. 위 입력칸에 코드 이름을 적어 추가하거나, 코드 탭에서 먼저 만들어 주세요.')); return; }
+      gs.forEach((g) => {
+        const has = cur.cset.some((s) => s.name === g.name);
+        const d = mk('button', 'pkcard' + (has ? ' added' : ''));
+        const m = mk('div', 'mini'); m.append(G.diagram(g.forms[0], ''));
+        d.append(mk('b', '', g.name), m, mk('small', '', has ? '✓ 추가됨' : g.forms.length > 1 ? `폼 ${g.forms.length}개` : ''));
+        d.onclick = () => { if (has) return; cur.cset.push({ id: uid(), name: g.name, form: g.forms[0].id }); render(false); };
+        list.append(d);
+      });
+    };
+    inp.addEventListener('input', () => { dumpQ = inp.value; fill(); });
+    fill();
+    const close = mk('button', '', '닫기'); close.onclick = () => { dumpOpen = false; drawDump(); };
+    const hd = mk('div', 'row'); hd.append(inp, close); inp.style.flex = '1'; inp.style.margin = '0';
+    pk.append(mk('div', 'lab', '코드를 눌러 이 곡에 추가하세요 (여러 개 가능 · 기본 폼이 연결돼요)'), hd, list);
+    box.append(pk);
+  }
   function drawPicker(sl) {
     const pk = mk('div', 'picker');
     const inp = mk('input', 'search'); inp.placeholder = `코드폼 더미에서 찾기 (이름·그룹)`; inp.value = pickQ; inp.autocomplete = 'off';
@@ -225,7 +253,7 @@
     G.systems(bars).forEach((svg) => { const w = mk('div', 'sys'); w.append(svg); box.append(w); });
   }
   function render(redrawTop = true) {
-    ensure(); if (redrawTop) fillTop(); drawSlots(); drawPalette(); drawBars(); drawPrev(); persist();
+    ensure(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawPalette(); drawBars(); drawPrev(); persist();
   }
   const openSong = (s) => { cur = s; sel = 0; pickFor = null; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; pickFor = null; G.go('songs'); };
@@ -259,6 +287,7 @@
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };
   const doAdd = () => { const i = $('#cadd'); const t = i.value; i.value = ''; addSlots(t); i.focus(); };
   $('#caddbtn').onclick = doAdd;
+  $('#cdbtn').onclick = () => { dumpOpen = !dumpOpen; dumpQ = ''; drawDump(); };
   $('#cadd').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) doAdd(); });
   $('#mkpat').onclick = () => G.go('pats', { id: cur.id, title: cur.title });
   $('#sprint').onclick = () => window.print();

@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
-<link rel="stylesheet" href="style.css?v=20261221y">
+<link rel="stylesheet" href="style.css?v=20261221z">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="pats">주법</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -98,7 +98,8 @@
     <div class="noprint">
       <div class="sh2">① 이 곡에 나오는 코드</div>
       <div class="sec">
-        <div class="row"><input id="cadd" class="search" style="flex:1;min-width:200px;margin:0" placeholder="코드를 적고 Enter — 여러 개는 띄어쓰기로 (예: Am F C G7 D/F#)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="caddbtn" class="primary">추가</button></div>
+        <div class="row"><input id="cadd" class="search" style="flex:1;min-width:200px;margin:0" placeholder="코드를 적고 Enter — 여러 개는 띄어쓰기로 (예: Am F C G7 D/F#)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="caddbtn" class="primary">추가</button><button id="cdbtn">＋ 더미에서 고르기</button></div>
+        <div id="cdump" hidden></div>
         <div class="hint">코드폼이 아직 없어도 먼저 등록할 수 있어요. 등록한 뒤 코드마다 코드폼을 연결해 주세요.</div>
         <div id="cslots" class="slots"></div>
       </div>
@@ -117,8 +118,8 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221y"></script>
-<script src="song.js?v=20261221y"></script>
-<script src="pat.js?v=20261221y"></script>
+<script src="app.js?v=20261221z"></script>
+<script src="song.js?v=20261221z"></script>
+<script src="pat.js?v=20261221z"></script>
 </body>
 </html>
