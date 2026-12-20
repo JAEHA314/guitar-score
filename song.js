@@ -272,33 +272,6 @@
     const ws = txt.trim().split(/\s+/), a = lyAll(), s0 = lyR[0];
     ws.forEach((x, n) => { if (a[s0 + n]) a[s0 + n]._set(x === '_' ? '' : x); }); lyClear(); drawBars(); drawPrev('#bprev', true); G.toast('가사를 붙여 넣었어요');
   });
-  function drawLBulk() {
-    const box = $('#lbulk'); box.hidden = !lbOpen; box.replaceChildren(); $('#lybtn').classList.toggle('on', lbOpen);
-    if (!lbOpen) return;
-    const pk = mk('div', 'picker');
-    pk.append(mk('div', 'lab', '가사를 한꺼번에 넣기'), mk('div', 'hint', '한 줄 = 한 마디, 단어(음절) 하나 = 음표 하나예요. 음표를 건너뛰려면 _ 를, 빈 줄은 가사 없는 마디로 처리해요.'));
-    const ta = mk('textarea'); ta.rows = 8; ta.className = 'lybulk';
-    ta.value = cur.bars.map((b) => { const p = patOf(b.pat); if (!p) return ''; lyFix(b, p); return lySlots(p).map((k) => (b.ly && b.ly[k]) || '_').join(' ').replace(/^(_ )*_$/, ''); }).join('\n'); ta.placeholder = '예)\nI text a post card sent to you\nDid it go through- -\n(빈 줄은 가사 없는 마디)';
-    const row = mk('div', 'row'); const st = mk('input'); st.type = 'number'; st.min = 1; st.value = 1; st.style.width = '70px';
-    const ok = mk('button', 'primary', '적용'), cl = mk('button', '', '닫기');
-    ok.onclick = () => {
-      const segs = ta.value.split(/\r?\n/);
-      const s0 = Math.max(1, Math.min(cur.bars.length || 1, Number(st.value) || 1)) - 1;
-      for (let k = s0; k < cur.bars.length; k++) {
-        const b = cur.bars[k], p = patOf(b.pat), line = (segs[k - s0] || '').trim(); delete b.lyric; b.ly = [];
-        if (!p || !line) continue;
-        const sl = lySlots(p); line.split(/\s+/).forEach((x, i) => { if (i < sl.length && x !== '_') b.ly[sl[i]] = x; });
-      }
-      const extra = segs.length - (cur.bars.length - s0);
-      if (extra > 0) G.toast(`가사가 마디보다 ${extra}줄 많아서 남는 줄은 넣지 못했어요`); else G.toast('가사를 적용했어요');
-      lbOpen = false; render(false);
-    };
-    cl.onclick = () => { lbOpen = false; drawLBulk(); };
-    row.append(mk('span', 'lab', '시작 마디'), st, ok, cl);
-    pk.append(ta, row); box.append(pk);
-  }
-
-  const picked = () => { const a = [...msel].filter((i) => i < cur.bars.length).sort((x, y) => x - y); return a.length ? a : [Math.min(sel, cur.bars.length - 1)]; };
   function moveBars(idxs, t) { // t: 끼워 넣을 위치(원래 배열 기준, 그 앞에 삽입)
     const set = new Set(idxs), moved = idxs.map((i) => cur.bars[i]);
     const before = idxs.filter((i) => i < t).length;
@@ -465,7 +438,7 @@
     });
   }
   function render(redrawTop = true) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawLBulk(); drawPrev(); drawPrev('#bprev', true); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
@@ -558,7 +531,6 @@
       cur.bars = cur.bars.filter((_, i) => !s.has(i)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); G.toast(`마디 ${pk.length}개를 지웠어요`);
     }
   });
-  $('#lybtn').onclick = () => { lbOpen = !lbOpen; drawLBulk(); };
   $('#sclear').onclick = () => { if (!cur.bars.length || confirm('이 곡의 마디를 모두 지울까요?')) { cur.bars = []; sel = 0; msel.clear(); render(); } };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();
