@@ -155,7 +155,8 @@
         }
         i = j;
       }
-      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW }; geo.push(gb);
+      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [] }; geo.push(gb);
+      items.forEach((it, k) => gb.steps.push({ k, x: it.x }));
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
@@ -174,7 +175,7 @@
         Hf = H + DH; svg.setAttribute('viewBox', `0 0 ${W} ${Hf}`);
       }
     }
-    svg._geo = { W, H: Hf, bars: geo };
+    svg._geo = { W, H: Hf, TOP, bars: geo };
     return svg;
   }
   function tabSVG(p, chords) {

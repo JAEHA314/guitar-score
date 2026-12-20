@@ -288,7 +288,7 @@
     d.onclick = (e) => {
       if (e.shiftKey) { const a = Math.min(anc, i), z = Math.max(anc, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); sel = i; }
       else if (e.metaKey || e.ctrlKey) { const cp = new Set(picked()); if (cp.has(i) && cp.size > 1) cp.delete(i); else cp.add(i); msel = cp; sel = i; anc = i; }
-      else { msel = new Set(); sel = i; anc = i; }
+      else { if (picked().length === 1 && picked()[0] === i) return; msel = new Set(); sel = i; anc = i; }
       render(false);
     };
     d.draggable = true;
@@ -300,72 +300,58 @@
   }
   function drawBars() {
     $('#sbars').replaceChildren();
-    // 선택한 마디 편집
+    // 선택한 마디 편집: 버튼은 코드·주법만, 나머지는 악보에서 직접
     const ctl = $('#sbar'); ctl.replaceChildren();
     if (!cur.bars.length) return;
-    const b = cur.bars[sel];
+    const pk = picked(), b0 = cur.bars[pk[0]];
     const btn = (txt, fn, cls = '') => { const e = mk('button', cls, txt); e.onclick = fn; return e; };
-    const pk = picked();
-    if (pk.length > 1) {
-      const head = mk('div', 'sh2 barhead'); head.append(mk('span', '', `마디 ${pk.length}개 선택됨`));
-      const tools = mk('span', 'bartools');
-      tools.append(
-        btn('복제', () => { const cl = pk.map((i) => clone(cur.bars[i])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, k) => at + k)); sel = at; anc = at; render(); }),
-        btn('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, i) => !s.has(i)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger'),
-        btn('선택 해제', () => { msel = new Set(); render(false); }));
-      head.append(tools);
-      const sec = mk('div', 'sec'); const r = mk('div', 'row'); r.append(mk('span', 'lab', '주법'));
-      const ps = mk('select'); const ph = mk('option', '', '선택한 마디의 주법 바꾸기…'); ph.value = ''; ps.append(ph, ...patOptions()); ps.value = '';
-      ps.onchange = () => { if (ps.value) { pk.forEach((i) => { cur.bars[i].pat = ps.value; }); render(false); } };
-      r.append(ps); sec.append(r, mk('div', 'hint', 'Shift: 범위 선택 · ⌘(Ctrl): 하나씩 추가/해제 · 끌어서 순서 바꾸기'));
-      ctl.append(head, sec); return;
-    }
+    const head = mk('div', 'sh2'); head.textContent = pk.length > 1 ? `마디 ${pk.length}개 선택됨` : `${pk[0] + 1}번째 마디`;
     const r1 = mk('div', 'row'); r1.append(mk('span', 'lab', '코드'));
-    cur.cset.forEach((c) => r1.append(btn(c.name, () => { b.chord = c.id; render(); }, b.chord === c.id ? 'on' : '')));
-    const pat = patOf(b.pat);
-    // 마디 중간에 코드 바꾸기 (기본은 접힘)
-    const two = !!b.chord2;
-    const tg = btn(two ? '− 중간에 코드 바꾸기 해제' : '＋ 마디 중간에 코드 바꾸기', () => {
-      if (two) { delete b.chord2; delete b.split; }
-      else { const o = cur.cset.find((c) => c.id !== b.chord) || cur.cset[0]; b.chord2 = o.id; delete b.split; }
-      render(false);
-    }, 'linkbtn');
-    let rsplit = null;
-    if (two && pat) {
-      rsplit = mk('div', 'splitbox');
-      const r1b = mk('div', 'row'); r1b.append(mk('span', 'lab', '바뀔 코드'));
-      cur.cset.forEach((c) => r1b.append(btn(c.name, () => { b.chord2 = c.id; render(); }, b.chord2 === c.id ? 'on' : '')));
-      rsplit.append(r1b, mk('div', 'hint', '코드가 바뀌기 시작할 칸을 누르세요'));
-      const strip = mk('div', 'strip');
-      const half = G.TS[pat.ts].len / 2;
-      let acc = 0, def = pat.steps.length;
-      for (let k = 0; k < pat.steps.length; k++) { if (acc >= half) { def = k; break; } acc += pat.steps[k].u; }
-      const cs = b.split >= 1 && b.split < pat.steps.length ? b.split : def;
-      pat.steps.forEach((st, k) => {
-        const txt = st.k === 's' ? (st.dir === 'U' ? '↑' : '↓') : st.k === 'r' || !st.rows.length ? '쉼' : st.rows.map((r) => G.ROWS[r].replace('번줄', '')).join('·');
-        const cell = mk('button', 'cell ' + (k >= cs ? 'two' : 'one') + (k === cs ? ' at' : ''));
-        cell.append(mk('b', '', txt)); cell.append(G.durIcon(st.u, st.k === 'r'));
-        cell.onclick = () => { if (k === 0) return G.toast('첫 칸은 앞 코드예요. 두 번째 칸부터 고를 수 있어요'); b.split = k; render(false); };
-        strip.append(cell);
-      });
-      rsplit.append(strip);
-    }
+    cur.cset.forEach((c) => r1.append(btn(c.name, () => { pk.forEach((i) => { cur.bars[i].chord = c.id; }); render(false); }, pk.every((i) => cur.bars[i].chord === c.id) ? 'on' : '')));
     const r2 = mk('div', 'row'); r2.append(mk('span', 'lab', '주법'));
-    const ps = mk('select'); ps.append(...patOptions()); ps.value = b.pat; ps.onchange = () => { b.pat = ps.value; render(); };
+    const ps = mk('select'); const mixed = !pk.every((i) => cur.bars[i].pat === b0.pat);
+    if (mixed) { const ph = mk('option', '', '(주법이 서로 달라요)'); ph.value = ''; ps.append(ph); }
+    ps.append(...patOptions()); ps.value = mixed ? '' : b0.pat;
+    ps.onchange = () => { if (ps.value) { pk.forEach((i) => { cur.bars[i].pat = ps.value; }); render(false); } };
     r2.append(ps);
-    if (cur.bars.length > 1) r2.append(btn('모든 마디에 적용', () => { cur.bars.forEach((x) => (x.pat = b.pat)); render(); }, 'linkbtn'));
-    const lab = mk('input'); lab.placeholder = '구절 이름 (예: Verse, 후렴)'; lab.value = b.label || ''; lab.oninput = () => { b.label = lab.value; persist(); drawPrev(); };
-    if (b.label || labOpen) r2.append(lab); else r2.append(btn('＋ 구절 이름', () => { labOpen = true; render(false); }, 'linkbtn'));
-    const head = mk('div', 'sh2 barhead'); head.append(mk('span', '', `${sel + 1}번째 마디`));
-    const tools = mk('span', 'bartools');
-    tools.append(
-      btn('←', () => { if (sel > 0) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(--sel, 0, x); anc = sel; msel = new Set(); render(); } }),
-      btn('→', () => { if (sel < cur.bars.length - 1) { const [x] = cur.bars.splice(sel, 1); cur.bars.splice(++sel, 0, x); anc = sel; msel = new Set(); render(); } }),
-      btn('복제', () => { cur.bars.splice(sel + 1, 0, clone(b)); sel++; anc = sel; msel = new Set(); render(); }),
-      btn('삭제', () => { cur.bars.splice(sel, 1); sel = Math.min(sel, cur.bars.length - 1); anc = sel; msel = new Set(); render(); }, 'danger'));
-    head.append(tools);
-    const sec = mk('div', 'sec'); sec.append(r1, tg); if (rsplit) sec.append(rsplit); sec.append(r2);
-    ctl.append(head, sec);
+    if (cur.bars.length > 1) r2.append(btn('모든 마디에 적용', () => { cur.bars.forEach((x) => (x.pat = ps.value || b0.pat)); render(false); }, 'linkbtn'));
+    const sec = mk('div', 'sec'); sec.append(r1, r2); ctl.append(head, sec);
+  }
+  // ---- 악보 위에서 바로 고치기: 코드 칸 클릭 / 우클릭·더블클릭 메뉴 ----
+  let pmenu = null;
+  function closeMenu() { if (pmenu) { pmenu.remove(); pmenu = null; } }
+  function showMenu(x, y, build) {
+    closeMenu(); const m = mk('div', 'pmenu'); build(m); document.body.append(m); pmenu = m;
+    const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  }
+  document.addEventListener('mousedown', (e) => { if (pmenu && !pmenu.contains(e.target)) closeMenu(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  function chordMenu(i, k, x, y) {
+    const b = cur.bars[i];
+    showMenu(x, y, (m) => {
+      m.append(mk('div', 'pm-t', k === 0 ? '이 마디의 코드' : '여기부터 바뀔 코드'));
+      const w = mk('div', 'pm-w');
+      cur.cset.forEach((sl) => {
+        const on = k === 0 ? b.chord === sl.id : b.chord2 === sl.id && (b.split || 0) === k;
+        const e = mk('button', on ? 'on' : '', sl.name);
+        e.onclick = () => { if (k === 0) b.chord = sl.id; else { b.chord2 = sl.id; b.split = k; } closeMenu(); render(false); };
+        w.append(e);
+      });
+      m.append(w);
+      if (!cur.cset.length) m.append(mk('span', 'hint', '① 코드 탭에서 코드를 먼저 등록해 주세요'));
+      if (k > 0 && b.chord2) { const e = mk('button', 'linkbtn danger', '코드 변경 없애기'); e.onclick = () => { delete b.chord2; delete b.split; closeMenu(); render(false); }; m.append(e); }
+    });
+  }
+  function barMenu(i, x, y) {
+    const pk = picked().includes(i) ? picked() : [i];
+    if (!picked().includes(i)) { msel = new Set([i]); sel = i; anc = i; render(false); }
+    showMenu(x, y, (m) => {
+      m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개` : `${i + 1}번 마디`));
+      const add = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = () => { closeMenu(); fn(); }; m.append(e); };
+      if (pk.length === 1) add('구절 이름…', () => { const v = prompt('구절 이름 (예: Verse, 후렴) — 비우면 지워요', cur.bars[i].label || ''); if (v !== null) { cur.bars[i].label = v.trim().slice(0, 12); render(false); } });
+      add('복제', () => { const cl = pk.map((k) => clone(cur.bars[k])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, n) => at + n)); sel = at; anc = at; render(); });
+      add('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, n) => !s.has(n)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger');
+    });
   }
   let vdia = false; try { vdia = localStorage.getItem('gs.vdia') === '1'; } catch (e) { /* noop */ }
   function lyFix(b, p) {
@@ -405,7 +391,16 @@
         gm.bars.forEach((r) => {
           const d = mk('div', 'bhit' + (pk.includes(r.no - 1) ? ' on' : '')); d.dataset.i = r.no - 1; d.title = `${r.no}번 마디`;
           d.style.left = (r.x0 / gm.W * 100) + '%'; d.style.width = (r.w0 / gm.W * 100) + '%';
-          bindBar(d, r.no - 1); w.append(d);
+          bindBar(d, r.no - 1);
+          const z = mk('div', 'bchz'); z.style.top = ((gm.TOP - 32) / gm.H * 100) + '%'; z.style.height = (32 / gm.H * 100) + '%'; z.title = '눌러서 코드 바꾸기 (마디 중간 위치를 누르면 거기서 코드가 바뀌어요)';
+          const mk2 = mk('div', 'chmark'); mk2.hidden = true; d.append(mk2);
+          const nearest = (e) => { const bb = d.getBoundingClientRect(), xv = r.x0 + (e.clientX - bb.left) / bb.width * r.w0; let best = r.steps[0]; r.steps.forEach((s) => { if (Math.abs(s.x - xv) < Math.abs(best.x - xv)) best = s; }); return best; };
+          z.onmousemove = (e) => { const s = nearest(e); mk2.hidden = false; mk2.style.left = ((s.x - r.x0) / r.w0 * 100) + '%'; };
+          z.onmouseleave = () => { mk2.hidden = true; };
+          z.onclick = (e) => { e.stopPropagation(); const s = nearest(e), idx = r.no - 1; if (!picked().includes(idx)) { msel = new Set(); sel = idx; anc = idx; render(false); } chordMenu(idx, s.k, e.clientX, e.clientY); };
+          z.ondblclick = (e) => e.stopPropagation(); z.draggable = false; z.onmousedown = (e) => e.stopPropagation();
+          d.ondblclick = (e) => barMenu(r.no - 1, e.clientX, e.clientY); d.oncontextmenu = (e) => { e.preventDefault(); barMenu(r.no - 1, e.clientX, e.clientY); };
+          d.append(z); w.append(d);
         });
       }
       if (edit) {
