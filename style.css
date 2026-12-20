@@ -232,3 +232,10 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .barchip em.lyd{font-style:normal;font-size:10px;color:var(--accent);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .barchip.on em.lyd{color:inherit;opacity:.8}
 svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:500}
+
+.sys.lyedit{position:relative}
+.lyov{position:absolute;box-sizing:border-box;border:1px dashed var(--line);border-radius:4px;background:transparent;color:var(--ink);padding:0 4px;font:500 clamp(10px,1.3vw,14px) -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;min-width:0}
+.lyov::placeholder{color:var(--mut);opacity:.55}
+.lyov:focus{outline:2px solid var(--accent);background:var(--sub)}
+.lyhead{justify-content:space-between;align-items:center}
+@media print{.lyov{border:0}.lyov::placeholder{color:transparent}.lyhead{display:none}}

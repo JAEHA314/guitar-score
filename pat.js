@@ -63,10 +63,10 @@
   const UX = 17, LM = 46, TOP = 44, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
   const barWidth = (p, showTS, first) => TS[p.ts].len * UX + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
-  function drawSystem(bars, isFirstSystem) {
+  function drawSystem(bars, isFirstSystem, edit) {
     const widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = bars.some((b) => b.lyric), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
+    const hasLy = edit || bars.some((b) => b.lyric), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + (5 - i) * LH;
     for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
@@ -76,7 +76,7 @@
       svg.append(el('text', { x, y: TOP + 20, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.n)));
       svg.append(el('text', { x, y: TOP + 38, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.d)));
     };
-    let bx = LM;
+    let bx = LM; const geo = [];
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       const shift = bar.showTS && b > 0 ? TSX : 0;
@@ -142,19 +142,21 @@
         }
         i = j;
       }
-      if (bar.lyric) {
+      geo.push({ no: bar.no, x: bx + shift + 2, w: barW - shift - 14 });
+      if (bar.lyric && !edit) {
         const avail = barW - 14 - shift, n = [...bar.lyric].length, fs = Math.max(8, Math.min(14, avail / Math.max(n, 1) / 1.02));
         svg.append(el('text', { x: bx + shift + 4, y: H - 8, 'font-size': fs, class: 'lyr' }, bar.lyric));
       }
       bx += barW;
     });
+    svg._geo = { W, H, bars: geo };
     return svg;
   }
   function tabSVG(p, chords) {
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
   }
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
-  function systems(bars, maxW = 1180, perLine = 4) {
+  function systems(bars, maxW = 1180, perLine = 4, edit = false) {
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
@@ -163,7 +165,7 @@
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
-    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
+    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
   }
 
   /* ---------- 화면: 탭 전환 ---------- */
