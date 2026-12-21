@@ -83,7 +83,7 @@
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
     const LMs = (!isFirstSystem && !notab) ? LM - 33 : LM;   // TAB 글자가 없는 둘째 줄부터는 TAB 자리만큼 왼쪽으로 넓힘
     const LO = notab === 2; LYS = fitW ? (fs || 12) / 13 : 1;
-    const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 7;
+    const NS = G.nStr || 6, lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + (NS - 1) * lh + 7;   // NS: 줄 수 (베이스 4, 기타 6)
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
       const wb = (fitW - LMs - 2) / bars.length;
@@ -93,10 +93,10 @@
     const total = LMs + widths.reduce((a, w) => a + w, 0);
     const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 58, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 52;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
-    const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(5), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
+    const sy = (i) => TOP + OFF + (NS - 1 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(NS - 1), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
     else if (notab) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
-    else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
+    else for (let i = 0; i < NS; i++) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
     svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: LMs - 8, y1: bt, y2: bb, 'stroke-width': 1.4 }));
     if (!notab && isFirstSystem) ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
     const drawTS = (t, x) => {
@@ -267,7 +267,7 @@
         }
         i = j;
       }
-      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, ts: p.ts, showTS: !!bar.showTS, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh, bends }; geo.push(gb);
+      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, ts: p.ts, showTS: !!bar.showTS, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(NS - 1), ns: NS, lh, bends }; geo.push(gb);
       svg.append(el('rect', { class: 'bnoanc', 'data-bno': bar.no, x: bx - 8, y: 0, width: 2, height: 2, fill: 'none', 'pointer-events': 'none' }));
       items.forEach((it, k) => gb.steps.push({ k, x: it.x }));
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));

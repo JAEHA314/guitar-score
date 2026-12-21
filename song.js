@@ -431,7 +431,7 @@
     hist.idx = n; const o = JSON.parse(hist.stack[n]); restoring = true;
     try {
       Object.keys(cur).forEach((k) => { if (k !== 'ts') delete cur[k]; }); Object.assign(cur, o);
-      if (tcur.i >= cur.bars.length) tcur = { i: Math.max(0, cur.bars.length - 1), c: 0, s: 5 };
+      if (tcur.i >= cur.bars.length) tcur = { i: Math.max(0, cur.bars.length - 1), c: 0, s: NSTR() - 1 };
       msel = new Set(); sel = Math.min(sel, Math.max(0, cur.bars.length - 1)); selSlot = null; pickFor = null;
       render(true);
     } finally { restoring = false; }
@@ -454,7 +454,7 @@
     rs.slice(1).forEach((r) => { base.evs.push(...r.evs); base.total = Math.max(base.total, r.total); }); base.evs.sort((p, q) => p.t - q.t); return base;
   }
   function buildPlay1() {
-    const sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = cur.capo || 0, tun = tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
+    const isBass = NSTR() === 4, sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
     cur.bars.forEach((b) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
@@ -466,7 +466,7 @@
         if (dir && ns.length > 1) ns = ns.slice().sort((x, y) => (dir === 'U' ? y.str - x.str : x.str - y.str));
         const stag = s.k === 'l' ? 0.05 : strum ? 0.014 : 0;
         ns.forEach((n, j) => {
-          const at = t + tp * sp + j * stag, base = G.OPEN[n.str] + tun[n.str] + capo;
+          const at = t + tp * sp + j * stag, base = (isBass ? [28, 33, 38, 43][n.str] : G.OPEN[n.str]) + tun[n.str] + capo;
           if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true }); return; }
           const m = base + n.fret;
           if (n.t === 't' && last[n.str]) { const l = last[n.str]; l.d = at + s.u * sp - l.t; l.strum = false; return; }
@@ -731,7 +731,7 @@
   function tMove(dc, ds) {
     let { i, c, s } = tcur;
     if (dc) { c += dc; while (c < 0 && i > 0) { i--; c += barLen(cur.bars[i]); } while (i < cur.bars.length - 1 && c >= barLen(cur.bars[i])) { c -= barLen(cur.bars[i]); i++; } c = Math.max(0, Math.min(barLen(cur.bars[i]) - 1, c)); }
-    s = Math.max(0, Math.min(5, s + ds)); tsel(i, c, s);
+    s = Math.max(0, Math.min(NSTR() - 1, s + ds)); tsel(i, c, s);
   }
   let bnAmt = '1/2', bnRel = false, bnFast = true;
   function syncTools() {
@@ -745,7 +745,7 @@
   function setTabMode(v, at) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && melMode) setMel(false);
     tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v);
-    if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: 5 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: 5 };
+    if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: NSTR() - 1 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: NSTR() - 1 };
     if (v) { buildTools(); if (autoFit()) persist(); }
     $('#tabtools').hidden = !v; syncTools(); drawPrev('#bprev', true);
   }
@@ -1036,7 +1036,7 @@
     const cw = (box.clientWidth || (window.innerWidth - 36)) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : melMode) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
     G.hideLy = melShown; const one1 = isV && mel1On; G.leadX = melShown ? ((cur.key && !one1 ? Math.abs(cur.key) * 7.5 + 4 : 0) + (tl ? 16 : 0)) : 0;
-    const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
+    G.nStr = NSTR(); const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
     G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
     sysList.forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg); w._svg = svg;
@@ -1082,10 +1082,10 @@
         gm.bars.forEach((r) => {
           const i = r.no - 1, h = mk('div', 'tabhit'); h.dataset.bar = i; h.dataset.n = r.n;
           h.style.left = ((r.tx0 - r.tw / 2) / gm.W * 100) + '%'; h.style.width = (r.tw * r.n / gm.W * 100) + '%';
-          h.style.top = ((r.sy5 - r.lh / 2) / gm.H * 100) + '%'; h.style.height = (r.lh * 6 / gm.H * 100) + '%';
-          const at = (e) => { const bb = h.getBoundingClientRect(); return { c: Math.max(0, Math.min(r.n - 1, Math.floor((e.clientX - bb.left) / bb.width * r.n))), s: 5 - Math.max(0, Math.min(5, Math.floor((e.clientY - bb.top) / bb.height * 6))) }; };
-          const ghost = mk('div', 'tghost'); ghost.hidden = true; ghost.style.width = (100 / r.n) + '%'; ghost.style.height = (100 / 6) + '%'; h.append(ghost);
-          h.onmousemove = (e) => { const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = ((5 - p.s) * 100 / 6) + '%'; };
+          h.style.top = ((r.sy5 - r.lh / 2) / gm.H * 100) + '%'; h.style.height = (r.lh * r.ns / gm.H * 100) + '%';
+          const at = (e) => { const bb = h.getBoundingClientRect(); return { c: Math.max(0, Math.min(r.n - 1, Math.floor((e.clientX - bb.left) / bb.width * r.n))), s: r.ns - 1 - Math.max(0, Math.min(r.ns - 1, Math.floor((e.clientY - bb.top) / bb.height * r.ns))) }; };
+          const ghost = mk('div', 'tghost'); ghost.hidden = true; ghost.style.width = (100 / r.n) + '%'; ghost.style.height = (100 / r.ns) + '%'; h.append(ghost);
+          h.onmousemove = (e) => { const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = ((r.ns - 1 - p.s) * 100 / r.ns) + '%'; };
           h.onmouseleave = () => { ghost.hidden = true; };
           let dg = null, noClick = false;
           const gAt = (c) => { const g = colD(tfree0(i), r.n); return g.find((x) => x.c === c) || g.find((x) => x.c <= c && c < x.c + x.d); };
@@ -1158,6 +1158,7 @@
   /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
   const PKINDS = [['guitar', '기타'], ['bass', '베이스'], ['drum', '드럼'], ['vocal', '보컬'], ['keys', '건반']];
   const PF = ['free', 'pat', 'pc', 'mel'];     // 파트마다 따로 가지는 마디 내용 (코드·가사·마디 구성은 모든 파트가 공유)
+  const NSTR = () => { const p = curPart(); return p && p.kind === 'bass' ? 4 : 6; };   // 베이스 파트는 4줄 TAB
   const curPart = () => (cur && cur.parts && cur.parts.find((p) => p.id === cur.ap)) || null;
   const tabless = () => { const p = curPart(); return !!p && ['vocal', 'keys', 'drum'].includes(p.kind); };
   function ensureParts() { if (!cur.parts) { cur.parts = [{ id: uid(), name: '기타', kind: 'guitar' }]; cur.ap = cur.parts[0].id; } }
