@@ -385,3 +385,5 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .vstk{position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--card);padding:8px 0;border-bottom:1px solid var(--line);margin:6px 0 8px}
 .vstk .parts{margin:0}.vstk .vctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
 @media print{.vstk{display:none}}
+
+.stk .zbar{margin:4px 0 6px}.vctl .zbar{margin:0}

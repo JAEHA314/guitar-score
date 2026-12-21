@@ -42,8 +42,8 @@
       [o1, o2].forEach((o) => { o.detune.setValueAtTime(0, t0); o.detune.linearRampToValueAtTime(B.c, t0 + up); if (B.rel) { o.detune.setValueAtTime(B.c, pk); o.detune.linearRampToValueAtTime(0, when + T * 0.97); } });
     }
     if (ev.vib) {
-      const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = 28; l.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);
-      l.start(when + Math.min(0.25, ev.d / 2)); l.stop(when + ring + 0.05);
+      const l = ctx.createOscillator(), lg = ctx.createGain(), ts = when + Math.min(0.1, ev.d * 0.25); l.frequency.value = 5.8; lg.gain.setValueAtTime(0, when); lg.gain.setValueAtTime(0, ts); lg.gain.linearRampToValueAtTime(55, ts + 0.18); l.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);   // 비브라토: 약 ±55센트, 서서히 커짐
+      l.start(when); l.stop(when + ring + 0.05);
     }
     o1.start(when); o2.start(when); o1.stop(when + ring + 0.05); o2.stop(when + ring + 0.05);
   }

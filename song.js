@@ -470,7 +470,7 @@
           if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true }); return; }
           const m = base + n.fret;
           if (n.t === 't' && last[n.str]) { const l = last[n.str]; l.d = at + s.u * sp - l.t; l.strum = false; return; }
-          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum };
+          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum, vib: !!s.vib };
           const pd = pend[n.str]; if (pd) { ev.soft = true; if (pd.from !== undefined) ev.slide = pd.from - m; delete pend[n.str]; }
           if (n.t === 'h' || n.t === 'p') pend[n.str] = { soft: true }; else if (n.t === '/' || n.t === '\\') pend[n.str] = { soft: true, from: m };
           else if (n.t === 'b') ev.bend = { c: ({ '1/4': 50, '1/2': 100, '1': 200, '1 1/2': 300, '2': 400 }[n.bn || '1/2'] || 100), rel: !!n.br, bp: n.bf ? 0.08 : (n.bp === undefined ? 0.5 : n.bp), fast: !!n.bf }; else if (n.t === '~') ev.vib = true;
@@ -1322,7 +1322,7 @@
   let zoomK = (() => { try { const v = parseFloat(localStorage.getItem('gs.zoom')); return v >= 0.5 && v <= 3 ? v : 1; } catch (e) { return 1; } })();
   const zwrap = (bx) => { if (bx.parentElement && bx.parentElement.classList.contains('zwrap')) return bx.parentElement; const w = document.createElement('div'); w.className = 'zwrap'; bx.parentElement.insertBefore(w, bx); w.append(bx); return w; };
   const resetZoom = () => { zoomK = 1; try { localStorage.setItem('gs.zoom', '1'); } catch (er) { /* noop */ } applyZoom(); if (!$('#p-sview').hidden) drawPrev('#vprev'); };
-  const applyZoom = () => ['#vprev', '#bprev'].forEach((q) => { const bx = $(q); if (!bx) return; const w = zwrap(bx); let zb = w.previousElementSibling; if (!zb || !zb.classList.contains('zbar')) { zb = document.createElement('div'); zb.className = 'zbar noprint'; const bt = document.createElement('button'); bt.type = 'button'; bt.onclick = resetZoom; zb.append(bt); w.parentElement.insertBefore(zb, w); }
+  const applyZoom = () => ['#vprev', '#bprev'].forEach((q) => { const bx = $(q); if (!bx) return; const w = zwrap(bx); const host = $(q === '#vprev' ? '#vstk .vctl' : '#stk') || w.parentElement; let zb = host.querySelector(':scope > .zbar'); if (!zb) { zb = document.createElement('div'); zb.className = 'zbar noprint'; const bt = document.createElement('button'); bt.type = 'button'; bt.onclick = resetZoom; zb.append(bt); host.append(zb); }
       zb.hidden = zoomK === 1; zb.firstChild.textContent = '🔍 ' + Math.round(zoomK * 100) + '% · 원래 크기로'; bx.style.width = zoomK === 1 ? '' : (zoomK * 100).toFixed(1) + '%'; w.style.overflowX = zoomK > 1 ? 'auto' : ''; if (w.clientWidth) document.documentElement.style.setProperty('--zw', w.clientWidth + 'px'); });
   applyZoom();
   document.addEventListener('wheel', (e) => {
