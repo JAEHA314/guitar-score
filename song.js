@@ -615,7 +615,27 @@
   }
   function tredraw() { autoFit(); persist(); drawPrev('#bprev', true); syncTools(); }
   function tsel(i, c, s) { tcur = { i, c, s }; const z = tcell(i, c, s); if (z && z.d) { const b0 = [1, 2, 4, 8, 16].includes(z.d) ? z.d : [3, 6, 12].includes(z.d) ? z.d / 1.5 : null; if (b0) { tdur = b0; tdot = ![1, 2, 4, 8, 16].includes(z.d); } } drawPrev('#bprev', true); syncTools(); }
-  let bdrag = null;
+  let bdrag = null, pmd = null, noPmClick = false;
+  function pmPos(e) { const h = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList && x.classList.contains('tabhit') && x.dataset.bar !== undefined); if (!h) return null; const bb = h.getBoundingClientRect(), n = Number(h.dataset.n); return { i: Number(h.dataset.bar), c: Math.max(0, Math.min(n - 1, Math.floor((e.clientX - bb.left) / bb.width * n))) }; }
+  const pmOrd = () => { const a = pmd.a, b = pmd.e; return a.i < b.i || (a.i === b.i && a.c <= b.c) ? [a, b] : [b, a]; };
+  function pmPreview() {
+    document.querySelectorAll('.tpmr').forEach((x) => x.remove()); if (!pmd || !pmd.e) return; const [a, b] = pmOrd();
+    document.querySelectorAll('.tabhit[data-bar]').forEach((h) => { const i = Number(h.dataset.bar), n = Number(h.dataset.n); if (i < a.i || i > b.i) return; const f = i === a.i ? a.c : 0, t = i === b.i ? b.c : n - 1, d = mk('div', 'tpmr'); d.style.left = (f * 100 / n) + '%'; d.style.width = ((t - f + 1) * 100 / n) + '%'; h.append(d); });
+  }
+  function pmApply() {   // 시작 칸에서 끝 칸까지 팜뮤트 영역으로 지정 (이미 전부 팜뮤트면 해제)
+    const [a, b] = pmOrd(), parts = [];
+    for (let i = a.i; i <= b.i; i++) { const F = tfree(i), n = barLen(cur.bars[i]), f = i === a.i ? a.c : 0, t = i === b.i ? b.c : n - 1, cols = [...new Set(F.cells.filter((z) => z.c >= f && z.c <= t).map((z) => z.c))]; if (cols.length) parts.push({ F, cols }); }
+    if (!parts.length) return G.toast('이 범위에 음표가 없어요');
+    const all = parts.every((p) => p.cols.every((c) => (p.F.pm || []).includes(c)));
+    parts.forEach((p) => { const set = new Set(p.F.pm || []); p.cols.forEach((c) => (all ? set.delete(c) : set.add(c))); p.F.pm = [...set].sort((x, y) => x - y); });
+    tcur = { i: a.i, c: a.c, s: tcur.s }; tredraw();
+  }
+  const pmMove = (e) => { if (!pmd) return; const p = pmPos(e); if (!p) return; if (!pmd.moved && (p.i !== pmd.a.i || p.c !== pmd.a.c)) pmd.moved = true; pmd.e = p; if (pmd.moved) pmPreview(); };
+  const pmEnd = () => { if (!pmd) return; const d = pmd; pmd = null; document.querySelectorAll('.tpmr').forEach((x) => x.remove()); if (d.moved) { noPmClick = true; setTimeout(() => { noPmClick = false; }, 400); pmd = { a: d.a, e: d.e }; pmApply(); pmd = null; } };
+  window.addEventListener('mousemove', (e) => { if (pmd && !pmd.touch) pmMove(e); });
+  window.addEventListener('mouseup', () => { if (pmd && !pmd.touch) pmEnd(); });
+  window.addEventListener('touchmove', (e) => { if (pmd && pmd.touch && e.touches[0]) { e.preventDefault(); pmMove(e.touches[0]); } }, { passive: false });
+  window.addEventListener('touchend', () => { if (pmd && pmd.touch) pmEnd(); });
   function bendMove(e) {   // 벤딩 표시를 잡고 끌어 릴리즈(내려오기 시작하는) 위치 조절
     if (!bdrag) return; const z = tcell(bdrag.i, bdrag.c, bdrag.s); if (!z) return;
     const sx = (e.clientX - bdrag.rb.left) / bdrag.rb.width * bdrag.W, v = Math.max(0.05, Math.min(0.95, (sx - bdrag.x0) / (bdrag.x1 - bdrag.x0)));
@@ -719,7 +739,7 @@
   let toolsBuilt = false;
   function buildTools() {
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
-    const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['rest', '𝄽 쉼표', '현재 칸에 선택한 길이의 쉼표 (단축키 R)'], ['pm', 'P.M.', '팜뮤트'], ['del', '지우기', '칸 지우기']];
+    const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['rest', '𝄽 쉼표', '현재 칸에 선택한 길이의 쉼표 (단축키 R)'], ['pm', 'P.M.', '팜뮤트 — 시작 칸을 누른 채 끝 칸까지 끌면 팜뮤트 영역이 돼요'], ['del', '지우기', '칸 지우기']];
     T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
     const setDur = tSetDur;
     const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
@@ -870,7 +890,7 @@
         w.classList.add('tabedit'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
         gm.bars.forEach((r) => {
-          const i = r.no - 1, h = mk('div', 'tabhit');
+          const i = r.no - 1, h = mk('div', 'tabhit'); h.dataset.bar = i; h.dataset.n = r.n;
           h.style.left = ((r.tx0 - r.tw / 2) / gm.W * 100) + '%'; h.style.width = (r.tw * r.n / gm.W * 100) + '%';
           h.style.top = ((r.sy5 - r.lh / 2) / gm.H * 100) + '%'; h.style.height = (r.lh * 6 / gm.H * 100) + '%';
           const at = (e) => { const bb = h.getBoundingClientRect(); return { c: Math.max(0, Math.min(r.n - 1, Math.floor((e.clientX - bb.left) / bb.width * r.n))), s: 5 - Math.max(0, Math.min(5, Math.floor((e.clientY - bb.top) / bb.height * 6))) }; };
@@ -880,16 +900,16 @@
           let dg = null, noClick = false;
           const gAt = (c) => { const g = colD(tfree0(i), r.n); return g.find((x) => x.c === c) || g.find((x) => x.c <= c && c < x.c + x.d); };
           const bendHit = (e, touch) => { const rb = svg.getBoundingClientRect(), sx = (e.clientX - rb.left) / rb.width * gm.W, sy = (e.clientY - rb.top) / rb.height * gm.H, bh = (r.bends || []).find((q) => Math.abs(sx - q.px) < 13 && Math.abs(sy - q.py) < 11); if (!bh) return false; bdrag = { i, c: bh.t, s: bh.s, x0: bh.x0, x1: bh.x1, rb, W: gm.W, touch }; return true; };
-          const dgStart = (e, touch) => { if (bendHit(e, touch)) return; if (ttool !== 'n') return; const p = at(e), g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
+          const dgStart = (e, touch) => { if (bendHit(e, touch)) return; if (ttool === 'pm') { const p0 = at(e); pmd = { a: { i, c: p0.c }, e: { i, c: p0.c }, moved: false, touch }; return; } if (ttool !== 'n') return; const p = at(e), g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
           const dgMove = (e) => { if (!dg) return; if (!dg.on && !dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 6) { dg.on = true; ghost.classList.add('drag'); } if (!dg.on) { if (dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 8) { clearTimeout(dg.timer); dg = null; } return; } const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = '0'; ghost.style.height = '100%'; ghost.style.width = (100 / r.n) + '%'; dg.b = p.c; };
           const dgEnd = () => { if (!dg) return; clearTimeout(dg.timer); const d = dg; dg = null; ghost.classList.remove('drag'); ghost.style.height = (100 / 6) + '%'; if (d.on) { noClick = true; setTimeout(() => { noClick = false; }, 50); if (d.b !== undefined) tMoveGroup(i, d.a, d.b); } };
-          h.addEventListener('mousedown', (e) => { if (e.button === 0) { dgStart(e, false); if (bdrag) e.preventDefault(); } });
+          h.addEventListener('mousedown', (e) => { if (e.button === 0) { dgStart(e, false); if (bdrag || pmd) e.preventDefault(); } });
           window.addEventListener('mousemove', (e) => { if (dg && !dg.touch) dgMove(e); });
           window.addEventListener('mouseup', () => { if (dg && !dg.touch) dgEnd(); });
           h.addEventListener('touchstart', (e) => { if (e.touches.length === 1) dgStart(e.touches[0], true); }, { passive: true });
-          h.addEventListener('touchmove', (e) => { if (bdrag && bdrag.touch) { e.preventDefault(); return; } if (dg && dg.touch) { if (dg.on) e.preventDefault(); dgMove(e.touches[0]); } }, { passive: false });
+          h.addEventListener('touchmove', (e) => { if (bdrag && bdrag.touch) { e.preventDefault(); return; } if (pmd && pmd.touch) return; if (dg && dg.touch) { if (dg.on) e.preventDefault(); dgMove(e.touches[0]); } }, { passive: false });
           h.addEventListener('touchend', () => { if (dg && dg.touch) { const was = dg.on; dgEnd(); if (was) noClick = true; setTimeout(() => { noClick = false; }, 400); } });
-          h.onclick = (e) => { e.stopPropagation(); if (noClick || noBendClick) return; const p = at(e); tabClick(i, p.c, p.s); };
+          h.onclick = (e) => { e.stopPropagation(); if (noClick || noBendClick || noPmClick) return; const p = at(e); tabClick(i, p.c, p.s); };
           if (tcur.i === i) { const m = mk('div', 'tcur'); m.style.width = (100 / r.n) + '%'; m.style.height = (100 / 6) + '%'; m.style.left = (tcur.c * 100 / r.n) + '%'; m.style.top = ((5 - tcur.s) * 100 / 6) + '%'; h.append(m); }
           w.append(h);
         });

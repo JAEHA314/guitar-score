@@ -351,3 +351,5 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .tabtools .twarn .twrow>button:last-child:not(.linkbtn){color:var(--ink);padding:3px 8px}
 
 .tabhit .tghost.drag{background:color-mix(in srgb,var(--accent) 30%,transparent);outline:1.5px dashed var(--accent)}
+
+.tabhit .tpmr{position:absolute;top:0;height:100%;background:color-mix(in srgb,var(--accent) 22%,transparent);border-bottom:2px solid var(--accent);pointer-events:none}
