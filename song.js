@@ -418,7 +418,7 @@
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
-    G.systems(bars, narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' && vnotab).forEach((svg) => {
+    G.systems(bars, (target === '#vprev' && vnotab === 2 && cw >= 700) ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' && vnotab).forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg);
       if (mini && !lyMode) {
         w.classList.add('barsel'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
