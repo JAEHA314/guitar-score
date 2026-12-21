@@ -383,7 +383,7 @@
     });
   }
   let vnotab = false; try { vnotab = localStorage.getItem('gs.vnotab') === '1'; } catch (e) { /* noop */ }
-  const syncVtab = () => { const b = $('#vtab'); if (b) { b.textContent = vnotab ? 'TAB 보기' : 'TAB 가리기'; b.classList.toggle('on', vnotab); } };
+  const syncVtab = () => { const b = $('#vtab'); if (b) { b.textContent = '간략하게 보기'; b.classList.toggle('on', vnotab); } };
   let vdia = false; try { vdia = localStorage.getItem('gs.vdia') === '1'; } catch (e) { /* noop */ }
   function lyFix(b, p) {
     if (b.lyv === 2) { delete b.lyric; return b.ly || null; }

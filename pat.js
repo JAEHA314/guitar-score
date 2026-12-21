@@ -77,7 +77,7 @@
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab) {
-    const lh = notab ? 5 : LH, S0 = TOP + 5 * lh + 10;
+    const lh = notab ? 4 : LH, S0 = notab ? TOP + 2.5 * lh + 5 : TOP + 5 * lh + 10;
     const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     const total = LM + widths.reduce((a, w) => a + w, 0);
     const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = S0 + 62 + (hasLy ? 24 : 0);
@@ -88,8 +88,8 @@
     svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: sy(5), y2: sy(0), 'stroke-width': 1.4 }));
     if (!notab) ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
     const drawTS = (t, x) => {
-      svg.append(el('text', { x, y: TOP + (notab ? 11 : 20), 'text-anchor': 'middle', 'font-size': notab ? 12 : 17, 'font-weight': 700 }, String(t.n)));
-      svg.append(el('text', { x, y: TOP + (notab ? 24 : 38), 'text-anchor': 'middle', 'font-size': notab ? 12 : 17, 'font-weight': 700 }, String(t.d)));
+      svg.append(el('text', { x, y: TOP + (notab ? 9 : 20), 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.n)));
+      svg.append(el('text', { x, y: TOP + (notab ? 20 : 38), 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.d)));
     };
     let bx = LM; const geo = [], dpts = [];
     bars.forEach((bar, b) => {
@@ -106,7 +106,7 @@
       svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
-      svg.append(el('text', { x: bx + 2, y: TOP - 3, 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
+      svg.append(el('text', { x: bx + 2, y: TOP - (notab ? 5 : 3), 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
       let tpos = 0; const items = [], half = t.len / 2;
       const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
@@ -114,15 +114,14 @@
         const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
         svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': 16, 'font-weight': 700 }, nm));
       });
-      if (notab) for (const it of items) { if (it.notes.length && it.s.k !== 'l') svg.append(el('circle', { class: 'dot', cx: it.x, cy: sy(2.5), r: 3.2 })); }
-      else for (const it of items) for (const nt of it.notes) {
+      if (!notab) for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
       }
       const BY = S0 + 30;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
         if (!it.notes.length) continue;
-        const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6;
+        const ys = it.notes.map((n) => sy(n.str)), y1 = notab ? TOP + 3 : Math.min(...ys) - 6, y2 = notab ? TOP + 18 : Math.max(...ys) + 6;
         if (it.s.u >= 8 && !notab) svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
         if (!(it.s.k === 'l' || it.s.roll) || it.notes.length < 2) continue;
         const ax = it.x - (it.s.u >= 8 ? 15 : 11), up = (it.s.k === 'l' ? it.s.dir : it.s.roll) === 'U';
@@ -141,7 +140,7 @@
         if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: S0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: S0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 7, cy: BY - 4, r: 1.8 }));
-        if (it.s.k === 's') svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
+        if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
       const small = (it) => it.notes.length && it.s.u <= 3;
       let i = 0;
