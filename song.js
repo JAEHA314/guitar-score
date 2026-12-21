@@ -136,7 +136,7 @@
   // ---- ② 주법 (곡 안에서만 존재) ----
   let selPat = null, rdOpen = false;
   const previewCh = () => { for (const sl of cur.cset) { const f = formOf(sl); if (f) return { ...f, name: sl.name }; } return { name: 'Am (예시)', frets: ['x', 0, 2, 2, 1, 0], base: 1, barre: null }; };
-  G.savePat = (songId, rec) => { const s = songs.find((x) => x.id === songId); if (!s) return; const i = s.pats.findIndex((x) => x.id === rec.id); if (i >= 0) s.pats[i] = rec; else s.pats.push(rec); if (!s.defPat) s.defPat = rec.id; cur = s; persist(); };
+  G.savePat = (songId, rec) => { const s = songs.find((x) => x.id === songId); if (!s) return; const i = s.pats.findIndex((x) => x.id === rec.id); if (i >= 0) s.pats[i] = rec; else s.pats.push(rec); if (!s.defPat) { s.defPat = rec.id; s.bars.forEach((b) => { if (!b.pat && !b.free) b.pat = rec.id; }); } cur = s; persist(); };
   G.delPat = (songId, patId) => {
     const s = songs.find((x) => x.id === songId); if (!s) return '';
     const n = s.bars.filter((b) => b.pat === patId).length; if (n) return `마디 ${n}개에서 쓰고 있어요. 먼저 그 마디의 주법을 바꿔 주세요`;
@@ -260,7 +260,7 @@
     if (!cur.cset.length) { pbox.append(mk('span', 'hint', '① 코드 탭에서 이 곡의 코드를 먼저 등록해 주세요.')); return; }
     cur.cset.forEach((sl) => {
       const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), slLabel(sl));
-      b.onclick = () => { if (!cur.defPat) return G.toast('② 주법 탭에서 주법을 먼저 만들어 주세요'); cur.bars.push({ chord: sl.id, pat: cur.defPat, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
+      b.onclick = () => { cur.bars.push({ chord: sl.id, pat: cur.defPat || null, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
       pbox.append(b);
     });
   }
