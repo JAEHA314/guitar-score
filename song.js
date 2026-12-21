@@ -914,7 +914,7 @@
     });
   }
   let vnotab = 0; try { vnotab = Number(localStorage.getItem('gs.vnotab')) === 1 ? 1 : 0; } catch (e) { /* noop */ }
-  const syncVtab = () => { const b = $('#vtab'); if (b) { b.textContent = '간략하게 보기'; b.classList.toggle('on', vnotab === 1); } };
+  const syncVtab = () => { const b = $('#vtab'); if (b) { b.textContent = vnotab === 1 ? '타브악보 보기' : '간략하게 보기'; b.classList.toggle('on', vnotab === 1); } };
   let vdia = false; try { vdia = localStorage.getItem('gs.vdia') === '1'; } catch (e) { /* noop */ }
   function lyFix(b, p) {
     if (b.lyv === 2) { delete b.lyric; return b.ly || null; }
