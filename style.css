@@ -376,3 +376,5 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .stk{position:sticky;top:var(--stk,58px);z-index:15;background:var(--card);max-height:62vh;overflow-y:auto;overflow-x:hidden;padding-bottom:2px;border-bottom:1px solid var(--line);margin-bottom:8px}
 .stk .tabtools{position:static;top:auto}
 @media print{.stk{position:static;max-height:none}}
+
+#vprev .shead,#bprev .shead{position:sticky;left:0;width:var(--zw,100%);max-width:100%;box-sizing:border-box}

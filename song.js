@@ -1318,7 +1318,7 @@
   /* 악보 확대·축소: ⌘(Ctrl) + 마우스 휠 — 악보 영역만 */
   let zoomK = (() => { try { const v = parseFloat(localStorage.getItem('gs.zoom')); return v >= 0.5 && v <= 3 ? v : 1; } catch (e) { return 1; } })();
   const zwrap = (bx) => { if (bx.parentElement && bx.parentElement.classList.contains('zwrap')) return bx.parentElement; const w = document.createElement('div'); w.className = 'zwrap'; bx.parentElement.insertBefore(w, bx); w.append(bx); return w; };
-  const applyZoom = () => ['#vprev', '#bprev'].forEach((q) => { const bx = $(q); if (!bx) return; const w = zwrap(bx); bx.style.width = zoomK === 1 ? '' : (zoomK * 100).toFixed(1) + '%'; w.style.overflowX = zoomK > 1 ? 'auto' : ''; });
+  const applyZoom = () => ['#vprev', '#bprev'].forEach((q) => { const bx = $(q); if (!bx) return; const w = zwrap(bx); bx.style.width = zoomK === 1 ? '' : (zoomK * 100).toFixed(1) + '%'; w.style.overflowX = zoomK > 1 ? 'auto' : ''; if (w.clientWidth) document.documentElement.style.setProperty('--zw', w.clientWidth + 'px'); });
   applyZoom();
   document.addEventListener('wheel', (e) => {
     if (!(e.ctrlKey || e.metaKey)) return; const bx = e.target.closest && e.target.closest('#vprev, #bprev'); if (!bx) return;
