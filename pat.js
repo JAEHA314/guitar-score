@@ -190,12 +190,12 @@
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
   }
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
-  function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false) {
+  function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3) {
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
       const bw = barWidth(b.p, b.showTS, cur.length === 0, barScale(b));
-      if (cur.length && (cur.length >= perLine || w + bw > maxW * 1.3)) flush();
+      if (cur.length && (cur.length >= perLine || w + bw > maxW * fit)) flush();
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
