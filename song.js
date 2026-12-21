@@ -650,12 +650,12 @@
   function bendMove(e) {   // 벤딩 표시를 잡고 끌어 릴리즈(내려오기 시작하는) 위치 조절
     if (!bdrag) return; const z = tcell(bdrag.i, bdrag.c, bdrag.s); if (!z) return;
     const sx = (e.clientX - bdrag.rb.left) / bdrag.rb.width * bdrag.W, v = Math.max(z.br ? 0.05 : 0, Math.min(0.95, (sx - bdrag.x0) / (bdrag.x1 - bdrag.x0)));
-    if (Math.abs((z.bp === undefined ? (z.br ? 0.5 : 0) : z.bp) - v) < 0.02) return; z.bp = Math.round(v * 100) / 100; persist(); drawPrev('#bprev', true);
+    if (Math.abs((z.bp === undefined ? (z.br ? 0.5 : 0) : z.bp) - v) < 0.02) return; bdrag.moved = true; z.bp = Math.round(v * 100) / 100; persist(); drawPrev('#bprev', true);
   }
   window.addEventListener('mousemove', (e) => { if (bdrag && !bdrag.touch) bendMove(e); });
-  window.addEventListener('mouseup', () => { if (bdrag && !bdrag.touch) { bdrag = null; noBendClick = true; setTimeout(() => { noBendClick = false; }, 60); } });
+  window.addEventListener('mouseup', () => { if (bdrag && !bdrag.touch) { const mv = bdrag.moved; bdrag = null; if (mv) { noBendClick = true; setTimeout(() => { noBendClick = false; }, 60); } } });
   window.addEventListener('touchmove', (e) => { if (bdrag && bdrag.touch && e.touches[0]) { e.preventDefault(); bendMove(e.touches[0]); } }, { passive: false });
-  window.addEventListener('touchend', () => { if (bdrag && bdrag.touch) { bdrag = null; noBendClick = true; setTimeout(() => { noBendClick = false; }, 400); } });
+  window.addEventListener('touchend', () => { if (bdrag && bdrag.touch) { const mv = bdrag.moved; bdrag = null; if (!mv) return; noBendClick = true; setTimeout(() => { noBendClick = false; }, 400); } });
   let noBendClick = false;
   function shiftFrom(F, c0, delta, len) {   // c0 칸 이후의 음들을 delta칸 밀기/당기기. 마디를 넘으면 false
     const g = colD(F, len).filter((x) => x.c >= c0); if (!g.length) return true;
@@ -704,7 +704,7 @@
     }
     if (!z) return G.toast('먼저 숫자를 넣어 주세요');
     const F = tfree(i); z = tcell(i, c, s);
-    if (t === 'b') { if (z.t === 'b' && (z.bn || '1') === bnAmt && !!z.br === bnRel) { z.t = ''; delete z.bn; delete z.br; } else { z.t = 'b'; z.bn = bnAmt; if (bnRel) z.br = 1; else delete z.br; } return tredraw(); }
+    if (t === 'b') { if (z.t === 'b') { z.t = ''; delete z.bn; delete z.br; } else { z.t = 'b'; z.bn = bnAmt; if (bnRel) z.br = 1; else delete z.br; } return tredraw(); }
     z.t = z.t === t ? '' : t; delete z.bn; delete z.br; tredraw();
   }
   function bendOpt(amt, rel) {   // 벤딩 폭·릴리즈 선택: 고른 음이 벤딩이면 바로 바꿔요
