@@ -380,3 +380,8 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 #vprev .shead,#bprev .shead{position:sticky;left:0;width:var(--zw,100%);max-width:100%;box-sizing:border-box}
 
 .zbar{display:flex;justify-content:flex-end;margin:4px 0}.zbar[hidden]{display:none}.zbar button{padding:6px 12px;font-size:13px;border-radius:999px}
+
+/* 악보 보기: 파트 선택 + 재생·메트로놈·배속·카운트인을 한 줄로 묶어 상단에 고정 */
+.vstk{position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--card);padding:8px 0;border-bottom:1px solid var(--line);margin:6px 0 8px}
+.vstk .parts{margin:0}.vstk .vctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+@media print{.vstk{display:none}}
