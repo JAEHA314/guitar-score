@@ -288,7 +288,7 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 
 header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:calc(18px + env(safe-area-inset-left));padding-right:calc(18px + env(safe-area-inset-right))}
 body{padding-bottom:env(safe-area-inset-bottom)}
-@media (max-width:520px){.syncbtn{font-size:0!important;padding:8px 12px}.syncbtn::before{content:'⟳';font-size:16px}#theme{padding:8px 12px}}
+@media (max-width:520px){.syncbtn{padding:8px 12px}#theme{padding:8px 12px}}
 
 .slgrp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .slgrp>b{font:700 18px Georgia,"Times New Roman",serif}
@@ -469,3 +469,17 @@ details.notation summary{cursor:pointer}
 .syncact{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .synchelp summary{cursor:pointer;color:var(--mut);font-size:13px}
 [data-count].on,[data-met].on{background:var(--ink);color:var(--bg)}
+
+/* 코드 화면: 목록·만들기 상자 높이를 화면에 맞추고 목록만 스크롤 */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+.syncbtn::before{content:none!important}
+#cmodal .opts{justify-content:flex-start}
+#cmodal .opts>label:first-child{min-width:64px}
+#sug,#shapes{justify-content:flex-start}
+@media (min-width:760px){
+  #p-chords{height:calc(100dvh - 64px);box-sizing:border-box;overflow:hidden;align-items:stretch!important}
+  #p-chords .lib{height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  #p-chords .lib>*{flex:none}
+  #p-chords #lscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #p-chords #cmodal.mdl{height:100%;box-sizing:border-box;overflow-y:auto}
+}
