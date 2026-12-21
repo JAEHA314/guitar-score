@@ -285,3 +285,6 @@ svg text.lyr{fill:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","No
 .syncbox label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .syncbox input{padding:9px 10px}
 .syncbox .row{display:flex;gap:8px;flex-wrap:wrap}
+
+header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:calc(18px + env(safe-area-inset-left));padding-right:calc(18px + env(safe-area-inset-right))}
+body{padding-bottom:env(safe-area-inset-bottom)}
