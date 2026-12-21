@@ -449,7 +449,7 @@
   const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
   function buildPlay() {
     const sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = cur.capo || 0, tun = tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
-    let t = 0; const playMelOn = hasMel() && (!$('#p-songs').hidden || vmelOn);
+    let t = 0; const playMelOn = hasMel() && (tabless() || vmelOn);
     cur.bars.forEach((b) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
       bars.push(t); for (let q = 0; q < T.len; q += T.beat) beats.push({ t: t + q * sp, acc: q === 0 });
@@ -841,7 +841,7 @@
   /* ---------- 보컬 멜로디 오선 ---------- */
   let melMode = false, mcur = { i: 0, c: 0 }, mtool = 'n', macc = 0, melBuilt = false, melHost = null;
   const LS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } };
-  let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon', true);
+  let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon2', false);
   const hasMel = () => !!cur && cur.bars.some((b) => b.mel && b.mel.length);
   const melRedraw = () => { persist(); drawPrev('#bprev', true); syncMel(); };
   const melOn = (bar, t) => (bar.mel || []).some((n) => n.c === t && !n.r);
@@ -956,7 +956,7 @@
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
-    const isV = target === '#vprev', tl = tabless(), melShown = (isV ? (vmelOn || tl) : true) && (hasMel() || melMode || tl), tabShown = tl ? (tabMode || patMode) : isV ? (vtabOn || !melShown) : true;
+    const isV = target === '#vprev', tl = tabless(), melShown = tl || ((isV ? vmelOn : (vmelOn || melMode)) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : isV ? (vtabOn || !melShown) : true;
     G.hideLy = melShown;
     const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' ? vnotab : 0);
     G.hideLy = false;
@@ -1222,7 +1222,7 @@
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
   const syncVmel = () => { $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel() && !tabless(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
-  const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
+  const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon2', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#vtabon').onclick = () => setVis('tab', !vtabOn); $('#vmelon').onclick = () => setVis('mel', !vmelOn);
   $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
