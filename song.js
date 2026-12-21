@@ -391,12 +391,12 @@
   function freePat(b) {
     const F = b.free, ts = F.ts || '4/4', len = G.TS[ts].len;
     const cols = [...new Set(F.cells.map((c) => c.c))].sort((x, y) => x - y), steps = [];
-    if (!cols.length) return { id: 'free', name: '직접 입력', ts, steps: [{ u: len, k: 'r', rows: [] }] };
-    if (cols[0] > 0) steps.push({ u: cols[0], k: 'r', rows: [] });
+    if (!cols.length) return { id: 'free', name: '직접 입력', ts, steps: [{ u: len, k: 'r', rows: [], hide: true }] };
+    if (cols[0] > 0) steps.push({ u: cols[0], k: 'r', rows: [], hide: true });
     cols.forEach((c, i) => {
       const nx = i + 1 < cols.length ? cols[i + 1] : len, gap = Math.max(1, nx - c), cs = F.cells.filter((z) => z.c === c), dm = Math.max(...cs.map((z) => z.d || 0)), d = dm ? Math.min(dm, gap) : gap;
       steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '' })), pm: (F.pm || []).includes(c) });
-      if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [] });
+      if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true });   // 빈 자리는 쉼표로 그리지 않음 (박 위치만 유지)
     });
     return { id: 'free', name: '직접 입력', ts, steps };
   }
@@ -438,7 +438,7 @@
         });
         tp += s.u;
       });
-      t += T.len * sp;
+      t += Math.max(T.len, tp) * sp;
     });
     evs.sort((a, c) => a.t - c.t);
     return { evs, bars, beats, total: t };
@@ -509,7 +509,8 @@
     return null;
   }
   function barIssues(b) {   // 직접 입력한 마디의 음표 길이가 안 맞는지 검사만 함 (고치지는 않음)
-    if (!b.free || !b.free.cells.length) return [];
+    if (!b.free) { const p = patOf(b.pat); if (!p) return []; const sum = p.steps.reduce((a, x) => a + x.u, 0), L = G.TS[p.ts].len; return sum === L ? [] : [`주법 '${p.name}'의 길이 합이 ${sum}칸이라 마디(${L}칸)와 안 맞아요 — 쉼표를 지우려면 이 마디의 빈 칸에서 Backspace`]; }
+    if (!b.free.cells.length) return [];
     const len = barLen(b), cols = [...new Set(b.free.cells.map((z) => z.c))].sort((x, y) => x - y), out = []; let over = false, end = false, filled = 0, at = 0;
     cols.forEach((c, k) => {
       const nx = k + 1 < cols.length ? cols[k + 1] : len, dm = Math.max(...b.free.cells.filter((z) => z.c === c).map((z) => z.d || 0)), d = dm || (nx - c);
@@ -528,7 +529,10 @@
   function tredraw() { persist(); drawPrev('#bprev', true); syncTools(); }
   function tsel(i, c, s) { tcur = { i, c, s }; const z = tcell(i, c, s); if (z && z.d) { const b0 = [1, 2, 4, 8, 16].includes(z.d) ? z.d : [3, 6, 12].includes(z.d) ? z.d / 1.5 : null; if (b0) { tdur = b0; tdot = ![1, 2, 4, 8, 16].includes(z.d); } } drawPrev('#bprev', true); syncTools(); }
   function tSetFret(v) { const { i, c, s } = tcur, F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v, d: tDurEff() }; F.cells.push(z); } else z.f = v; tredraw(); }
-  function tDel() { const { i, c, s } = tcur, F = tfree(i); F.cells = F.cells.filter((z) => !(z.c === c && z.s === s)); tredraw(); }
+  function tDel() {
+    const { i, c, s } = tcur;
+    if (!tcell(i, c, s) && !cur.bars[i].free) { tfree(i); G.toast('이 마디를 TAB 직접 편집 방식으로 바꿔서 쉼표를 없앴어요'); return tredraw(); }
+    const F = tfree(i); F.cells = F.cells.filter((z) => !(z.c === c && z.s === s)); tredraw(); }
   function tPM() { const { i, c } = tcur, F = tfree(i), a = F.pm || (F.pm = []), k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); tredraw(); }
   function tTech(t) {
     const { i, c, s } = tcur; let z = tcell(i, c, s);

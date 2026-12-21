@@ -183,6 +183,7 @@
         const u = (it.s.du||it.s.u);
         if (LO) continue;
         if (!it.notes.length) {
+          if (it.s.hide) continue;
           const x = it.x;
           svg.append(el('path', { class: 'ln', d: notab ? `M${x + 2} ${LY - 9} L${x - 2} ${LY - 1} L${x + 2} ${LY + 1} L${x - 2} ${LY + 11}` : `M${x + 2} ${S0 + 4} L${x - 2} ${S0 + 12} L${x + 2} ${S0 + 14} L${x - 2} ${S0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
           continue;
