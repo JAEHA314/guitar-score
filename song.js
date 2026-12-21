@@ -191,7 +191,8 @@
   G.savePat = (songId, rec) => { const s = songs.find((x) => x.id === songId); if (!s) return; const i = s.pats.findIndex((x) => x.id === rec.id); if (i >= 0) s.pats[i] = rec; else s.pats.push(rec); if (!s.defPat) { s.defPat = rec.id; s.bars.forEach((b) => { if (!b.pat && !b.free) b.pat = rec.id; }); } cur = s; persist(); };
   G.delPat = (songId, patId) => {
     const s = songs.find((x) => x.id === songId); if (!s) return '';
-    const n = s.bars.filter((b) => b.pat === patId).length; if (n) return `마디 ${n}개에서 쓰고 있어요. 먼저 그 마디의 주법을 바꿔 주세요`;
+    const n = s.bars.filter((b) => b.pat === patId && !b.free).length; if (n) return `마디 ${n}개에서 쓰고 있어요. 먼저 그 마디의 주법을 바꿔 주세요`;   // 직접 입력한 TAB 마디는 주법을 쓰지 않음
+    s.bars.forEach((b) => { if (b.free && b.pat === patId) b.pat = null; });
     s.pats = s.pats.filter((x) => x.id !== patId); if (s.defPat === patId) s.defPat = null; cur = s; persist(); return '';
   };
   const loadBase = () => { try { return JSON.parse(localStorage.getItem('gs.basepats') || '[]'); } catch (e) { return []; } };
