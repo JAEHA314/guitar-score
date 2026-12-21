@@ -493,3 +493,14 @@ details.notation summary{cursor:pointer}
   #cmodal .mdl-in{min-height:100%;display:flex;flex-direction:column}
   #cmodal .btns{margin-top:auto;padding:12px 0 16px}
 }
+
+/* 곡 보기: 악보 영역만 스크롤 */
+@media (min-width:760px){
+  #p-sview{height:calc(100dvh - 64px);box-sizing:border-box;overflow:hidden;grid-template-rows:minmax(0,1fr)}
+  #p-sview>section{height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  #p-sview>section>*{flex:none}
+  #p-sview>section>.zwrap,#p-sview>section>#vprev{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #p-sview #vprev .shead{top:0;z-index:4;background:var(--sub);margin:0;padding:12px 0 8px}
+}
+
+.vfind .hint{display:none}

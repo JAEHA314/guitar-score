@@ -1093,15 +1093,16 @@
   }
   function goBar(box, q, msg) {
     const i = findBar(q);
-    if (i < 0) { msg.textContent = '못 찾았어요'; return; }
+    if (i < 0) return;
     findLast = { q: q.trim(), i };
     const root = $(box === 'v' ? '#vprev' : '#bprev'); let tgt = null;
     root.querySelectorAll('.sys').forEach((w0) => { if (tgt) return; const gm = w0._svg && w0._svg._geo; if (gm && gm.bars.some((x) => x.no === i + 1)) tgt = (w0.style.display === 'none' && w0._mel) ? w0._mel : w0; });
     if (!tgt) { const an = root.querySelector(`.bnoanc[data-bno="${i + 1}"]`); tgt = an; }
-    if (!tgt) { msg.textContent = '이 화면에서 찾을 수 없어요'; return; }
+    if (!tgt) return;
     msg.textContent = ''; playTarget = box === 'v' ? '#vprev' : '#bprev'; if (box === 'v') startBar = i; markBar(i, 'start', true);
     const r = tgt.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
-    window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
+    const vs = box === 'v' ? vsc() : null;
+    if (vs) vs.scrollTo({ top: vs.scrollTop + r.top - vs.getBoundingClientRect().top - 60, behavior: 'smooth' }); else window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
     const w = root.querySelector('.zwrap, .zwrap2') ; if (w && w.scrollLeft) w.scrollLeft = 0;
   }
   function mkFind(box) {
@@ -1113,10 +1114,12 @@
     d.append(inp, go, msg); return d;
   }
   (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#stk'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
+  const vsc = () => { const e = $('#vprev'); return matchMedia('(min-width:760px)').matches && e ? (e.parentElement.classList.contains('zwrap') ? e.parentElement : e) : null; };
   function drawPrev(target, mini) {
-    if (target === '#vprev' && visIds().length > 1) { const sy0 = window.scrollY; drawMulti($('#vprev')); window.scrollTo(0, sy0); return; }
-    const sy = window.scrollY; { const v1 = target === '#vprev' ? visIds() : []; if (v1.length === 1 && v1[0] !== cur.ap) withPart(v1[0], () => drawPrev0(target, mini)); else drawPrev0(target, mini); }
-    if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); requestAnimationFrame(() => { if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); });
+    const sc = target === '#vprev' ? vsc() : null, gy = () => (sc ? sc.scrollTop : window.scrollY), sy_ = (y) => { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); };
+    if (target === '#vprev' && visIds().length > 1) { const sy0 = gy(); drawMulti($('#vprev')); sy_(sy0); return; }
+    const sy = gy(); { const v1 = target === '#vprev' ? visIds() : []; if (v1.length === 1 && v1[0] !== cur.ap) withPart(v1[0], () => drawPrev0(target, mini)); else drawPrev0(target, mini); }
+    if (Math.abs(gy() - sy) > 1) sy_(sy); requestAnimationFrame(() => { if (Math.abs(gy() - sy) > 1) sy_(sy); });
   }
   function drawPrev0(target, mini) {
     const edit = target !== undefined && !!mini && lyMode;
