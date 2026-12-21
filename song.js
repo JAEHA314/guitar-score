@@ -1129,7 +1129,7 @@
     d.append(inp, go, msg); return d;
   }
   (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#sctl'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
-  const vsc = () => { const e = $('#vprev'); return matchMedia('(min-width:760px)').matches && e ? (e.parentElement.classList.contains('zwrap') ? e.parentElement : e) : null; };
+  const vsc = () => { const e = $('#vprev'); return (matchMedia('(min-width:760px)').matches || document.body.classList.contains('vfull')) && e ? (e.parentElement.classList.contains('zwrap') ? e.parentElement : e) : null; };
   function drawPrev(target, mini) {
     const sc = target === '#vprev' ? vsc() : (target === '#bprev' && matchMedia('(min-width:760px)').matches && $('#bprev') ? $('#bprev').parentElement : null), gy = () => (sc ? sc.scrollTop : window.scrollY), sy_ = (y) => { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); };
     if (target === '#vprev' && visIds().length > 1) { const sy0 = gy(); drawMulti($('#vprev')); sy_(sy0); return; }
@@ -1519,10 +1519,43 @@
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
   let lastW = window.innerWidth;
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) < 40) return; lastW = window.innerWidth; clearTimeout(window._rz); window._rz = setTimeout(() => { if (!cur) return; if (!$('#p-sview').hidden) drawPrev('#vprev'); else if (!$('#p-songs').hidden && stab === 'b') drawPrev('#bprev', true); }, 200); });
-  const setVFull = (v) => { document.body.classList.toggle('vfull', v); const x = $('#vfullx'); if (x) x.hidden = !v; setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } }, 60); };
+  let vfPage = (() => { try { return localStorage.getItem('gs.vfpage') === '1'; } catch (e) { return false; } })(), vfOrder = [], vfKeep = false;
+  const vfOn = () => document.body.classList.contains('vfull');
+  const vfSys = () => { const sc = vsc(); if (!sc) return []; const base = sc.getBoundingClientRect().top - sc.scrollTop; return [...$('#vprev').querySelectorAll('.sys')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top - base, bot: r.bottom - base }; }); };
+  const vfInfo = () => { const sc = vsc(), pg = $('#vfpg'); if (!sc || !pg) return; const H = sc.clientHeight, sh = sc.scrollHeight, n = Math.max(1, Math.ceil(sh / Math.max(1, H * 0.92))), c = sh - H <= 4 ? 1 : Math.min(n, Math.round(sc.scrollTop / (sh - H) * (n - 1)) + 1); pg.textContent = `${c} / ${n}`; };
+  const vfNeighbor = (d) => { const i = vfOrder.indexOf(cur && cur.id), s = songs.find((x) => x.id === vfOrder[i + d]); return s || null; };
+  const vfSyncBtns = () => { const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤로 보기' : '페이지로 넘기기'; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage; document.body.classList.toggle('vpage', vfPage && vfOn()); };
+  const vfGoSong = (d) => { const s = vfNeighbor(d); if (!s) { G.toast(d > 0 ? '마지막 곡이에요' : '첫 곡이에요'); return; } vfKeep = true; stopPlay(); openSong(s); G.toast((d > 0 ? '다음 곡: ' : '이전 곡: ') + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) sc.scrollTop = 0; vfSyncBtns(); vfInfo(); }, 80); };
+  const vfStep = (d) => {
+    const sc = vsc(); if (!sc) return; const H = sc.clientHeight, st = sc.scrollTop, sys = vfSys();
+    if (d > 0) { if (st + H >= sc.scrollHeight - 4) return vfGoSong(1); const nx = sys.find((x) => x.bot > st + H + 1); let t = nx ? nx.top - 10 : st + H * 0.9; if (t <= st + 1) t = st + H * 0.9; sc.scrollTo({ top: t }); }
+    else { if (st <= 2) return vfGoSong(-1); const tgt = st - H; const pv = sys.find((x) => x.top - 10 >= tgt); let t = pv ? pv.top - 10 : tgt; if (t >= st - 1) t = st - H * 0.9; sc.scrollTo({ top: Math.max(0, t) }); }
+    setTimeout(vfInfo, 30);
+  };
+  const setVFull = (v) => {
+    document.body.classList.toggle('vfull', v); const b = $('#vfbar'); if (b) b.hidden = !v;
+    if (v) { vfOrder = songs.slice().sort((a, b2) => (b2.ts || 0) - (a.ts || 0)).map((x) => x.id); }
+    vfSyncBtns(); setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } vfInfo(); }, 60);
+  };
   $('#vfull').onclick = () => setVFull(true); $('#vfullx').onclick = () => setVFull(false);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('vfull')) { e.preventDefault(); setVFull(false); } });
-  G.onView = () => { if (document.body.classList.contains('vfull')) { document.body.classList.remove('vfull'); $('#vfullx').hidden = true; } if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); drawParts(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
+  $('#vfprev').onclick = () => vfGoSong(-1); $('#vfnext').onclick = () => vfGoSong(1);
+  $('#vfmode').onclick = () => { vfPage = !vfPage; try { localStorage.setItem('gs.vfpage', vfPage ? '1' : '0'); } catch (e) { /* noop */ } vfSyncBtns(); vfInfo(); };
+  window.addEventListener('keydown', (e) => {
+    if (!vfOn()) return;
+    if (e.key === 'Escape') { e.preventDefault(); setVFull(false); return; }
+    if (!vfPage || e.metaKey || e.ctrlKey || e.altKey) return;
+    const nx = ['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key), pv = ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key);
+    if (!nx && !pv) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) vfStep(nx ? 1 : -1);
+  }, true);
+  { let tx = 0, ty = 0, tt = 0, swiped = false; const host = () => $('#vprev') && $('#vprev').closest('section');
+    document.addEventListener('touchstart', (e) => { if (!vfOn() || !vfPage || e.touches.length !== 1) return; tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = Date.now(); swiped = false; }, { passive: true });
+    document.addEventListener('touchend', (e) => { if (!vfOn() || !vfPage || !e.changedTouches.length) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - tt < 800) { swiped = true; vfStep(dx < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 400); } }, { passive: true });
+    document.addEventListener('click', (e) => {
+      if (!vfOn() || !vfPage) return; const h = host(); if (!h || !h.contains(e.target) || e.target.closest('#vfbar')) return;
+      e.preventDefault(); e.stopPropagation(); if (swiped) return; vfStep(e.clientX < innerWidth * 0.3 ? -1 : 1);
+    }, true);
+    const sc0 = () => vsc(); document.addEventListener('scroll', () => { if (vfOn()) vfInfo(); }, true); void sc0; }
+  G.onView = () => { if (vfKeep) { vfKeep = false; vfSyncBtns(); } else if (vfOn()) { document.body.classList.remove('vfull', 'vpage'); $('#vfbar').hidden = true; } if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); drawParts(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
