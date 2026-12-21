@@ -100,6 +100,8 @@
       svg.append(el('text', { x, y: notab ? LY - 2 : TOP + 20, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.n)));
       svg.append(el('text', { x, y: notab ? LY + 10 : TOP + 38, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.d)));
     };
+    const realStep = (s) => !s.hide && s.k !== 'r', edgePm = (bar, last) => { const st = bar.p.steps.filter(realStep), s0 = last ? st[st.length - 1] : st[0]; return !!(s0 && s0.pm); };
+    const endCh = (bar) => (bar.chs && bar.chs.length ? bar.chs.slice().sort((a, c) => a.k - c.k)[bar.chs.length - 1].ch : bar.ch);
     let bx = LM; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
@@ -112,7 +114,8 @@
         svg.append(el('rect', { x: bx - 2, y: 3, width: w, height: 15, fill: 'none', class: 'ln', 'stroke-width': 1 }));
         svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
       }
-      svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
+      const sameCh = b > 0 && endCh(bars[b - 1]).name === ch.name;   // 앞 마디와 같은 코드가 이어지면 이름은 첫 마디에만
+      if (!sameCh) svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
       svg.append(el('text', { x: bx + 2, y: TOP - (notab ? 5 : 3), 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
@@ -163,13 +166,16 @@
         }));
         const pmi = items.filter((it) => it.s.pm);
         if (pmi.length) {
+          const on = items.map((it, q) => (it.notes.length ? q : -1)).filter((q) => q >= 0), firstOn = on[0], lastOnI = on[on.length - 1];
+          const contPrev = b > 0 && edgePm(bars[b - 1], true) && edgePm(bar, false), contNext = b < bars.length - 1 && edgePm(bar, true) && edgePm(bars[b + 1], false);
           let k = 0;
           while (k < items.length) {
             if (!items[k].s.pm) { k++; continue; }
             let j = k; while (j + 1 < items.length && items[j + 1].s.pm) j++;
-            const xa = Math.max(items[k].x - 6, bx + 16), xb = items[j].x + 6;
-            svg.append(el('text', { x: xa, y: TOP - 6, 'font-size': 10, 'font-style': 'italic', 'font-weight': 700 }, 'P.M.'));
-            svg.append(el('path', { class: 'ln', d: `M${xa + 26} ${TOP - 9} H${xb} v5`, fill: 'none', 'stroke-width': 1, 'stroke-dasharray': '3 2' }));
+            const cp = contPrev && k <= firstOn, cn = contNext && j >= lastOnI;   // 이어지는 팜뮤트: P.M. 글자는 첫 마디에만, 점선은 마디선까지 이어서
+            const xa = cp ? bx - 8 : Math.max(items[k].x - 6, bx + 16), xb = cn ? bx + barW - 8 : items[j].x + 6;
+            if (!cp) svg.append(el('text', { x: xa, y: TOP - 6, 'font-size': 10, 'font-style': 'italic', 'font-weight': 700 }, 'P.M.'));
+            svg.append(el('path', { class: 'ln', d: `M${cp ? xa : xa + 26} ${TOP - 9} H${xb}${cn ? '' : ' v5'}`, fill: 'none', 'stroke-width': 1, 'stroke-dasharray': '3 2' }));
             k = j + 1;
           }
         }
