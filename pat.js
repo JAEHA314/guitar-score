@@ -118,7 +118,7 @@
       if (!sameCh) svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
-      svg.append(el('text', { x: bx + 2, y: TOP - (notab ? 5 : 3), 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
+      svg.append(el('text', { x: bx - 6, y: TOP - (notab ? 6 : 4), 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(bar.no)));   // 마디 시작 선에 붙여서 표시
       let tpos = 0; const items = [], half = t.len / 2, bends = [];
       const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
@@ -173,7 +173,7 @@
             if (!items[k].s.pm) { k++; continue; }
             let j = k; while (j + 1 < items.length && items[j + 1].s.pm) j++;
             const cp = contPrev && k <= firstOn, cn = contNext && j >= lastOnI;   // 이어지는 팜뮤트: P.M. 글자는 첫 마디에만, 점선은 마디선까지 이어서
-            const xa = cp ? bx - 8 : Math.max(items[k].x - 6, bx + 16), xb = cn ? bx + barW - 8 : items[j].x + 6;
+            const xa = cp ? bx + 8 : Math.max(items[k].x - 6, bx + 16), xb = cn ? bx + barW - 8 : items[j].x + 6;
             if (!cp) svg.append(el('text', { x: xa, y: TOP - 6, 'font-size': 10, 'font-style': 'italic', 'font-weight': 700 }, 'P.M.'));
             svg.append(el('path', { class: 'ln', d: `M${cp ? xa : xa + 26} ${TOP - 9} H${xb}${cn ? '' : ' v5'}`, fill: 'none', 'stroke-width': 1, 'stroke-dasharray': '3 2' }));
             k = j + 1;
