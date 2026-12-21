@@ -433,10 +433,11 @@
     G.toast(d < 0 ? '되돌렸어요 (⌘⇧Z: 다시 실행)' : '다시 실행했어요');
   }
   document.addEventListener('keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || !cur || $('#p-songs').hidden) return;
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || !cur || ($('#p-songs').hidden && $('#p-sview').hidden)) return;
     const k = keyOf(e); if (k !== 'z' && !(k === 'y' && e.ctrlKey)) return;
-    const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    const t = e.target; if (t && ((t.tagName === 'INPUT' && !/^(checkbox|radio|button|range)$/.test(t.type)) || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;   // 글자 입력 칸에서는 브라우저 기본 동작
     e.preventDefault(); e.stopPropagation(); histGo(k === 'y' || e.shiftKey ? 1 : -1);
+    if (!$('#p-sview').hidden && G.onView) G.onView();   // 악보 보기에서 눌렀다면 보기 화면도 갱신
   }, true);
   /* ---------- 재생 ---------- */
   let playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1;
