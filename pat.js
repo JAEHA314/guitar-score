@@ -88,7 +88,7 @@
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 58, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 52;
+    const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 58, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 52;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(5), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
@@ -117,13 +117,13 @@
       const sameCh = b > 0 && endCh(bars[b - 1]).name === ch.name;   // 앞 마디와 같은 코드가 이어지면 이름은 첫 마디에만
       if (!sameCh) svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
-      const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
+      const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0, name: ch.name.replace(' (예시)', '') }];
       svg.append(el('text', { x: bx - 6, y: TOP - (notab ? 6 : 4), 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(bar.no)));   // 마디 시작 선에 붙여서 표시
       let tpos = 0; const items = [], half = t.len / 2, bends = [];
       const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       chs.forEach((x) => {
-        const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
+        const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k, name: nm });
         svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, nm));
       });
       const prevOn = Object.assign({}, lastOn); for (const it of items) for (const nt of it.notes) lastOn[nt.str] = it.x;
@@ -247,13 +247,13 @@
         }
         i = j;
       }
-      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh, bends }; geo.push(gb);
+      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, ts: p.ts, showTS: !!bar.showTS, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh, bends }; geo.push(gb);
       items.forEach((it, k) => gb.steps.push({ k, x: it.x }));
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
         const w = bar.ly && bar.ly[tt];
-        if (w && !edit) svg.append(el('text', { x: px(tt), y: lyY, 'font-size': LYF * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
+        if (w && !edit && !G.hideLy) svg.append(el('text', { x: px(tt), y: lyY, 'font-size': LYF * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
       }
       bx += barW;
     });

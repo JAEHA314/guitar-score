@@ -355,3 +355,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .tabhit .tpmr{position:absolute;top:0;height:100%;background:color-mix(in srgb,var(--accent) 22%,transparent);border-bottom:2px solid var(--accent);pointer-events:none}
 
 .shapes{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;max-width:100%}.shp{display:flex;flex-direction:column;align-items:center;padding:6px 6px 4px;border-radius:12px;flex:0 0 auto}.shp svg{width:78px;height:auto}.shp small{font-size:11px;opacity:.7;margin-top:2px}
+
+.melw{position:relative;margin-top:6px}.melw svg{display:block;width:100%;height:auto}.melsel{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
+.melhit{position:absolute;cursor:crosshair;touch-action:manipulation}.melghost{position:absolute;background:color-mix(in srgb,var(--accent) 22%,transparent);pointer-events:none;border-radius:6px}
+.melw.lyedit .lyov{position:absolute}
