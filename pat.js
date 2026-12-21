@@ -80,9 +80,9 @@
     const LO = notab === 2, lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
     const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (LO ? TOP + 12 : notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
+    const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (LO ? TOP + 4 : notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
-    const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 4 : notab ? LY - 12 : sy(5), bb = LO ? TOP + (hasLy ? 30 : 8) : notab ? LY + 12 : sy(0);
+    const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(5), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) { /* 선 없음 */ } else if (notab) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
     else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
     svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: bt, y2: bb, 'stroke-width': 1.4 }));
@@ -97,13 +97,13 @@
       const shift = bar.showTS && b > 0 ? TSX : 0;
       if (bar.showTS && !LO) drawTS(t, b === 0 ? 30 : bx + 12);
       const px = (u) => bx + shift + 8 + u * UX * scl[b] + 6;
-      svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: bt, y2: bb, 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : 1.2 }));
+      svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: bt, y2: bb, 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : LO ? 1.8 : 1.2 }));
       if (bar.label) {
         const w = bar.label.length * 7.5 + 10;
         svg.append(el('rect', { x: bx - 2, y: 3, width: w, height: 15, fill: 'none', class: 'ln', 'stroke-width': 1 }));
         svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
       }
-      svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
+      svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 19 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
       svg.append(el('text', { x: bx + 2, y: TOP - (notab ? 5 : 3), 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
@@ -112,7 +112,7 @@
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       chs.forEach((x) => {
         const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
-        svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': 16, 'font-weight': 700 }, nm));
+        svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 19 : 16, 'font-weight': 700 }, nm));
       });
       if (!notab) for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
@@ -182,7 +182,7 @@
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
         const w = bar.ly && bar.ly[tt];
-        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': LYF, 'text-anchor': 'middle', class: 'lyr' }, w));
+        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': LO ? 15 : LYF, 'text-anchor': 'middle', class: 'lyr' }, w));
       }
       bx += barW;
     });
