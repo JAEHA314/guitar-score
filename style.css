@@ -315,3 +315,13 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .fedtools button,.fedtools select{min-width:40px}
 .fedpad{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
 .fedpad button{min-width:40px;padding:8px 6px}
+
+.tabtools{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;margin:0 0 8px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.tabtools button,.tabtools select{min-width:38px}
+.tabtools button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabtools .tpad{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%}
+.tabtools .tpad button{min-width:34px;padding:6px 4px}
+.sys.tabedit{position:relative}
+.tabhit{position:absolute;cursor:crosshair;touch-action:manipulation}
+.tabhit .tghost{position:absolute;background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none}
+.tabhit .tcur{position:absolute;background:color-mix(in srgb,var(--accent) 38%,transparent);outline:1.5px solid var(--accent);pointer-events:none}

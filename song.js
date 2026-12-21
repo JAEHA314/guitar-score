@@ -364,74 +364,84 @@
     });
     return { ts: p.ts, cells, pm: [] };
   }
-  let fedClose = null;
-  function openFree(i) {
-    const b = cur.bars[i]; if (!b) return;
-    if (!b.free) { b.free = materialize(b); persist(); }
-    if (fedClose) fedClose();
-    const F = b.free, T = G.TS[F.ts || '4/4'], len = T.len, NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
-    let sc = 0, ss = 5, grid = 2, lastKey = 0;
-    const ov = mk('div', 'fed'), box = mk('div', 'fedbox'); ov.append(box);
-    const head = mk('div', 'fedhead'); head.append(mk('b', '', `${i + 1}번 마디 · TAB 직접 입력`));
-    const done = mk('button', 'primary', '완료'); head.append(done); box.append(head);
-    box.append(mk('div', 'hint', '칸을 누르고 숫자를 입력하세요. 화살표로 이동, Enter는 다음 칸(간격만큼), Backspace는 지우기. h·p·/·\\·b·~·x는 기법이에요.'));
-    const wrap = mk('div', 'fedwrap'), tab = mk('div', 'fedtab'); wrap.append(tab); box.append(wrap);
-    const cellOf = (c, s) => F.cells.find((z) => z.c === c && z.s === s);
-    const pmRow = mk('div', 'fedrow fedpm');
-    function draw() {
-      tab.replaceChildren(); tab.style.setProperty('--n', len);
-      pmRow.replaceChildren(); pmRow.append(mk('span', 'fl', 'P.M.'));
-      for (let c = 0; c < len; c++) { const e = mk('div', 'fc pmc' + ((F.pm || []).includes(c) ? ' on' : '') + (c % T.beat === 0 ? ' bt' : ''), (F.pm || []).includes(c) ? '▬' : ''); e.onclick = () => { sc = c; togglePM(); }; pmRow.append(e); }
-      tab.append(pmRow);
-      for (let s = 5; s >= 0; s--) {
-        const r = mk('div', 'fedrow'); r.append(mk('span', 'fl', NAMES[s]));
-        for (let c = 0; c < len; c++) {
-          const z = cellOf(c, s), e = mk('div', 'fc' + (c % T.beat === 0 ? ' bt' : '') + (c === sc && s === ss ? ' sel' : '') + (z ? ' has' : ''));
-          if (z) { e.append(document.createTextNode(String(z.f))); if (z.t) e.append(mk('sup', '', z.t)); }
-          e.onclick = () => { sc = c; ss = s; draw(); };
-          r.append(e);
-        }
-        tab.append(r);
-      }
+  /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
+  let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tgrid = 2, tlastKey = 0;
+  const TNAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
+  const barTs = (b) => (b.free ? b.free.ts : (patOf(b.pat) || REST_PAT).ts) || '4/4';
+  const barLen = (b) => G.TS[barTs(b)].len;
+  const tfree = (i) => { const b = cur.bars[i]; if (!b.free) b.free = materialize(b); return b.free; };
+  const cellsOf = (b) => (b.free ? b.free.cells : materialize(b).cells);
+  const tcell = (i, c, s) => cellsOf(cur.bars[i]).find((z) => z.c === c && z.s === s);
+  function prevFret(i, c, s) {   // 같은 줄에서 바로 앞의 음 (앞 마디까지 거슬러 올라감)
+    for (let k = i; k >= 0; k--) {
+      const cs = cellsOf(cur.bars[k]).filter((z) => z.s === s && typeof z.f === 'number' && (k < i || z.c < c));
+      if (cs.length) return cs.sort((x, y) => y.c - x.c)[0].f;
     }
-    const commit = () => { persist(); draw(); };
-    const setFret = (v) => { let z = cellOf(sc, ss); if (!z) { z = { c: sc, s: ss, f: v }; F.cells.push(z); } else z.f = v; commit(); };
-    const delCell = () => { F.cells = F.cells.filter((z) => !(z.c === sc && z.s === ss)); b.free.cells = F.cells; commit(); };
-    const setTech = (t) => { const z = cellOf(sc, ss); if (!z) return G.toast('먼저 숫자를 넣어 주세요'); if (t === 'x') { z.f = 'x'; z.t = ''; } else z.t = z.t === t ? '' : t; commit(); };
-    const togglePM = () => { const a = F.pm || (F.pm = []), k = a.indexOf(sc); if (k >= 0) a.splice(k, 1); else a.push(sc); commit(); };
-    const move = (dc, ds) => { sc = Math.max(0, Math.min(len - 1, sc + dc)); ss = Math.max(0, Math.min(5, ss + ds)); draw(); };
-    const bar = mk('div', 'fedtools');
-    const tb = (t, fn, cls = '', title = '') => { const e = mk('button', cls, t); if (title) e.title = title; e.onclick = fn; bar.append(e); return e; };
-    [['h', '해머온'], ['p', '풀오프'], ['/', '위로 슬라이드'], ['\\', '아래로 슬라이드'], ['b', '벤딩'], ['~', '비브라토'], ['x', '뮤트']].forEach(([t, ti]) => tb(t === 'b' ? 'b ⤴' : t, () => setTech(t), '', ti));
-    tb('⌒ 이음줄', () => setTech('t'), '', '앞 음과 이어지는 음(이음줄·타이)'); tb('P.M.', togglePM, '', '이 칸에 팜뮤트 켜기/끄기'); tb('지우기', delCell, 'danger');
-    const gs = mk('select', ''); [[1, '이동 1/16'], [2, '이동 1/8'], [4, '이동 1/4']].forEach(([v, t]) => gs.append(opt(v, t))); gs.value = '2'; gs.onchange = () => { grid = Number(gs.value); }; bar.append(gs);
-    box.append(bar);
-    const pad = mk('div', 'fedpad');
-    for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { setFret(v); sc = Math.min(len - 1, sc + grid); draw(); }; pad.append(e); }
-    box.append(pad);
-    const onKey = (e) => {
-      if (e.metaKey || e.ctrlKey) return;
-      const k = e.key; let used = true;
-      if (/^[0-9]$/.test(k)) { const z = cellOf(sc, ss), now = Date.now(), d = Number(k); const comb = z && typeof z.f === 'number' && now - lastKey < 900 ? z.f * 10 + d : d; lastKey = now; setFret(comb <= 24 ? comb : d); }
-      else if (k === 'ArrowLeft') move(-1, 0); else if (k === 'ArrowRight') move(1, 0); else if (k === 'ArrowUp') move(0, 1); else if (k === 'ArrowDown') move(0, -1);
-      else if (k === 'Enter' || k === 'Tab') { sc = Math.min(len - 1, sc + grid); draw(); }
-      else if (k === 'Backspace' || k === 'Delete') delCell();
-      else if (['h', 'p', '/', '\\', 'b', '~', 'x', 't'].includes(k)) setTech(k);
-      else if (k === 'm' || k === 'M') togglePM();
-      else if (k === 'Escape') { close(); } else used = false;
-      if (used) { e.preventDefault(); e.stopPropagation(); }
-    };
-    const close = () => { document.removeEventListener('keydown', onKey, true); ov.remove(); fedClose = null; render(false); };
-    fedClose = close; done.onclick = close; ov.onmousedown = (e) => { if (e.target === ov) close(); };
-    document.addEventListener('keydown', onKey, true);
-    document.body.append(ov); draw();
+    return null;
   }
+  function tredraw() { persist(); drawPrev('#bprev', true); syncTools(); }
+  function tsel(i, c, s) { tcur = { i, c, s }; drawPrev('#bprev', true); }
+  function tSetFret(v) { const { i, c, s } = tcur, F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v }; F.cells.push(z); } else z.f = v; tredraw(); }
+  function tDel() { const { i, c, s } = tcur, F = tfree(i); F.cells = F.cells.filter((z) => !(z.c === c && z.s === s)); tredraw(); }
+  function tPM() { const { i, c } = tcur, F = tfree(i), a = F.pm || (F.pm = []), k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); tredraw(); }
+  function tTech(t) {
+    const { i, c, s } = tcur; let z = tcell(i, c, s);
+    if (t === 'x') { const F = tfree(i); z = tcell(i, c, s); if (!z) { z = { c, s, f: 'x' }; F.cells.push(z); } else { z.f = z.f === 'x' ? 0 : 'x'; z.t = ''; } return tredraw(); }
+    if (t === 't') {
+      const pf = prevFret(i, c, s);
+      if (!z && pf === null) return G.toast('이어질 앞 음이 없어요');
+      const F = tfree(i); z = tcell(i, c, s);
+      if (!z) { z = { c, s, f: pf, t: 't' }; F.cells.push(z); } else z.t = z.t === 't' ? '' : 't';
+      return tredraw();
+    }
+    if (!z) return G.toast('먼저 숫자를 넣어 주세요');
+    const F = tfree(i); z = tcell(i, c, s); z.t = z.t === t ? '' : t; tredraw();
+  }
+  function tMove(dc, ds) {
+    let { i, c, s } = tcur;
+    if (dc) { c += dc; while (c < 0 && i > 0) { i--; c += barLen(cur.bars[i]); } while (i < cur.bars.length - 1 && c >= barLen(cur.bars[i])) { c -= barLen(cur.bars[i]); i++; } c = Math.max(0, Math.min(barLen(cur.bars[i]) - 1, c)); }
+    s = Math.max(0, Math.min(5, s + ds)); tsel(i, c, s);
+  }
+  function syncTools() {
+    document.querySelectorAll('#tabtools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === ttool));
+  }
+  function setTabMode(v, at) {
+    if (v && lyMode) setLy(false);
+    tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v);
+    if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: 5 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: 5 };
+    $('#bhint').hidden = v; $('#tabtools').hidden = !v; $('#tabhint').hidden = !v; syncTools(); drawPrev('#bprev', true);
+  }
+  (function buildTools() {
+    const box = $('#tabtools'); if (!box) return;
+    const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['pm', 'P.M.', '팜뮤트'], ['del', '지우기', '칸 지우기']];
+    T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
+    const gs = mk('select', ''); [[1, '이동 1/16'], [2, '이동 1/8'], [4, '이동 1/4']].forEach(([v, t]) => gs.append(opt(v, t))); gs.value = '2'; gs.onchange = () => { tgrid = Number(gs.value); }; box.append(gs);
+    const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tgrid, 0); }; pad.append(e); } box.append(pad);
+    const dn = mk('button', 'primary', '편집 끝'); dn.onclick = () => setTabMode(false); box.append(dn);
+  })();
+  function tabClick(i, c, s) {   // 악보를 눌렀을 때
+    tcur = { i, c, s };
+    if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'pm') tPM(); else tTech(ttool); } else drawPrev('#bprev', true);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!tabMode || !cur || $('#p-songs').hidden || stab !== 'b' || e.metaKey || e.ctrlKey) return;
+    const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    const k = e.key; let used = true;
+    if (/^[0-9]$/.test(k)) { const z = tcell(tcur.i, tcur.c, tcur.s), now = Date.now(), d = Number(k), comb = z && typeof z.f === 'number' && now - tlastKey < 900 ? z.f * 10 + d : d; tlastKey = now; tSetFret(comb <= 24 ? comb : d); }
+    else if (k === 'ArrowLeft') tMove(-1, 0); else if (k === 'ArrowRight') tMove(1, 0); else if (k === 'ArrowUp') tMove(0, 1); else if (k === 'ArrowDown') tMove(0, -1);
+    else if (k === 'Enter' || k === 'Tab') tMove(tgrid, 0);
+    else if (k === 'Backspace' || k === 'Delete') tDel();
+    else if (['h', 'p', '/', '\\', 'b', '~', 'x', 't'].includes(k)) tTech(k);
+    else if (k === 'm' || k === 'M') tPM();
+    else if (k === 'Escape') setTabMode(false); else used = false;
+    if (used) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   function patMenu(i, x, y) {
     const pk = picked().includes(i) ? picked() : [i];
     showMenu(x, y, (m) => {
       m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개의 주법` : `${i + 1}번 마디의 주법`));
       if (pk.length === 1) {
-        const fb = mk('button', 'linkbtn', cur.bars[i].free ? '✎ TAB 직접 편집' : '✎ TAB 직접 입력 (한 줄씩 치기)'); fb.onclick = () => { closeMenu(); openFree(i); }; m.append(fb);
+        const fb = mk('button', 'linkbtn', cur.bars[i].free ? '✎ TAB 직접 편집 (악보에서)' : '✎ TAB 직접 입력 (악보에서 한 줄씩)'); fb.onclick = () => { closeMenu(); setTabMode(true, i); }; m.append(fb);
         if (cur.bars[i].free) { const rb = mk('button', 'linkbtn', '↩ 주법+코드 방식으로 되돌리기'); rb.onclick = () => { if (!confirm('직접 입력한 TAB이 사라져요. 되돌릴까요?')) return; delete cur.bars[i].free; closeMenu(); render(false); }; m.append(rb); }
       }
       const cur0 = cur.bars[pk[0]].pat, same = pk.every((n) => cur.bars[n].pat === cur0 && !cur.bars[n].free);
@@ -519,7 +529,7 @@
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' ? vnotab : 0).forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg);
-      if (mini && !lyMode) {
+      if (mini && !lyMode && !tabMode) {
         w.classList.add('barsel'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
         const pk = picked();
@@ -543,6 +553,22 @@
             l.onmousedown = (e) => e.stopPropagation(); l.ondblclick = (e) => e.stopPropagation(); d.append(l);
           });
           w.append(d);
+        });
+      }
+      if (mini && tabMode && !lyMode) {
+        w.classList.add('tabedit'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
+        w.style.width = vw + '%'; svg.style.width = '100%';
+        gm.bars.forEach((r) => {
+          const i = r.no - 1, h = mk('div', 'tabhit');
+          h.style.left = ((r.tx0 - r.tw / 2) / gm.W * 100) + '%'; h.style.width = (r.tw * r.n / gm.W * 100) + '%';
+          h.style.top = ((r.sy5 - r.lh / 2) / gm.H * 100) + '%'; h.style.height = (r.lh * 6 / gm.H * 100) + '%';
+          const at = (e) => { const bb = h.getBoundingClientRect(); return { c: Math.max(0, Math.min(r.n - 1, Math.floor((e.clientX - bb.left) / bb.width * r.n))), s: 5 - Math.max(0, Math.min(5, Math.floor((e.clientY - bb.top) / bb.height * 6))) }; };
+          const ghost = mk('div', 'tghost'); ghost.hidden = true; ghost.style.width = (100 / r.n) + '%'; ghost.style.height = (100 / 6) + '%'; h.append(ghost);
+          h.onmousemove = (e) => { const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = ((5 - p.s) * 100 / 6) + '%'; };
+          h.onmouseleave = () => { ghost.hidden = true; };
+          h.onclick = (e) => { e.stopPropagation(); const p = at(e); tabClick(i, p.c, p.s); };
+          if (tcur.i === i) { const m = mk('div', 'tcur'); m.style.width = (100 / r.n) + '%'; m.style.height = (100 / 6) + '%'; m.style.left = (tcur.c * 100 / r.n) + '%'; m.style.top = ((5 - tcur.s) * 100 / 6) + '%'; h.append(m); }
+          w.append(h);
         });
       }
       if (edit) {
@@ -594,7 +620,7 @@
   function render0(redrawTop) {
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { lyMode = false; cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  const openSong = (s) => { lyMode = false; tabMode = false; $('#tabtools').hidden = true; $('#tabhint').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
@@ -683,18 +709,19 @@
     $('#bhint').hidden = v; $('#lyhint').hidden = !v; drawPrev('#bprev', true);
   }
   $('#lymode').onclick = () => setLy(!lyMode);
+  $('#tabmode').onclick = () => setTabMode(!tabMode);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lyMode && !lyR && !$('#p-songs').hidden) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setLy(false); } });
   document.addEventListener('keydown', (e) => { // T: 가사 입력 켜기/끄기 (⌘T는 브라우저가 새 탭으로 쓰는 키라 Safari에서는 막을 수 없어요)
-    if (e.key.toLowerCase() !== 't' || e.altKey || e.shiftKey || e.isComposing || !cur || $('#p-songs').hidden || stab !== 'b') return;
+    if (tabMode || e.key.toLowerCase() !== 't' || e.altKey || e.shiftKey || e.isComposing || !cur || $('#p-songs').hidden || stab !== 'b') return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     e.preventDefault(); setLy(!lyMode);
   });
-  const goTab = (t) => { stab = t; if (lyMode) setLy(false); applyTab(); window.scrollTo(0, 0); };
+  const goTab = (t) => { stab = t; if (lyMode) setLy(false); if (tabMode) setTabMode(false); applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
   // ---- 마디 목록 단축키: ⌘/Ctrl+C 복사, ⌘/Ctrl+V 붙여넣기, Backspace/Delete 삭제 ----
   let barClip = null;
   document.addEventListener('keydown', (e) => {
-    if (!cur || $('#p-songs').hidden || stab !== 'b' || !cur.bars || lyMode) return;
+    if (!cur || $('#p-songs').hidden || stab !== 'b' || !cur.bars || lyMode || tabMode) return;
     const t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();

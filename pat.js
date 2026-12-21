@@ -100,7 +100,7 @@
       svg.append(el('text', { x, y: notab ? LY - 2 : TOP + 20, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.n)));
       svg.append(el('text', { x, y: notab ? LY + 10 : TOP + 38, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.d)));
     };
-    let bx = LM; const geo = [], dpts = [];
+    let bx = LM; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       const shift = bar.showTS && b > 0 ? TSX : 0;
@@ -123,6 +123,7 @@
         const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
         svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, nm));
       });
+      const prevOn = Object.assign({}, lastOn); for (const it of items) for (const nt of it.notes) lastOn[nt.str] = it.x;
       if (!notab) for (const it of items) for (const nt of it.notes) {
         const tie = nt.t === 't', hw = tie ? 10.5 : 6.5;
         svg.append(el('rect', { class: 'bg', x: it.x - hw, y: sy(nt.str) - 6, width: hw * 2, height: 12 }));
@@ -132,7 +133,7 @@
         items.forEach((it, ii) => it.notes.forEach((nt) => {
           if (!nt.t) return;
           if (nt.t === 't') {   // 이음줄(타이): 앞 음에서 이어지는 곡선
-            const y = sy(nt.str), pv = items.slice(0, ii).reverse().find((o) => o.notes.some((m) => m.str === nt.str)), xa = (pv ? pv.x : it.x - 22) + 5, xb = it.x - 9;
+            const y = sy(nt.str), pv = items.slice(0, ii).reverse().find((o) => o.notes.some((m) => m.str === nt.str)), xa = (pv ? pv.x : prevOn[nt.str] !== undefined ? prevOn[nt.str] : it.x - 22) + 5, xb = it.x - 9;
             svg.append(el('path', { class: 'ln', d: `M${xa} ${y + 6} Q${(xa + xb) / 2} ${y + 15} ${xb} ${y + 6}`, fill: 'none', 'stroke-width': 1.2 }));
             return;
           }
@@ -224,7 +225,7 @@
         }
         i = j;
       }
-      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz }; geo.push(gb);
+      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh }; geo.push(gb);
       items.forEach((it, k) => gb.steps.push({ k, x: it.x }));
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
       for (let tt = 0; tt < t.len; tt++) {
