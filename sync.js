@@ -109,8 +109,7 @@
       panel.innerHTML = `<div class="syncbox"><b>기기 간 동기화</b>
         <label>저장소<input id="sy-repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="아이디/저장소이름"></label>
         <label>토큰 (이 기기에만 저장돼요)<input id="sy-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
-        <div class="syncfoot"><div id="sy-stat" class="hint"></div><div class="syncact"><button id="sy-go" class="primary">저장 후 지금 동기화</button><button id="sy-off" class="danger">연결 끊기</button><button id="sy-x">닫기</button></div></div>
-        <details class="synchelp"><summary>연결 방법</summary><p class="hint">맥북과 아이패드에서 <u>같은 저장소</u>를 연결하면 코드·곡·기본 주법이 자동으로 같아져요. 저장소는 꼭 <b>비공개(Private)</b>로 만들어 주세요. 예: JAEHA314/guitar-data</p><div class="hint">토큰은 GitHub → Settings → Developer settings → Fine-grained tokens에서 위 저장소 하나만 선택하고 <b>Contents: Read and write</b> 권한으로 만들어요. 채팅에는 붙여넣지 마세요.</div></details></div>`;
+        <div class="syncfoot"><div id="sy-stat" class="hint"></div><div class="syncact"><button id="sy-go" class="primary">저장 후 지금 동기화</button><button id="sy-off" class="danger">연결 끊기</button><button id="sy-x">닫기</button></div></div></div>`;
       document.body.append(panel);
       panel.onclick = (e) => { if (e.target === panel) panel.hidden = true; };
       panel.querySelector('#sy-x').onclick = () => { panel.hidden = true; };
