@@ -77,13 +77,13 @@
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab) {
-    const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
+    const LO = notab === 2, lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
     const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
+    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (LO ? TOP + 12 : notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
-    const sy = (i) => TOP + OFF + (5 - i) * lh, bt = notab ? LY - 12 : sy(5), bb = notab ? LY + 12 : sy(0);
-    if (notab) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
+    const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 4 : notab ? LY - 12 : sy(5), bb = LO ? TOP + (hasLy ? 30 : 8) : notab ? LY + 12 : sy(0);
+    if (LO) { /* 선 없음 */ } else if (notab) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
     else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
     svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: bt, y2: bb, 'stroke-width': 1.4 }));
     if (!notab) ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
@@ -95,7 +95,7 @@
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       const shift = bar.showTS && b > 0 ? TSX : 0;
-      if (bar.showTS) drawTS(t, b === 0 ? 30 : bx + 12);
+      if (bar.showTS && !LO) drawTS(t, b === 0 ? 30 : bx + 12);
       const px = (u) => bx + shift + 8 + u * UX * scl[b] + 6;
       svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: bt, y2: bb, 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : 1.2 }));
       if (bar.label) {
@@ -120,7 +120,7 @@
       }
       const BY = notab ? LY - 17 : S0 + 30, YH = LY + 11;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
-        if (!it.notes.length) continue;
+        if (!it.notes.length || LO) continue;
         const ys = it.notes.map((n) => sy(n.str)), y1 = notab ? LY - 9 : Math.min(...ys) - 6, y2 = notab ? LY + 11 : Math.max(...ys) + 6;
         if (it.s.u >= 8 && !notab) svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
         if (!(it.s.k === 'l' || it.s.roll) || it.notes.length < 2) continue;
@@ -132,6 +132,7 @@
       }
       for (const it of items) {
         const u = it.s.u;
+        if (LO) continue;
         if (!it.notes.length) {
           const x = it.x;
           svg.append(el('path', { class: 'ln', d: notab ? `M${x + 2} ${LY - 9} L${x - 2} ${LY - 1} L${x + 2} ${LY + 1} L${x - 2} ${LY + 11}` : `M${x + 2} ${S0 + 4} L${x - 2} ${S0 + 12} L${x + 2} ${S0 + 14} L${x - 2} ${S0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
@@ -153,7 +154,7 @@
         if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
       const SX = notab ? 4.3 : 0;
-      const small = (it) => it.notes.length && it.s.u <= 3;
+      const small = (it) => !LO && it.notes.length && it.s.u <= 3;
       let i = 0;
       while (i < items.length) {
         const it = items[i];
