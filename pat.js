@@ -300,7 +300,7 @@
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
       const bw = barWidth(b.p, b.showTS, cur.length === 0, barScale(b));
-      if (cur.length && (cur.length >= perLine || w + bw > maxW * fit)) flush();
+      if (cur.length && (G.forceBreaks ? cur.length >= (G.forceBreaks[out.length] || perLine) : (cur.length >= perLine || w + bw > maxW * fit))) flush();
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }

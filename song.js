@@ -448,6 +448,11 @@
   const TUN_OFF = { '하프': [-1, -1, -1, -1, -1, -1], '풀 스텝': [-2, -2, -2, -2, -2, -2], 'Drop D': [-2, 0, 0, 0, 0, 0], 'DADGAD': [-2, 0, 0, 0, -2, -2], 'Open G': [-2, -2, 0, 0, 0, -2], 'Open D': [-2, 0, 0, 1, -2, -2] };
   const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
   function buildPlay() {
+    const ids = playIds(); if (!ids.length || (ids.length === 1 && ids[0] === cur.ap)) return buildPlay1();
+    const rs = ids.map((id) => withPart(id, buildPlay1)), base = rs[0];
+    rs.slice(1).forEach((r) => { base.evs.push(...r.evs); base.total = Math.max(base.total, r.total); }); base.evs.sort((p, q) => p.t - q.t); return base;
+  }
+  function buildPlay1() {
     const sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = cur.capo || 0, tun = tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
     cur.bars.forEach((b) => {
@@ -935,19 +940,49 @@
     });
     void msvg; void bars;
   }
+  let skipHead = false, lastBreaks = null;
+  /* 보기 화면: 여러 파트를 한 곡 위에 겹쳐서(마디 줄을 맞춰 위아래로) 보기 / 재생할 파트 고르기 */
+  const VKEY = 'gs.partvis';
+  const vload = () => { try { return JSON.parse(localStorage.getItem(VKEY)) || {}; } catch (e) { return {}; } };
+  const vsave = (o) => { try { localStorage.setItem(VKEY, JSON.stringify(o)); } catch (e) { /* noop */ } };
+  const okIds = (a) => (a || []).filter((id) => cur.parts && cur.parts.some((p) => p.id === id));
+  const visIds = () => { if (!cur || !cur.parts) return []; const v = okIds((vload()[cur.id] || {}).v); return v.length ? v : [cur.ap]; };
+  const playIds = () => { if (!cur || !cur.parts || $('#p-sview').hidden) return cur && cur.ap ? [cur.ap] : []; const e = vload()[cur.id] || {}, pl = okIds(e.p); return pl.length ? pl : visIds(); };
+  function setVisP(kind, id) {
+    const o = vload(), e = o[cur.id] || (o[cur.id] = {}), base = kind === 'v' ? visIds() : (okIds(e.p).length ? okIds(e.p) : visIds()), s = new Set(base);
+    if (s.has(id)) { if (s.size > 1) s.delete(id); else return; } else s.add(id);
+    e[kind] = cur.parts.map((p) => p.id).filter((x) => s.has(x)); vsave(o); drawParts(); drawPrev('#vprev');
+  }
+  function withPart(id, fn) {
+    if (!cur.parts || id === cur.ap) return fn(); const act = curPart(), tgt = cur.parts.find((q) => q.id === id); if (!tgt) return fn();
+    ensureIds(); act.data = grab(); putPart(tgt);
+    try { return fn(); } finally { tgt.data = grab(); putPart(act); }
+  }
+  function drawMulti(box) {
+    const ids = visIds(), tmps = []; let breaks = null;
+    ids.forEach((id, k) => {
+      const tmp = mk('div', 'vtmp'); tmp.dataset.v = '1'; box.append(tmp); skipHead = k > 0; G.forceBreaks = k > 0 ? breaks : null;
+      try { withPart(id, () => { drawPrev0(tmp, false); if (k === 0) breaks = lastBreaks; }); } finally { skipHead = false; G.forceBreaks = null; }
+      tmps.push({ tmp, name: cur.parts.find((q) => q.id === id).name });
+    });
+    const groups = tmps.map(({ tmp }) => { const gs = []; let g = []; [...tmp.children].forEach((c) => { g.push(c); if (c.classList.contains('sys')) { gs.push(g); g = []; } }); if (g.length) gs.push(g); return gs; });
+    box.replaceChildren(); const n = Math.max(...groups.map((g) => g.length));
+    for (let r = 0; r < n; r++) { const wrap = mk('div', 'vsysgrp'); tmps.forEach((t, k) => { const g = groups[k][r]; if (!g) return; const lb = mk('div', 'plabel', t.name); if (r === 0 && k === 0) { /* 제목 머리글은 위에 */ } const hd = g.filter((c) => c.classList.contains('shead')); hd.forEach((c) => box.append(c)); const rest = g.filter((c) => !c.classList.contains('shead')); if (tmps.length > 1) wrap.append(lb); rest.forEach((c) => wrap.append(c)); }); box.append(wrap); }
+  }
   function drawPrev(target, mini) {
+    if (target === '#vprev' && visIds().length > 1) { const sy0 = window.scrollY; drawMulti($('#vprev')); window.scrollTo(0, sy0); return; }
     const sy = window.scrollY; drawPrev0(target, mini);
     if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); requestAnimationFrame(() => { if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); });
   }
   function drawPrev0(target, mini) {
     const edit = target !== undefined && !!mini && lyMode;
-    const box = $(typeof target === 'string' ? target : '#sprev'); box.replaceChildren();
+    const box = typeof target === 'string' ? $(target) : (target && target.nodeType ? target : $('#sprev')); box.replaceChildren();
     const head = mk('div', 'shead');
     if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
     const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || '', `총 ${cur.bars.length}마디`].filter(Boolean).join('  ·  ');
     if (meta) head.append(mk('div', 'smeta', meta));
-    box.append(head); }
+    if (!skipHead) box.append(head); }
     if (!cur.bars.length) return;
     let prevTs = null;
     const bars = cur.bars.map((b, i) => {
@@ -957,10 +992,10 @@
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
-    const isV = target === '#vprev', tl = tabless(), melShown = tl || ((isV ? vmelOn : (vmelOn || melMode)) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : isV ? (vtabOn || !melShown) : true;
+    const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : (vmelOn || melMode)) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
     G.hideLy = melShown;
-    const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' ? vnotab : 0);
-    G.hideLy = false;
+    const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
+    G.hideLy = false; lastBreaks = sysList.map((s) => s._geo.bars.length);
     sysList.forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg); w._svg = svg;
       let mw = null;
@@ -1136,6 +1171,15 @@
       const box = $(q); if (!box) return; box.innerHTML = ''; if (!cur) return;
       const ps = cur.parts || [{ id: '_', name: '기타', kind: 'guitar' }], act = cur.ap || ps[0].id, edit = q === '#parts';
       if (!edit && ps.length < 2) { box.hidden = true; return; } box.hidden = false;
+      if (!edit) {
+        const vs = visIds(), pls = playIds();
+        box.append(mk('span', 'tdl', '볼 악보 · ♪ 재생'));
+        ps.forEach((p) => {
+          const g = mk('span', 'pgrp'), v = mk('button', 'pchip' + (vs.includes(p.id) ? ' on' : ''), p.name); v.title = '눌러서 보이기/숨기기 (여러 개 겹쳐 볼 수 있어요)'; v.onclick = () => setVisP('v', p.id);
+          const pl = mk('button', 'pchip pl' + (pls.includes(p.id) ? ' on' : ''), '♪'); pl.title = '재생할 때 이 악보도 같이 연주'; pl.onclick = () => setVisP('p', p.id); g.append(v, pl); box.append(g);
+        });
+        return;
+      }
       if (edit) box.append(mk('span', 'tdl', '악보 파트'));
       ps.forEach((p) => { const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.onclick = () => switchPart(p.id); box.append(b); });
       if (!edit) return;

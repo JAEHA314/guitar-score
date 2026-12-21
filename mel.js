@@ -28,7 +28,7 @@
       svg.append(el('line', { class: 'ln', x1: g.x0 + g.w0, x2: g.x0 + g.w0, y1: TOPY, y2: BOT, 'stroke-width': bi === bars.length - 1 && B.last ? 2.6 : 1.2 }));
       svg.append(el('text', { x: g.x0 + 2, y: TOPY - 6, 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(B.no)));
       if (opts.chords && B.chords) B.chords.forEach((c) => svg.append(el('text', { x: c.x, y: TOPY - 22, 'font-size': 16, 'font-weight': 700 }, c.name)));
-      if (opts.showTS && B.ts && (bi === 0 || B.showTS)) { const T0 = G.TS[B.ts] || { n: 4, d: 4 }, a = T0.n, b = T0.d; const tx = bi === 0 ? 62 : g.x0 + 12; svg.append(el('text', { x: tx, y: TOPY + 15, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, a)); svg.append(el('text', { x: tx, y: TOPY + 31, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, b)); }
+      if (opts.showTS && B.ts && (bi === 0 || B.showTS)) { const T0 = G.TS[B.ts] || { n: 4, d: 4 }, a = T0.n, b = T0.d; const tx = bi === 0 ? g.x0 - 13 : g.x0 + 12; svg.append(el('text', { x: tx, y: TOPY + 15, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, a)); svg.append(el('text', { x: tx, y: TOPY + 31, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, b)); }
       const notes = (bar.mel || []).slice().sort((a, b) => a.c - b.c);
       const beams = [], S = new Map(); let run = [];
       const flush = () => { if (run.length > 1) beams.push(run); run = []; };
