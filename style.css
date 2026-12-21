@@ -366,3 +366,5 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 
 .pchip.dragging{opacity:.5}
 .pchip.dropat{outline:2px solid var(--accent,#7b9ae6);outline-offset:1px}
+
+.zwrap{width:100%;max-width:100%}
