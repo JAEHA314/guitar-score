@@ -268,6 +268,7 @@
         i = j;
       }
       const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, ts: p.ts, showTS: !!bar.showTS, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh, bends }; geo.push(gb);
+      svg.append(el('rect', { class: 'bnoanc', 'data-bno': bar.no, x: bx - 8, y: 0, width: 2, height: 2, fill: 'none', 'pointer-events': 'none' }));
       items.forEach((it, k) => gb.steps.push({ k, x: it.x }));
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
       for (let tt = 0; tt < t.len; tt++) {

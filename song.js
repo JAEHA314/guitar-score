@@ -978,6 +978,38 @@
     box.replaceChildren(); const n = Math.max(...groups.map((g) => g.length));
     for (let r = 0; r < n; r++) { const wrap = mk('div', 'vsysgrp'); tmps.forEach((t, k) => { const g = groups[k][r]; if (!g) return; const lb = mk('div', 'plabel', t.name); if (r === 0 && k === 0) { /* 제목 머리글은 위에 */ } const hd = g.filter((c) => c.classList.contains('shead')); hd.forEach((c) => box.append(c)); const rest = g.filter((c) => !c.classList.contains('shead')); if (tmps.length > 1) wrap.append(lb); rest.forEach((c) => wrap.append(c)); }); box.append(wrap); }
   }
+
+  // 마디 검색: 마디 번호(악보에 적힌 번호) 또는 가사를 입력하면 해당 마디로 이동
+  const normQ = (t) => String(t || '').replace(/[\s\-_,.!?'"]/g, '').toLowerCase();
+  let findLast = { q: '', i: -1 };
+  function findBar(q) {
+    const t = q.trim(); if (!t || !cur) return -1;
+    if (/^\d+$/.test(t)) { const n = Number(t); for (let i = 0; i < cur.bars.length; i++) if (dnoOf(i) === n) return i; return -1; }
+    const nq = normQ(t); if (!nq) return -1;
+    const txt = (b) => normQ(((b.ly || []).filter(Boolean).join('')) + (b.label || ''));
+    const start = findLast.q === t ? findLast.i + 1 : 0;
+    for (let k = 0; k < cur.bars.length; k++) { const i = (start + k) % cur.bars.length; if (txt(cur.bars[i]).includes(nq)) return i; }
+    return -1;
+  }
+  function goBar(box, q, msg) {
+    const i = findBar(q);
+    if (i < 0) { msg.textContent = '못 찾았어요'; return; }
+    findLast = { q: q.trim(), i };
+    const root = $(box === 'v' ? '#vprev' : '#bprev'), a = root && root.querySelector(`.bnoanc[data-bno="${i + 1}"]`);
+    if (!a) { msg.textContent = '이 화면에서 찾을 수 없어요'; return; }
+    msg.textContent = `${dnoOf(i)}마디`;
+    const r = a.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
+    window.scrollTo({ top: window.scrollY + r.top - off - 50, behavior: 'smooth' });
+    const w = root.querySelector('.zwrap, .zwrap2') ; if (w && w.scrollLeft) w.scrollLeft = 0;
+  }
+  function mkFind(box) {
+    const d = mk('div', 'vfind noprint'), inp = mk('input'), msg = mk('span', 'hint');
+    inp.type = 'search'; inp.placeholder = '마디 번호·가사 검색'; inp.enterKeyHint = 'search';
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); goBar(box, inp.value, msg); } });
+    inp.addEventListener('input', () => { msg.textContent = ''; findLast = { q: '', i: -1 }; });
+    d.append(inp, msg); return d;
+  }
+  (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#stk'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
   function drawPrev(target, mini) {
     if (target === '#vprev' && visIds().length > 1) { const sy0 = window.scrollY; drawMulti($('#vprev')); window.scrollTo(0, sy0); return; }
     const sy = window.scrollY; { const v1 = target === '#vprev' ? visIds() : []; if (v1.length === 1 && v1[0] !== cur.ap) withPart(v1[0], () => drawPrev0(target, mini)); else drawPrev0(target, mini); }
