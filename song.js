@@ -956,7 +956,7 @@
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
-    const isV = target === '#vprev', melShown = (isV ? vmelOn : true) && (hasMel() || melMode), tabShown = isV ? (vtabOn || !melShown) : true;
+    const isV = target === '#vprev', tl = tabless(), melShown = (isV ? (vmelOn || tl) : true) && (hasMel() || melMode || tl), tabShown = tl ? (tabMode || patMode) : isV ? (vtabOn || !melShown) : true;
     G.hideLy = melShown;
     const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' ? vnotab : 0);
     G.hideLy = false;
@@ -1073,9 +1073,55 @@
     render0(redrawTop); hold(); requestAnimationFrame(hold); setTimeout(hold, 60);
   }
   function render0(redrawTop) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawParts(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+
+  /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
+  const PKINDS = [['guitar', '기타'], ['bass', '베이스'], ['drum', '드럼'], ['vocal', '보컬'], ['keys', '건반']];
+  const PF = ['free', 'pat', 'pc', 'mel'];     // 파트마다 따로 가지는 마디 내용 (코드·가사·마디 구성은 모든 파트가 공유)
+  const curPart = () => (cur && cur.parts && cur.parts.find((p) => p.id === cur.ap)) || null;
+  const tabless = () => { const p = curPart(); return !!p && ['vocal', 'keys', 'drum'].includes(p.kind); };
+  function ensureParts() { if (!cur.parts) { cur.parts = [{ id: uid(), name: '기타', kind: 'guitar' }]; cur.ap = cur.parts[0].id; } }
+  function ensureIds() {
+    const seen = new Set();
+    cur.bars.forEach((b) => { if (!b.id || seen.has(b.id)) { const old = b.id; b.id = uid(); if (old) cur.parts.forEach((p) => { if (p.data && p.data[old]) p.data[b.id] = clone(p.data[old]); }); } seen.add(b.id); });
+  }
+  const grab = () => { const d = {}; cur.bars.forEach((b) => { const o = {}; PF.forEach((k) => { if (b[k] !== undefined) o[k] = clone(b[k]); }); d[b.id] = o; }); return d; };
+  function putPart(p) { cur.bars.forEach((b) => { PF.forEach((k) => { delete b[k]; }); const o = p.data && p.data[b.id]; if (o) Object.assign(b, clone(o)); }); p.data = null; cur.ap = p.id; }
+  function leaveModes() { if (lyMode) setLy(false); if (tabMode) setTabMode(false); if (patMode) setPatMode(false); if (melMode) setMel(false); }
+  function switchPart(id) {
+    ensureParts(); if (id === cur.ap) return; leaveModes(); ensureIds();
+    const t = cur.parts.find((p) => p.id === id); if (!t) return;
+    curPart().data = grab(); putPart(t); mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
+  }
+  function addPart(kind, name, copy) {
+    ensureParts(); leaveModes(); ensureIds();
+    const act = curPart(), data = copy ? grab() : (() => { const d = {}; cur.bars.forEach((b) => { d[b.id] = { free: { ts: barTs(b), cells: [], pm: [] } }; }); return d; })();
+    act.data = grab(); const np = { id: uid(), name, kind, data }; cur.parts.push(np); putPart(np); mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
+  }
+  function partName(kind) { const base = (PKINDS.find((k) => k[0] === kind) || [0, '파트'])[1], n = (cur.parts || []).filter((p) => p.kind === kind).length; return n ? base + ' ' + (n + 1) : base; }
+  function delPart() {
+    ensureParts(); if (cur.parts.length < 2) return G.toast('파트가 하나뿐이라 지울 수 없어요');
+    const p = curPart();
+    pickModal(`"${p.name}" 파트를 지울까요? 이 파트의 악보 내용이 사라져요`, [{ label: '지우기', val: 1 }], () => {
+      leaveModes(); ensureIds(); const rest = cur.parts.filter((q) => q !== p), nx = rest[0]; cur.parts = rest; putPart(nx); mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
+    });
+  }
+  function drawParts() {
+    ['#parts', '#vparts'].forEach((q) => {
+      const box = $(q); if (!box) return; box.innerHTML = ''; if (!cur) return;
+      const ps = cur.parts || [{ id: '_', name: '기타', kind: 'guitar' }], act = cur.ap || ps[0].id, edit = q === '#parts';
+      if (!edit && ps.length < 2) { box.hidden = true; return; } box.hidden = false;
+      if (edit) box.append(mk('span', 'tdl', '악보 파트'));
+      ps.forEach((p) => { const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.onclick = () => switchPart(p.id); box.append(b); });
+      if (!edit) return;
+      const add = mk('button', 'pchip add', '＋ 파트'); add.onclick = () => pickModal('어떤 파트를 추가할까요?', PKINDS.map(([k, l]) => ({ label: l, val: k })), (k) => addPart(k, partName(k), false)); box.append(add);
+      const rn = mk('button', 'pchip', '이름'); rn.onclick = () => { ensureParts(); const p = curPart(), v = window.prompt('파트 이름', p.name); if (v && v.trim()) { p.name = v.trim(); persist(); drawParts(); } }; box.append(rn);
+      const cp = mk('button', 'pchip', '복제'); cp.title = '이 파트를 그대로 복사해 새 파트로 (기타 2 만들 때)'; cp.onclick = () => { ensureParts(); const p = curPart(); addPart(p.kind, p.name + ' 복사', true); }; box.append(cp);
+      const dl = mk('button', 'pchip del', '삭제'); dl.onclick = delPart; box.append(dl);
+    });
+  }
   /* ---------- 악보 파일 불러오기 (MIDI) ---------- */
   function pickModal(title, rows, onPick) {
     const bg = mk('div', 'modalbg'), box = mk('div', 'modalbox'); bg.append(box); box.append(mk('h3', '', title));
@@ -1151,14 +1197,14 @@
   }
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
-  const syncVmel = () => { $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
+  const syncVmel = () => { $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel() && !tabless(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
   const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#vtabon').onclick = () => setVis('tab', !vtabOn); $('#vmelon').onclick = () => setVis('mel', !vmelOn);
   $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
   let lastW = window.innerWidth;
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) < 40) return; lastW = window.innerWidth; clearTimeout(window._rz); window._rz = setTimeout(() => { if (!cur) return; if (!$('#p-sview').hidden) drawPrev('#vprev'); else if (!$('#p-songs').hidden && stab === 'b') drawPrev('#bprev', true); }, 200); });
-  G.onView = () => { if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
+  G.onView = () => { if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); drawParts(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
