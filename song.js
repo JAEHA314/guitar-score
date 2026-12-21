@@ -1129,6 +1129,7 @@
     const x = mk('button', '', '취소'); x.onclick = () => bg.remove(); box.append(x); bg.onclick = (e) => { if (e.target === bg) bg.remove(); }; document.body.append(bg);
   }
   function addImported(s) { songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'b'; G.go('songs'); G.toast(`"${s.title}" 곡을 추가했어요 (${s.bars.length}마디)`); }
+  G.importSong = (s) => addImported(s);
   function importMidi(file) {
     const rd = new FileReader();
     rd.onload = () => {
@@ -1142,7 +1143,7 @@
     };
     rd.readAsArrayBuffer(file);
   }
-  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else if (/pdf$|^image\//i.test(f.type) || /\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) importRef(f); else G.toast('MIDI, PDF, 사진 파일을 골라 주세요'); }; } }
+  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else if (/\.(musicxml|xml|mxl)$/i.test(f.name)) G.importXml(f); else if (/pdf$|^image\//i.test(f.type) || /\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) importRef(f); else G.toast('MIDI, PDF, 사진 파일을 골라 주세요'); }; } }
   /* 참고 악보(PDF·사진): 이 기기의 IndexedDB에 보관 */
   const refDB = () => new Promise((ok, no) => { const r = indexedDB.open('gs-refs', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const refPut = async (id, blob) => { const d = await refDB(); return new Promise((ok, no) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(blob, id); t.oncomplete = ok; t.onerror = () => no(t.error); }); };

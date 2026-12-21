@@ -52,6 +52,7 @@
     return best;
   }
 
+  G.mhelp = { guessChord, toDia, OK };
   G.midiInfo = (buf) => {
     const m = parse(buf);
     const cand = m.tracks.filter((t) => !t.drum).map((t, i) => {
