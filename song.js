@@ -997,7 +997,7 @@
       return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS };
     });
     const keepScroll = mini ? box.scrollTop : 0;
-    const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
+    const cw = (box.clientWidth || (window.innerWidth - 36)) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : melMode) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
     G.hideLy = melShown; const one1 = isV && mel1On; G.leadX = melShown ? ((cur.key && !one1 ? Math.abs(cur.key) * 7.5 + 4 : 0) + (tl ? 16 : 0)) : 0;
     const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
@@ -1314,6 +1314,18 @@
     });
     box.append(t, grid);
   }
+  /* 악보 확대·축소: ⌘(Ctrl) + 마우스 휠 — 악보 영역만 */
+  let zoomK = (() => { try { const v = parseFloat(localStorage.getItem('gs.zoom')); return v >= 0.5 && v <= 3 ? v : 1; } catch (e) { return 1; } })();
+  const applyZoom = () => ['#vprev', '#bprev'].forEach((q) => { const bx = $(q); if (!bx) return; bx.style.width = zoomK === 1 ? '' : (zoomK * 100).toFixed(1) + '%'; if (bx.parentElement) bx.parentElement.style.overflowX = zoomK > 1 ? 'auto' : ''; });
+  applyZoom();
+  document.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return; const bx = e.target.closest && e.target.closest('#vprev, #bprev'); if (!bx) return;
+    e.preventDefault(); const old = zoomK; zoomK = Math.max(0.5, Math.min(3, zoomK * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004))); if (Math.abs(zoomK - 1) < 0.03) zoomK = 1;
+    if (zoomK === old) return; try { localStorage.setItem('gs.zoom', zoomK.toFixed(3)); } catch (er) { /* noop */ }
+    const r = bx.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width; applyZoom();
+    const par = bx.parentElement; if (par && zoomK > 1) { const nr = bx.getBoundingClientRect(); par.scrollLeft += (nr.left + fx * nr.width) - e.clientX; }
+    if (!$('#p-sview').hidden) drawPrev('#vprev');
+  }, { passive: false });
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
   const syncVmel = () => { { const b1 = $('#v1line'); if (b1) { b1.hidden = !(tabless() || (vmelOn && hasMel())); b1.classList.toggle('on', mel1On); } } $('#vref').hidden = !(cur && cur.refs && cur.refs.length); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = true; }); vmelOn = false; vtabOn = true; $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
