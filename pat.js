@@ -75,7 +75,7 @@
     if (prev) f = Math.max(f, (prev.w / 2 + 2) / ((TS[bar.p.ts].len - prev.t) * UX + 6));
     return Math.min(f, 2.2);
   }
-  const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
+  const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 26 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW) {
     const LO = notab === 2; LYS = LO ? 12 / 13 : 1;
