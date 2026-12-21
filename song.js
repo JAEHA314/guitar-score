@@ -467,7 +467,7 @@
           const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum };
           const pd = pend[n.str]; if (pd) { ev.soft = true; if (pd.from !== undefined) ev.slide = pd.from - m; delete pend[n.str]; }
           if (n.t === 'h' || n.t === 'p') pend[n.str] = { soft: true }; else if (n.t === '/' || n.t === '\\') pend[n.str] = { soft: true, from: m };
-          else if (n.t === 'b') ev.bend = true; else if (n.t === '~') ev.vib = true;
+          else if (n.t === 'b') ev.bend = { c: ({ '1/4': 50, '1/2': 100, '1': 200, '1 1/2': 300, '2': 400 }[n.bn || '1/2'] || 100), rel: !!n.br, bp: n.bp === undefined ? 0.5 : n.bp }; else if (n.t === '~') ev.vib = true;
           last[n.str] = ev; evs.push(ev);
         });
         tp += s.u;

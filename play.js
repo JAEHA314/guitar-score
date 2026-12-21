@@ -37,7 +37,10 @@
     g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vel * 0.32, when + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0008, when + ring);
     if (ev.slide) { o1.detune.setValueAtTime(ev.slide * 100, when); o1.detune.linearRampToValueAtTime(0, when + 0.11); o2.detune.setValueAtTime(ev.slide * 100, when); o2.detune.linearRampToValueAtTime(0, when + 0.11); }
-    if (ev.bend) { const e = when + Math.min(ev.d, 0.5); [o1, o2].forEach((o) => { o.detune.setValueAtTime(0, when + 0.05); o.detune.linearRampToValueAtTime(200, e); }); }
+    if (ev.bend) {   // 벤딩: 고른 폭만큼 올림. 릴리즈가 있으면 그린 위치(bp)에서 내려와 다음 음 자리로 돌아옴
+      const B = ev.bend, T = Math.max(0.15, ev.d), t0 = when + 0.03, up = Math.min(0.28, T * (B.rel ? B.bp : 0.6) * 0.8), pk = B.rel ? Math.max(t0 + up, when + T * B.bp) : t0 + up;
+      [o1, o2].forEach((o) => { o.detune.setValueAtTime(0, t0); o.detune.linearRampToValueAtTime(B.c, t0 + up); if (B.rel) { o.detune.setValueAtTime(B.c, pk); o.detune.linearRampToValueAtTime(0, when + T * 0.97); } });
+    }
     if (ev.vib) {
       const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = 28; l.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);
       l.start(when + Math.min(0.25, ev.d / 2)); l.stop(when + ring + 0.05);
