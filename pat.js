@@ -61,7 +61,7 @@
   }
 
   /* ---------- TAB + 음표 기둥 그리기 ---------- */
-  const UX = 17, LM = 46, TOP = 50, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
+  const UX = 13, LM = 46, TOP = 50, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
   // 가사가 길면 그 마디의 음표 간격을 넓혀서 겹치지 않게
   const LYF = 13, lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.52 : 1.0), 0) * LYF + 7;
   function barScale(bar) {
