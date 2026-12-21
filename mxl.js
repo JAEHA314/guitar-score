@@ -89,7 +89,8 @@
               const nh = q(ch, 'notehead'); if (nh && nh.textContent.trim() === 'x') note.dead = 1;
             }
             if (qa(ch, 'technical other-technical, technical palm-mute').some((e) => /p\.?\s?m|palm/i.test(e.textContent) || e.nodeName === 'palm-mute') || pmOn) note.pm = 1;
-            const lx = q(ch, 'lyric text'); if (lx && c < len && !lyr[bi][c]) { const sy = (q(ch, 'lyric syllabic') || {}).textContent; lyr[bi][c] = lx.textContent + (sy === 'begin' || sy === 'middle' ? '-' : ''); lyrics++; }
+            const ly0 = qa(ch, 'lyric').find((e) => qa(e, 'text').some((t) => t.textContent.trim()));
+            if (ly0 && c < len && !lyr[bi][c]) { const tx = qa(ly0, 'text').map((t) => t.textContent.trim()).filter(Boolean).join(' '), sy = (q(ly0, 'syllabic') || {}).textContent; lyr[bi][c] = tx + (sy === 'begin' || sy === 'middle' ? '-' : ''); lyrics++; }
             const m = mel[bi].get(c); if (!m || midi > m.midi) mel[bi].set(c, note);
             cells[bi].push(note); weight[bi][midi % 12] += d16;
           }
