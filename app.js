@@ -136,6 +136,77 @@
     const seen = new Set();
     return out.sort((a, b) => a.sc - b.sc).filter((o) => !seen.has(o.name) && seen.add(o.name)).slice(0, 4).map((o) => o.name);
   }
+
+  // ---- 코드 이름으로 코드폼 찾기 (이름 → 추천 폼) ----
+  const PCN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const QALIAS = { '': '', maj: '', M: '', min: 'm', '-': 'm', M7: 'maj7', '△7': 'maj7', Δ7: 'maj7', maj7: 'maj7', min7: 'm7', '-7': 'm7', m7b5: 'm7b5', 'ø': 'm7b5', 'ø7': 'm7b5', 'o': 'dim', 'o7': 'dim7', '+': 'aug', dom7: '7' };
+  function parseChord(name) {
+    const m = /^([A-G])([#♯♭b]?)([^/]*)(?:\/([A-G])([#♯♭b]?))?$/.exec(String(name || '').trim().replace(/♭/g, 'b').replace(/♯/g, '#').replace(/^([A-G])b(?=[^a-z]|$)/, '$1b'));
+    if (!m) return null;
+    const acc = (a) => (a === '#' ? 1 : a === 'b' ? -1 : 0), root = (PCN[m[1]] + acc(m[2]) + 12) % 12;
+    let q = m[3].replace(/\(|\)/g, ''); if (q in QALIAS) q = QALIAS[q];
+    const t = TPL.find(([suf]) => suf === q); if (!t) return null;
+    return { root, iv: t[1], q, bass: m[4] ? (PCN[m[4]] + acc(m[5]) + 12) % 12 : null };
+  }
+  function findShapes(name) {
+    const P = parseChord(name); if (!P) return [];
+    const tones = new Set(P.iv.map((x) => (x + P.root) % 12)), need = new Set(), bassPc = P.bass === null ? P.root : P.bass;
+    P.iv.forEach((x) => { if (x !== 7 || P.iv.length <= 3 || P.q === '5') need.add((x + P.root) % 12); });   // 5도는 4음 이상 코드에서 생략 가능
+    if (P.q === '5') need.delete((4 + P.root) % 12);
+    const out = [], seen = new Set();
+    for (let p = 0; p <= 12; p++) {
+      const opts = []; for (let i = 0; i < 6; i++) { const o = ['x']; if (p <= 3) o.push(0); for (let f = Math.max(1, p); f <= p + 3 && f <= 15; f++) o.push(f); opts.push(o); }
+      const cur6 = Array(6);
+      const rec = (i) => {
+        if (i === 6) { const sh = evalShape(cur6.slice(), p); if (sh) { const k = sh.frets.join(','); if (!seen.has(k)) { seen.add(k); out.push(sh); } } return; }
+        for (const v of opts[i]) { cur6[i] = v; rec(i + 1); }
+      };
+      rec(0);
+    }
+    function evalShape(fr, p) {
+      const played = fr.map((v, i) => (v === 'x' ? -1 : i)).filter((i) => i >= 0); if (played.length < (P.q === '5' ? 2 : 3)) return null;
+      const lo = played[0], hi = played[played.length - 1]; for (let i = lo; i <= hi; i++) if (fr[i] === 'x') return null;
+      const pcs = fr.map((v, i) => (v === 'x' ? null : (OPEN[i] + v) % 12)), got = new Set(pcs.filter((v) => v !== null));
+      if ([...got].some((v) => !tones.has(v))) return null; if ([...need].some((v) => !got.has(v))) return null;
+      if (pcs[lo] !== bassPc) return null;
+      const fretted = fr.map((v, i) => [v, i]).filter(([v]) => typeof v === 'number' && v > 0); if (!fretted.length) return null;
+      const f0 = Math.min(...fretted.map(([v]) => v)), fmax = Math.max(...fretted.map(([v]) => v)); if (fmax - f0 > 3) return null;
+      if (p > 0 && f0 !== p) return null;   // 같은 모양이 여러 포지션에서 중복되지 않게 가장 낮은 프렛 기준으로만
+      // 바레: 가장 낮은 프렛을 여러 줄이 누르고, 그 사이에 열린 줄·뮤트 줄이 없을 때
+      const at0 = fretted.filter(([v]) => v === f0).map(([, i]) => i); let barre = null;
+      if (at0.length >= 2) { const a = Math.min(...at0), b = Math.max(...at0); let ok = true; for (let i = a; i <= b; i++) if (fr[i] === 'x' || fr[i] === 0 || (typeof fr[i] === 'number' && fr[i] < f0)) ok = false; if (ok) barre = { fret: f0, from: a, to: b, finger: 1 }; }
+      const others = fretted.filter(([v, i]) => !(barre && v === f0 && i >= barre.from && i <= barre.to));
+      const nf = (barre ? 1 : 0) + others.length; if (nf > 4) return null;
+      const opens = fr.filter((v) => v === 0).length, xs = fr.filter((v) => v === 'x').length, n = played.length;
+      const score = nf * 2 + xs * 1.5 + p * 0.6 - n * 0.6 + (pcs[lo] === P.root ? 0 : 2) + (barre ? 1 : 0) - (opens && p === 0 ? 2.5 : 0) + (fmax - f0) * 0.3 + (got.size < tones.size ? 1.5 : 0);
+      // 손가락 번호: 바레=1, 나머지는 낮은 프렛·낮은 줄 순
+      const fingers = Array(6).fill(null); let fg = barre ? 2 : 1; others.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, i]) => { fingers[i] = Math.min(4, fg++); });
+      const frets = fr.map((v, i) => (barre && typeof v === 'number' && v === f0 && i >= barre.from && i <= barre.to ? null : v));
+      return { frets, fingers, barre, base: fmax <= 5 ? 1 : f0, score, kind: barre ? 'barre' : opens ? 'open' : 'close', pos: f0 };
+    }
+    out.sort((a, b) => a.score - b.score);
+    const pick = [], add = (arr, n) => arr.slice(0, n).forEach((x) => { if (!pick.includes(x)) pick.push(x); });
+    const best = out.length ? out[0].score : 0, per = {}, lim = (arr, n, each) => arr.filter((x) => (per[x.kind + x.pos] = (per[x.kind + x.pos] || 0) + 1) <= each).slice(0, n);
+    add(lim(out.filter((x) => x.kind === 'open' && x.score <= best + 3), 2, 2), 2); add(lim(out.filter((x) => x.kind === 'barre'), 4, 1), 4); add(lim(out.filter((x) => x.kind === 'close'), 2, 1), 2);
+    return pick.sort((a, b) => (a.kind === 'open' ? -1 : 0) - (b.kind === 'open' ? -1 : 0) || a.pos - b.pos || a.score - b.score);
+  }
+  let shapeTimer = 0;
+  function drawShapes() {
+    const box = $('#shapes'); if (!box) return; clearTimeout(shapeTimer);
+    shapeTimer = setTimeout(() => {
+      box.replaceChildren(); const name = window.fixChordName((cur.name || '').trim());
+      if (!name) { const h = document.createElement('span'); h.className = 'hint'; h.textContent = '코드 이름을 입력하면 추천 코드폼을 보여 줘요'; box.append(h); return; }
+      const list = findShapes(name);
+      if (!list.length) { const h = document.createElement('span'); h.className = 'hint'; h.textContent = '이 이름의 추천 폼을 찾지 못했어요'; box.append(h); return; }
+      list.forEach((sh) => {
+        const f = { name, frets: sh.frets, fingers: sh.fingers, base: sh.base, barre: sh.barre }, b = document.createElement('button'); b.className = 'shp';
+        const cap = document.createElement('small'); cap.textContent = sh.kind === 'open' ? '오픈' : sh.barre ? `바레 ${sh.barre.fret}프렛` : `${sh.pos}프렛`;
+        b.append(diagram(f, { label: 'finger' }), cap); b.title = '누르면 이 폼이 찍혀요';
+        b.onclick = () => { cur.frets = sh.frets.slice(); cur.fingers = sh.fingers.slice(); cur.base = sh.base; cur.barre = sh.barre ? { ...sh.barre } : null; if (np.label !== 'finger') { np.label = 'finger'; saveNp(); } sync(); };
+        box.append(b);
+      });
+    }, 60);
+  }
   let autoName = '';
   function drawSuggest() {
     const list = suggest(cur), box = $('#sug');
@@ -166,7 +237,7 @@
     }
     $('#bsvg').replaceChildren(diagram(cur, { edit: true, label: np.label }));
     place();
-    drawSuggest();
+    drawSuggest(); drawShapes();
     document.querySelectorAll('#lbl button').forEach((b) => b.classList.toggle('on', b.dataset.l === np.label));
     $('#mdot').classList.toggle('on', !fmode); $('#mfin').classList.toggle('on', fmode);
     drawList();
@@ -272,7 +343,7 @@
     if (typeof cur.frets[i] !== 'number' || cur.frets[i] === 0) cur.fingers[i] = null;
     sync();
   });
-  $('#name').addEventListener('input', (e) => { const el = e.target, v = window.fixChordName(el.value); if (v !== el.value) { const c = el.selectionStart; el.value = v; try { el.setSelectionRange(c, c); } catch (x) { /* noop */ } } cur.name = v; drawList(); });
+  $('#name').addEventListener('input', (e) => { const el = e.target, v = window.fixChordName(el.value); if (v !== el.value) { const c = el.selectionStart; el.value = v; try { el.setSelectionRange(c, c); } catch (x) { /* noop */ } } cur.name = v; drawList(); drawShapes(); });
   const setBase = (e) => {
     e.target.value = e.target.value.replace(/\D/g, '');
     const n = Math.round(Number(e.target.value));
