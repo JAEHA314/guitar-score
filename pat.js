@@ -127,7 +127,8 @@
         svg.append(el('rect', { x: bx - 2, y: 3, width: w, height: 15, fill: 'none', class: 'ln', 'stroke-width': 1 }));
         svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
       }
-      const sameCh = b > 0 && endCh(bars[b - 1]).name === ch.name;   // 앞 마디와 같은 코드가 이어지면 이름은 첫 마디에만
+      const held = (x) => x.p.steps.filter((q) => q.k !== 'r').length <= 2;   // 길게 늘이는 마디(음 1~2개)인지
+      const sameCh = b > 0 && endCh(bars[b - 1]).name === ch.name && held(bars[b - 1]) === held(bar);   // 같은 코드가 이어져도 늘이던 마디 → 연주하는 마디로 바뀌면 이름을 한 번 더 적음   // 앞 마디와 같은 코드가 이어지면 이름은 첫 마디에만
       if (!sameCh) chordTxt(bx + shift, ch.name.replace(' (예시)', ''));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0, name: ch.name.replace(' (예시)', '') }];
