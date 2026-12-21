@@ -1470,7 +1470,10 @@
       const d = mk('button', 'songcard');
       const t = mk('b', '', s.title || '(제목 없음)'); const a = mk('span', 'sa', s.artist || '');
       const m = mk('small', '', `마디 ${s.bars.length}개${s.capo ? ' · 카포 ' + s.capo : ''}`);
-      d.append(t, a, m); d.onclick = () => openSong(s); box.append(d);
+      const pb = mk('span', 'pbadges'), LET = { guitar: 'G', bass: 'B', vocal: 'V', keys: 'K', drum: 'D' }, cnt = {};
+      (s.parts && s.parts.length ? s.parts : (s.bars.length ? [{ kind: 'guitar' }] : [])).forEach((p) => { cnt[p.kind] = (cnt[p.kind] || 0) + 1; });
+      ['guitar', 'bass', 'vocal', 'keys', 'drum'].forEach((k) => { if (cnt[k]) { const e = mk('i', 'pbd pbd-' + k, LET[k] + (cnt[k] > 1 ? cnt[k] : '')); e.title = { guitar: '기타', bass: '베이스', vocal: '보컬', keys: '건반', drum: '드럼' }[k] + (cnt[k] > 1 ? ' ' + cnt[k] + '개' : ''); pb.append(e); } });
+      d.append(t, a, m, pb); d.onclick = () => openSong(s); box.append(d);
     });
   }
   G.onList = drawList;
