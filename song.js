@@ -602,16 +602,22 @@
     const box = $('#vcodes'); box.hidden = !vcOpen; box.replaceChildren();
     $('#vchords').classList.toggle('on', vcOpen);
     if (!vcOpen) return;
-    const t = mk('div', 'vch'); t.append(mk('b', '', `이 곡의 코드 ${cur.cset.length}개`));
+    const t = mk('div', 'vch'); t.append(mk('b', '', `이 곡의 코드 ${new Set(cur.cset.map((s) => s.name)).size}개`));
     const tg = mk('button', '', G.labelText()); tg.onclick = () => { G.nextLabel(); drawVCodes(); };
     t.append(tg);
     const grid = mk('div', 'slgrid vcgrid');
     if (!cur.cset.length) grid.append(mk('span', 'hint', '등록된 코드가 없어요. 수정 화면에서 추가해 주세요.'));
-    cur.cset.forEach((sl) => {
+    const mkC = (sl, alt) => {
       const f = formOf(sl), c = mk('div', 'slmini' + (f ? '' : ' no'));
       const m = mk('div', 'mini');
       if (f) m.append(G.diagram(f, '')); else m.append(mk('span', 'nolinktxt', '폼 없음'));
-      c.append(mk('b', '', slLabel(sl)), m); grid.append(c);
+      c.append(mk('b', '', alt ? slLabel(sl).slice(sl.name.length).trim() : slLabel(sl)), m); return c;
+    };
+    [...new Set(cur.cset.map((s) => s.name))].forEach((nm) => {   // 이름이 같은 코드는 한 카드로 묶음
+      const grp = cur.cset.filter((s) => s.name === nm);
+      if (grp.length === 1) { grid.append(mkC(grp[0], false)); return; }
+      const w = mk('div', 'slgrp'); w.style.gridColumn = 'span ' + Math.min(grp.length, 4);
+      const row = mk('div', 'grow'); grp.forEach((sl) => row.append(mkC(sl, true))); w.append(mk('b', '', nm), row); grid.append(w);
     });
     box.append(t, grid);
   }
