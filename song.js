@@ -649,8 +649,8 @@
   window.addEventListener('touchend', () => { if (pmd && pmd.touch) pmEnd(); });
   function bendMove(e) {   // 벤딩 표시를 잡고 끌어 릴리즈(내려오기 시작하는) 위치 조절
     if (!bdrag) return; const z = tcell(bdrag.i, bdrag.c, bdrag.s); if (!z) return;
-    const sx = (e.clientX - bdrag.rb.left) / bdrag.rb.width * bdrag.W, v = Math.max(0.05, Math.min(0.95, (sx - bdrag.x0) / (bdrag.x1 - bdrag.x0)));
-    if (Math.abs((z.bp === undefined ? 0.5 : z.bp) - v) < 0.02) return; z.bp = Math.round(v * 100) / 100; persist(); drawPrev('#bprev', true);
+    const sx = (e.clientX - bdrag.rb.left) / bdrag.rb.width * bdrag.W, v = Math.max(z.br ? 0.05 : 0, Math.min(0.95, (sx - bdrag.x0) / (bdrag.x1 - bdrag.x0)));
+    if (Math.abs((z.bp === undefined ? (z.br ? 0.5 : 0) : z.bp) - v) < 0.02) return; z.bp = Math.round(v * 100) / 100; persist(); drawPrev('#bprev', true);
   }
   window.addEventListener('mousemove', (e) => { if (bdrag && !bdrag.touch) bendMove(e); });
   window.addEventListener('mouseup', () => { if (bdrag && !bdrag.touch) { bdrag = null; noBendClick = true; setTimeout(() => { noBendClick = false; }, 60); } });

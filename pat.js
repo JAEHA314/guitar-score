@@ -152,15 +152,15 @@
             svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + 4 : y - 4, y2: nt.t === '/' ? y - 4 : y + 4, 'stroke-width': 1.3 }));
           } else if (nt.t === 'b') {
             const x = it.x + 7, lab = { '1': 'full', '1 1/2': '1 1/2' }[nt.bn || '1/2'] || nt.bn, xe = nx ? x2 - 6 : x + 40;
-            const px = nt.br ? x + 9 + Math.max(0, (xe - x - 12)) * Math.min(1, Math.max(0, nt.bp === undefined ? 0.5 : nt.bp)) : x + 9;   // 릴리즈 있으면 꼭대기 위치(bp)를 조절 가능
+            const px = x + 9 + Math.max(0, (xe - x - 12)) * Math.min(1, Math.max(0, nt.bp === undefined ? (nt.br ? 0.5 : 0) : nt.bp));   // 벤딩 화살표 위치(bp, 길이)를 끌어서 조절 (릴리즈면 꼭대기 위치)
             svg.append(el('path', { class: 'ln', d: `M${x} ${y + 3} q${px - x} 0 ${px - x} -10`, fill: 'none', 'stroke-width': 1.3 }));
             svg.append(el('path', { class: 'dot', d: `M${px} ${y - 11} l-3 5 l6 0 z` }));
             svg.append(el('text', { x: px, y: y - 15, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700 }, lab));
             if (nt.br) {   // 릴리즈: 꼭대기에서 다음 음으로 내려오는 화살표
               svg.append(el('path', { class: 'ln', d: `M${px + 2} ${y - 12} C${px + 2 + (xe - px) * 0.45} ${y - 19} ${xe} ${y - 22} ${xe} ${y - 5}`, fill: 'none', 'stroke-width': 1.3 }));
               svg.append(el('path', { class: 'dot', d: `M${xe} ${y - 2} l-3 -5 l6 0 z` }));
-              bends.push({ t: it.t, s: nt.str, px, py: y - 15, x0: x + 9, x1: xe - 3 });
             }
+            bends.push({ t: it.t, s: nt.str, px, py: y - 15, x0: x + 9, x1: xe - 3, rel: !!nt.br });
           } else if (nt.t === '~') {
             let d = `M${it.x + 7} ${y}`; for (let q = 0; q < 4; q++) d += ` q2.5 ${q % 2 ? 3 : -3} 5 0`;
             svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));
