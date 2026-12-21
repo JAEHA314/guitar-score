@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261221i15">
+<link rel="stylesheet" href="style.css?v=20261221i16">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -130,7 +130,6 @@
       <div class="row" style="margin:6px 0 8px;align-items:center"><button id="lymode" class="tbtn" title="가사 입력 (T 키 / Esc: 끝내기)"><span class="tico">T</span> 가사 입력 <kbd>T</kbd></button><button id="bplay" data-play="tab" class="tbtn" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로"><span class="tico">▶</span> 재생</button><button data-met class="tbtn" title="박자 소리(메트로놈)">메트로놈</button><select data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><button id="patmode" class="tbtn" title="주법을 골라 마디에 넣기"><span class="tico">♪</span> 주법 넣기</button><button id="tabmode" class="tbtn" title="악보에서 TAB 직접 편집 (Esc: 끝내기)"><span class="tico">♯</span> TAB 편집</button><span class="hint" id="bhint" style="flex:1;margin:0">악보에서 직접 고쳐요 · 코드 이름을 누르면 코드 변경(코드 줄의 다른 위치를 누르면 거기서 코드가 바뀌어요) · 음표 부분을 누르면 주법 변경 · 더블클릭/우클릭: 구절 이름·복제·삭제 · Shift/⌘ 클릭: 여러 마디 · 끌어서 순서 이동 · ⌘C/⌘V · Backspace</span><span class="hint" id="lyhint" hidden style="flex:1;margin:0">입력할 음표 아래 자리를 누르세요 · 띄어쓰기/Enter: 다음 음표 · 음표 사이는 그 자리를 직접 클릭 · 끌어서 여러 칸 선택 → ⌘C/⌘X/⌘V, Backspace · Esc 또는 버튼을 다시 눌러 끝내기</span></div>
       <div id="pattools" class="tabtools" hidden></div>
       <div id="tabtools" class="tabtools" hidden></div>
-      <div class="hint" id="tabhint" hidden>먼저 음표 길이를 고르고(단축키 A 16분 · S 8분 · D 4분 · F 2분 · G 온음표 · . 점음표 / Option+1~5), 악보의 줄을 눌러 숫자를 입력해요. 이미 입력한 음을 선택해 두고 길이를 고르면 그 음의 길이가 바뀌어요. Enter(또는 숫자 패드)를 누르면 그 길이만큼 다음 칸으로 가요. 방향키는 한 칸씩 이동(마디를 넘어가요), [ ] 키는 길이 변경. 이음줄은 앞 마디의 같은 줄 음과 이어져요. 단축키: h p / \ b ~ x t(이음줄) P.M.(시작 칸에서 끝 칸까지 끌기) · R 쉼표 · 음표 앞 빈 곳에 넣으면 자동으로 끼워져요 · 음표를 끌어서 순서 바꾸기 · Backspace 지우기 · Esc 끝내기</div>
       <div id="bprev" class="miniprev"></div>
       <div id="sbars" hidden></div>
       <div id="sbar"></div>
@@ -140,10 +139,10 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221i15"></script>
-<script src="play.js?v=20261221i15"></script>
-<script src="song.js?v=20261221i15"></script>
-<script src="pat.js?v=20261221i15"></script>
-<script src="sync.js?v=20261221i15"></script>
+<script src="app.js?v=20261221i16"></script>
+<script src="play.js?v=20261221i16"></script>
+<script src="song.js?v=20261221i16"></script>
+<script src="pat.js?v=20261221i16"></script>
+<script src="sync.js?v=20261221i16"></script>
 </body>
 </html>
