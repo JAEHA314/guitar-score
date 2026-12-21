@@ -1146,8 +1146,8 @@
   function delPart() {
     ensureParts(); const p = curPart(); if (!p) return;
     if (cur.parts.length < 2) {
-      pickModal(`"${p.name}" 파트를 지울까요? 악보 내용이 모두 사라지고, 코드·가사는 그대로 남아요. 그다음 ＋ 파트로 새로 만들 수 있어요`, [{ label: '지우기', val: 1 }], () => {
-        leaveModes(); ensureIds(); cur.bars.forEach((b) => { PF.forEach((k) => { delete b[k]; }); }); cur.parts = []; cur.ap = null; mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
+      pickModal(`"${p.name}" 파트를 지울까요? 마지막 파트라서 코드·가사·마디까지 악보 내용이 전부 사라져요(제목·조표·템포만 남아요)`, [{ label: '지우기', val: 1 }], () => {
+        leaveModes(); cur.bars = []; cur.cset = []; cur.pats = []; cur.parts = []; cur.ap = null; mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
       });
       return;
     }
