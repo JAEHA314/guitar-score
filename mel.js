@@ -28,7 +28,7 @@
       svg.append(el('line', { class: 'ln', x1: g.x0 + g.w0, x2: g.x0 + g.w0, y1: TOPY, y2: BOT, 'stroke-width': bi === bars.length - 1 && B.last ? 2.6 : 1.2 }));
       svg.append(el('text', { x: g.x0 + 2, y: TOPY - 6, 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(B.no)));
       if (opts.chords && B.chords) B.chords.forEach((c) => svg.append(el('text', { x: c.x, y: TOPY - 22, 'font-size': 16, 'font-weight': 700 }, c.name)));
-      if (opts.showTS && B.ts && (bi === 0 || B.showTS)) { const [a, b] = B.ts.split('/'); const tx = bi === 0 ? 62 : g.x0 + 12; svg.append(el('text', { x: tx, y: TOPY + 15, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, a)); svg.append(el('text', { x: tx, y: TOPY + 31, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, b)); }
+      if (opts.showTS && B.ts && (bi === 0 || B.showTS)) { const T0 = G.TS[B.ts] || { n: 4, d: 4 }, a = T0.n, b = T0.d; const tx = bi === 0 ? 62 : g.x0 + 12; svg.append(el('text', { x: tx, y: TOPY + 15, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, a)); svg.append(el('text', { x: tx, y: TOPY + 31, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, b)); }
       const notes = (bar.mel || []).slice().sort((a, b) => a.c - b.c);
       const beams = [], S = new Map(); let run = [];
       const flush = () => { if (run.length > 1) beams.push(run); run = []; };
@@ -54,6 +54,12 @@
         if (flagged) { const last = run[run.length - 1]; if (last && last.c + last.d === n.c && Math.floor(last.c / 4) === Math.floor(n.c / 4)) run.push(n); else { flush(); run = [n]; } } else flush();
       });
       flush();
+      // 붙임줄
+      notes.forEach((n, k) => {
+        if (!n.tie || n.r) return; const nx = notes.slice(k + 1).find((q) => !q.r), x1 = X(n.c) + 6, y = diaToY(n.dia), up = n.dia >= 34, dy = up ? -9 : 9;
+        const x2 = nx && nx.dia === n.dia ? X(nx.c) - 6 : g.x0 + g.w0 - 4; if (x2 - x1 < 6) return;
+        svg.append(el('path', { class: 'ln', d: `M${x1} ${y + (up ? -5 : 5)} Q${(x1 + x2) / 2} ${y + dy * 1.8} ${x2} ${y + (up ? -5 : 5)}`, fill: 'none', 'stroke-width': 1.3 }));
+      });
       // 이어진 8분·16분음표는 빔으로 묶고, 혼자인 건 꼬리표
       const beamed = new Set(); beams.forEach((r) => r.forEach((n) => beamed.add(n)));
       notes.forEach((n) => {

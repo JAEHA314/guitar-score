@@ -449,7 +449,7 @@
   const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
   function buildPlay() {
     const sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = cur.capo || 0, tun = tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
-    let t = 0; const playMelOn = hasMel() && (tabless() || vmelOn);
+    let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
     cur.bars.forEach((b) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
       bars.push(t); for (let q = 0; q < T.len; q += T.beat) beats.push({ t: t + q * sp, acc: q === 0 });
@@ -472,7 +472,7 @@
         });
         tp += s.u;
       });
-      if (playMelOn) (b.mel || []).forEach((n) => { if (!n.r) evs.push({ t: t + n.c * sp, m: G.mel.pitchOf(n), d: n.d * sp, lead: true }); });
+      if (playMelOn) (b.mel || []).slice().sort((x, y) => x.c - y.c).forEach((n) => { if (n.r) { melPrev = null; return; } const m = G.mel.pitchOf(n); if (melPrev && melPrev.tie && melPrev.m === m && melPrev.end === t + n.c * sp) { melPrev.ev.d += n.d * sp; melPrev.end += n.d * sp; melPrev.tie = n.tie; return; } const ev = { t: t + n.c * sp, m, d: n.d * sp, lead: true }; evs.push(ev); melPrev = { tie: n.tie, m, ev, end: ev.t + ev.d }; });
       t += Math.max(T.len, tp) * sp;
     });
     evs.sort((a, c) => a.t - c.t);
@@ -819,6 +819,7 @@
       m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개` : `${i + 1}번 마디`));
       const add = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = () => { closeMenu(); fn(); }; m.append(e); };
       if (pk.length === 1) add('구절 이름…', () => { const v = prompt('구절 이름 (예: Verse, 후렴) — 비우면 지워요', cur.bars[i].label || ''); if (v !== null) { cur.bars[i].label = v.trim().slice(0, 12); render(false); } });
+      add('못갖춘마디로…', () => pickupMenu(pk));
       add('복제', () => { const cl = pk.map((k) => clone(cur.bars[k])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, n) => at + n)); sel = at; anc = at; render(); });
       add('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, n) => !s.has(n)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger');
     });
@@ -951,7 +952,7 @@
     let prevTs = null;
     const bars = cur.bars.map((b, i) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
-      const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
+      const sameSig = (a, c) => a === c || (G.TS[a].n === G.TS[c].n && G.TS[a].d === G.TS[c].d), showTS = i === 0 || !sameSig(p.ts, prevTs); prevTs = p.ts;
       return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });
     const keepScroll = mini ? box.scrollTop : 0;
@@ -1144,6 +1145,21 @@
       const im = mk('button', 'pchip', '파일에서 불러오기'); im.title = 'MusicXML·MIDI 파일의 파트를 이 곡에 넣기'; im.onclick = () => { let fi = $('#pfile'); if (!fi) { fi = document.createElement('input'); fi.type = 'file'; fi.id = 'pfile'; fi.accept = '.musicxml,.xml,.mxl,.mid,.midi'; fi.hidden = true; document.body.append(fi); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (f) importPartFile(f); }; } fi.click(); }; box.append(im);
       const dl = mk('button', 'pchip del', '삭제'); dl.onclick = delPart; box.append(dl);
     });
+  }
+  /* 못갖춘마디(짧은 마디): 마디 길이를 박 단위로 줄이기 */
+  const sigOf = (ts) => { const T = G.TS[ts]; return T.n + '/' + T.d; };
+  function setBarLen(i, L) {
+    const b = cur.bars[i]; if (!b.free) b.free = materialize(b); const f = b.free, base = sigOf(f.ts), full = G.TS[base].len;
+    f.ts = L >= full ? base : `pk${L}_${base}`; b.pat = null;
+    f.cells = f.cells.filter((c) => c.c < L); f.cells.forEach((c) => { if (c.c + (c.d || 1) > L) c.d = L - c.c; });
+    f.pm = (f.pm || []).filter((c) => c < L);
+    if (b.mel) { b.mel = b.mel.filter((n) => n.c < L); b.mel.forEach((n) => { if (n.c + n.d > L) n.d = [16, 12, 8, 6, 4, 3, 2, 1].find((x) => x <= L - n.c) || 1; }); }
+    if (b.ly) b.ly.length = Math.min(b.ly.length, L);
+  }
+  function pickupMenu(pk) {
+    const full = G.TS[sigOf(barTs(cur.bars[pk[0]]))].len, opts = [[2, '1/2박 (8분음표 1개)'], [4, '1박'], [8, '2박'], [12, '3박']].filter((o) => o[0] < full).map(([v, l]) => ({ label: l, val: v }));
+    opts.push({ label: '보통 마디로 되돌리기', val: full });
+    pickModal('이 마디의 길이를 정해 주세요 (못갖춘마디)', opts, (L) => { pk.forEach((i) => setBarLen(i, L)); persist(); render(false); drawPrev('#vprev'); });
   }
   /* ---------- 악보 파일 불러오기 (MIDI) ---------- */
   function pickModal(title, rows, onPick) {

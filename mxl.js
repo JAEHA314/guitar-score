@@ -47,40 +47,47 @@
     const TSD = G.TS[tsN + '/' + tsD] ? tsN + '/' + tsD : '4/4', len = G.TS[TSD].len;
     const nbars = Math.min(300, Math.max(...partsEl.map((p) => qa(p, ':scope > measure').length)));
     const bars = Array.from({ length: nbars }, () => ({ id: uid() + Math.random().toString(36).slice(2, 5), chord: null, pat: null })), harm = Array(nbars).fill(null), weight = Array.from({ length: nbars }, () => Array(12).fill(0));
-    const parts = [];
+    const parts = [], blen = Array(nbars).fill(len);
     partsEl.forEach((pe, pi) => {
-      let div = 1, hasTab = false, strMax = 0, lyrics = 0; const mel = Array.from({ length: nbars }, () => new Map()), cells = Array.from({ length: nbars }, () => []), lyr = Array.from({ length: nbars }, () => ({}));
+      let div = 1, hasTab = false, strMax = 0, lyrics = 0; const lastOf = {}, mlen = []; const mel = Array.from({ length: nbars }, () => new Map()), cells = Array.from({ length: nbars }, () => []), lyr = Array.from({ length: nbars }, () => ({}));
       qa(pe, ':scope > measure').slice(0, nbars).forEach((me, bi) => {
-        const dv = q(me, 'divisions'); if (dv) div = parseFloat(dv.textContent) || div; const u = div / 4; let pos = 0, lastStart = 0; const lastOf = {};
+        const dv = q(me, 'divisions'); if (dv) div = parseFloat(dv.textContent) || div; const u = div / 4; let pos = 0, lastStart = 0, maxPos = 0, implicit = me.getAttribute('implicit') === 'yes' || me.getAttribute('number') === '0';
         [...me.children].forEach((ch) => {
+          maxPos = Math.max(maxPos, pos);
           if (ch.nodeName === 'backup') pos -= num(ch, 'duration', 0); else if (ch.nodeName === 'forward') pos += num(ch, 'duration', 0);
           else if (ch.nodeName === 'harmony' && pi === 0) { const r = q(ch, 'root-step'); if (r && harm[bi] === null) { const pc = (STEP[r.textContent] + num(ch, 'root-alter', 0) + 12) % 12, k = q(ch, 'kind'), kt = k ? k.textContent : 'major'; let suf = k && k.getAttribute('text') != null && k.getAttribute('text') !== '' ? k.getAttribute('text') : (SUF[kt] !== undefined ? SUF[kt] : ''); if (k && k.getAttribute('text') === '' ) suf = SUF[kt] || ''; harm[bi] = NM[pc] + suf; } }
           else if (ch.nodeName === 'note') {
             const dur = num(ch, 'duration', 0), isChord = !!q(ch, 'chord'), grace = !!q(ch, 'grace'); let st = isChord ? lastStart : pos; if (grace) return;
             const c = Math.round(st / u);
-            if (!isChord) { lastStart = pos; pos += dur; }
+            if (!isChord) { lastStart = pos; pos += dur; maxPos = Math.max(maxPos, pos); }
             if (q(ch, 'rest')) return;
             const px = q(ch, 'pitch'); if (!px) return;
             const pc = STEP[(q(px, 'step') || {}).textContent] + num(px, 'alter', 0), midi = (num(px, 'octave', 4) + 1) * 12 + pc, d16 = Math.max(1, Math.round(dur / u));
             const tieStop = qa(ch, 'tie').some((t) => t.getAttribute('type') === 'stop');
-            const key = midi; if (tieStop && lastOf[key]) { lastOf[key].d += d16; return; }
-            const note = { c, d: d16, midi, str: null, fret: null }; lastOf[key] = note;
+            const key = midi, prev = tieStop ? lastOf[key] : null;
+            const note = { c, d: d16, midi, str: null, fret: null, bi }; lastOf[key] = note;
+            if (prev) { prev.tie = 1; note.cont = 1; const root = prev.root || prev; note.root = root; if (root.bi === bi) root.dt = (root.dt || root.d) + d16; }
             const sx = q(ch, 'technical string'), fx = q(ch, 'technical fret'); if (sx && fx) { note.str = parseInt(sx.textContent, 10); note.fret = parseInt(fx.textContent, 10); hasTab = true; strMax = Math.max(strMax, note.str); }
             const lx = q(ch, 'lyric text'); if (lx && c < len && !lyr[bi][c]) { const sy = (q(ch, 'lyric syllabic') || {}).textContent; lyr[bi][c] = lx.textContent + (sy === 'begin' || sy === 'middle' ? '-' : ''); lyrics++; }
             const m = mel[bi].get(c); if (!m || midi > m.midi) mel[bi].set(c, note);
-            (cells[bi]).push(note); weight[bi][midi % 12] += d16;
+            if (!note.cont || note.root.bi !== bi) cells[bi].push(note); weight[bi][midi % 12] += d16;
           }
         });
+        maxPos = Math.max(maxPos, pos); mlen[bi] = { l: Math.round(maxPos / u), implicit };
       });
+      if (pi === 0) mlen.forEach((q, bi) => { if (q && q.l > 0 && q.l < len && (q.implicit || bi === 0)) blen[bi] = q.l; });
       const name = names[pe.getAttribute('id')] || ('파트 ' + (pi + 1)), kind = guessKind(name, hasTab, strMax), data = {}, idx = [];
       bars.forEach((b, bi) => {
-        const o = { free: { ts: TSD, cells: [], pm: [] } }, m = [...mel[bi].values()].filter((n) => n.c < len).sort((a, b2) => a.c - b2.c), arr = []; let p = 0;
+        const L = blen[bi], tsn = L === len ? TSD : `pk${L}_${TSD}`, o = { free: { ts: tsn, cells: [], pm: [] } }, m = [...mel[bi].values()].filter((n) => n.c < L).sort((a, b2) => a.c - b2.c), arr = []; let p = 0;
         const rest = (f, t) => { let c = f; while (c < t) { const d = H.OK.find((x) => x <= t - c); arr.push({ c, d, r: 1 }); c += d; } };
-        m.forEach((n, k) => { if (n.c < p) return; rest(p, n.c); const nx = k + 1 < m.length ? m[k + 1].c : len, d = H.OK.find((x) => x <= Math.max(1, Math.min(n.d, nx - n.c, len - n.c))) || 1; const t = H.toDia(n.midi); arr.push({ c: n.c, d, dia: t.dia, acc: t.acc }); p = n.c + d; });
-        if (arr.length) o.mel = arr;
+        m.forEach((n, k) => { if (n.c < p) return; rest(p, n.c); const nx = k + 1 < m.length ? m[k + 1].c : L, d = H.OK.find((x) => x <= Math.max(1, Math.min(n.d, nx - n.c, L - n.c))) || 1; const t = H.toDia(n.midi); const e = { c: n.c, d, dia: t.dia, acc: t.acc }; if (n.tie) e.tie = 1; arr.push(e); p = n.c + d; });
+        rest(p, L); o.mel = arr;
         if (hasTab) {
-          const ons = [...new Set(cells[bi].map((n) => n.c))].sort((a, b2) => a - b2), ns = kind === 'bass' ? 4 : 6;
-          cells[bi].filter((n) => n.str && n.c < len).forEach((n) => { const nxt = ons.find((x) => x > n.c), d = H.OK.find((x) => x <= Math.max(1, Math.min(n.d, (nxt === undefined ? len : nxt) - n.c, len - n.c))) || 1; o.free.cells.push({ c: n.c, s: Math.max(0, ns - n.str), f: n.fret, d }); });
+          const ons = [...new Set(cells[bi].map((n) => n.c))].sort((a, b2) => a - b2), ns = kind === 'bass' ? 4 : 6; let cover = 0;
+          ons.forEach((c0) => { const nxt = ons.find((x) => x > c0), grp = cells[bi].filter((n) => n.c === c0 && n.str && c0 < L), want = Math.max(...grp.map((n) => n.dt || n.d), 1), d = H.OK.find((x) => x <= Math.max(1, Math.min(want, (nxt === undefined ? L : nxt) - c0, L - c0))) || 1;
+            if (c0 > cover) { let c = cover; while (c < c0) { const rd = H.OK.find((x) => x <= c0 - c); o.free.cells.push({ c, s: 0, f: 'r', d: rd }); c += rd; } }
+            grp.forEach((n) => o.free.cells.push({ c: c0, s: Math.max(0, ns - n.str), f: n.fret, d })); cover = Math.max(cover, c0 + d); });
+          let c = cover; while (c < L) { const rd = H.OK.find((x) => x <= L - c); o.free.cells.push({ c, s: 0, f: 'r', d: rd }); c += rd; }
         }
         if (lyrics && Object.keys(lyr[bi]).length) { const ly = []; Object.entries(lyr[bi]).forEach(([c, w]) => { ly[c] = w; }); o.ly = ly; }
         data[b.id] = o; idx[bi] = o;

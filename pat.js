@@ -3,7 +3,9 @@
   const G = window.GS;
   const $ = (s) => document.querySelector(s);
   const el = G.el;
-  const TS = { '4/4': { len: 16, beat: 4, n: 4, d: 4 }, '3/4': { len: 12, beat: 4, n: 3, d: 4 }, '2/4': { len: 8, beat: 4, n: 2, d: 4 }, '6/8': { len: 12, beat: 6, n: 6, d: 8 } };
+  const TS0 = { '4/4': { len: 16, beat: 4, n: 4, d: 4 }, '3/4': { len: 12, beat: 4, n: 3, d: 4 }, '2/4': { len: 8, beat: 4, n: 2, d: 4 }, '6/8': { len: 12, beat: 6, n: 6, d: 8 } };
+  // 못갖춘마디: 'pk{16분음표 길이}_{박자}' 이름이면 그 길이의 짧은 마디(박자표는 원래 박자 그대로)
+  const TS = new Proxy(TS0, { get(t, k) { if (typeof k === 'string' && !(k in t)) { const m = /^pk(\d+)_(\d+)\/(\d+)$/.exec(k); if (m) t[k] = { len: +m[1], beat: Math.min(4, +m[1]), n: +m[2], d: +m[3], pk: 1 }; } return t[k]; }, ownKeys(t) { return Reflect.ownKeys(t); } });
   // 음표 모양 아이콘 (u: 16분음표 단위 길이, rest: 쉼표 여부)
   const SV = 'http://www.w3.org/2000/svg';
   function durIcon(u, rest) {
@@ -328,7 +330,7 @@
   $('#srcback').onclick = () => show('songs');
 
   /* ---------- 주법 편집 ---------- */
-  $('#pts').replaceChildren(...Object.keys(TS).map((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k + ' 박자'; return o; }));
+  $('#pts').replaceChildren(...Object.keys(TS).filter((k) => !/^pk/.test(k)).map((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k + ' 박자'; return o; }));
   function fillChords() {
     const keep = $('#pchord').value;
     const list = [EXAMPLE, ...G.getChords()];
