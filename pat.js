@@ -77,19 +77,19 @@
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab) {
-    const lh = notab ? 4 : LH, S0 = notab ? TOP + 2.5 * lh + 5 : TOP + 5 * lh + 10;
+    const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
     const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = S0 + 62 + (hasLy ? 24 : 0);
+    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
-    const sy = (i) => TOP + (5 - i) * lh;
+    const sy = (i) => TOP + OFF + (5 - i) * lh, bt = notab ? LY - 12 : sy(5), bb = notab ? LY + 12 : sy(0);
     if (notab) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
     else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
-    svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: sy(5), y2: sy(0), 'stroke-width': 1.4 }));
+    svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: bt, y2: bb, 'stroke-width': 1.4 }));
     if (!notab) ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
     const drawTS = (t, x) => {
-      svg.append(el('text', { x, y: TOP + (notab ? 9 : 20), 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.n)));
-      svg.append(el('text', { x, y: TOP + (notab ? 20 : 38), 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.d)));
+      svg.append(el('text', { x, y: notab ? LY - 2 : TOP + 20, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.n)));
+      svg.append(el('text', { x, y: notab ? LY + 10 : TOP + 38, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.d)));
     };
     let bx = LM; const geo = [], dpts = [];
     bars.forEach((bar, b) => {
@@ -97,7 +97,7 @@
       const shift = bar.showTS && b > 0 ? TSX : 0;
       if (bar.showTS) drawTS(t, b === 0 ? 30 : bx + 12);
       const px = (u) => bx + shift + 8 + u * UX * scl[b] + 6;
-      svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: sy(5), y2: sy(0), 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : 1.2 }));
+      svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: bt, y2: bb, 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : 1.2 }));
       if (bar.label) {
         const w = bar.label.length * 7.5 + 10;
         svg.append(el('rect', { x: bx - 2, y: 3, width: w, height: 15, fill: 'none', class: 'ln', 'stroke-width': 1 }));
@@ -118,10 +118,10 @@
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
       }
-      const BY = S0 + 30;
+      const BY = notab ? LY - 17 : S0 + 30, YH = LY + 11;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
         if (!it.notes.length) continue;
-        const ys = it.notes.map((n) => sy(n.str)), y1 = notab ? TOP + 3 : Math.min(...ys) - 6, y2 = notab ? TOP + 18 : Math.max(...ys) + 6;
+        const ys = it.notes.map((n) => sy(n.str)), y1 = notab ? LY - 9 : Math.min(...ys) - 6, y2 = notab ? LY + 11 : Math.max(...ys) + 6;
         if (it.s.u >= 8 && !notab) svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
         if (!(it.s.k === 'l' || it.s.roll) || it.notes.length < 2) continue;
         const ax = it.x - (it.s.u >= 8 ? 15 : 11), up = (it.s.k === 'l' ? it.s.dir : it.s.roll) === 'U';
@@ -134,14 +134,25 @@
         const u = it.s.u;
         if (!it.notes.length) {
           const x = it.x;
-          svg.append(el('path', { class: 'ln', d: `M${x + 2} ${S0 + 4} L${x - 2} ${S0 + 12} L${x + 2} ${S0 + 14} L${x - 2} ${S0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
+          svg.append(el('path', { class: 'ln', d: notab ? `M${x + 2} ${LY - 9} L${x - 2} ${LY - 1} L${x + 2} ${LY + 1} L${x - 2} ${LY + 11}` : `M${x + 2} ${S0 + 4} L${x - 2} ${S0 + 12} L${x + 2} ${S0 + 14} L${x - 2} ${S0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
+          continue;
+        }
+        if (notab) {
+          const hollow = u >= 8;
+          if (u === 16) svg.append(el('ellipse', { class: 'ln', cx: it.x, cy: YH - 1, rx: 5.5, ry: 3.6, fill: 'none', 'stroke-width': 1.6 }));
+          else {
+            svg.append(el('path', { class: hollow ? 'ln' : 'dot', d: `M${it.x - 6} ${YH + 4} L${it.x - 1.5} ${YH + 4} L${it.x + 5} ${YH - 4} L${it.x + .5} ${YH - 4} z`, fill: hollow ? 'none' : undefined, 'stroke-width': hollow ? 1.2 : 0 }));
+            svg.append(el('line', { class: 'ln', x1: it.x + 4.3, x2: it.x + 4.3, y1: BY, y2: YH - 3, 'stroke-width': 1.4 }));
+          }
+          if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 10, cy: YH, r: 1.8 }));
           continue;
         }
         if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: S0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: S0, y2: BY, 'stroke-width': 1.5 }));
-        if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 7, cy: BY - 4, r: 1.8 }));
+        if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 9, cy: BY - 4, r: 1.8 }));
         if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
+      const SX = notab ? 4.3 : 0;
       const small = (it) => it.notes.length && it.s.u <= 3;
       let i = 0;
       while (i < items.length) {
@@ -151,16 +162,16 @@
         let j = i + 1;
         while (j < items.length && small(items[j]) && Math.floor(items[j].t / t.beat) === beat) grp.push(items[j++]);
         if (grp.length >= 2) {
-          svg.append(el('rect', { class: 'dot', x: grp[0].x - .75, y: BY - 3, width: grp[grp.length - 1].x - grp[0].x + 1.5, height: 3.2 }));
+          svg.append(el('rect', { class: 'dot', x: grp[0].x - .75 + SX, y: notab ? BY : BY - 3, width: grp[grp.length - 1].x - grp[0].x + 1.5, height: 3.2 }));
           grp.forEach((g, k) => {
             if (g.s.u !== 1) return;
             const nx = grp[k + 1], pv = grp[k - 1];
-            if (nx && nx.s.u === 1) svg.append(el('rect', { class: 'dot', x: g.x - .75, y: BY - 8, width: nx.x - g.x + 1.5, height: 3 }));
-            else if (!(pv && pv.s.u === 1)) { const dir = pv ? -1 : 1; svg.append(el('rect', { class: 'dot', x: dir > 0 ? g.x : g.x - 6, y: BY - 8, width: 6, height: 3 })); }
+            if (nx && nx.s.u === 1) svg.append(el('rect', { class: 'dot', x: g.x - .75 + SX, y: notab ? BY + 5 : BY - 8, width: nx.x - g.x + 1.5, height: 3 }));
+            else if (!(pv && pv.s.u === 1)) { const dir = pv ? -1 : 1; svg.append(el('rect', { class: 'dot', x: (dir > 0 ? g.x : g.x - 6) + SX, y: notab ? BY + 5 : BY - 8, width: 6, height: 3 })); }
           });
         } else {
           const flags = it.s.u === 1 ? 2 : 1;
-          for (let f = 0; f < flags; f++) svg.append(el('path', { class: 'ln', d: `M${it.x} ${BY - f * 6} q8 4 5 12`, fill: 'none', 'stroke-width': 1.6 }));
+          for (let f = 0; f < flags; f++) svg.append(el('path', { class: 'ln', d: notab ? `M${it.x + SX} ${BY + f * 6} q8 4 5 12` : `M${it.x} ${BY - f * 6} q8 4 5 12`, fill: 'none', 'stroke-width': 1.6 }));
         }
         i = j;
       }
