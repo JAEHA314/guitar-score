@@ -341,3 +341,5 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .slitem.drop-l{box-shadow:-4px 0 0 0 var(--accent)}
 .slitem.drop-r{box-shadow:4px 0 0 0 var(--accent)}
 .slitem{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tabtools .twarn{flex-basis:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;color:var(--danger)}
+.tabtools .twarn button{color:var(--danger);text-align:left;background:none;border:0;padding:2px 0}

@@ -508,6 +508,23 @@
     }
     return null;
   }
+  function barIssues(b) {   // 직접 입력한 마디의 음표 길이가 안 맞는지 검사만 함 (고치지는 않음)
+    if (!b.free || !b.free.cells.length) return [];
+    const len = barLen(b), cols = [...new Set(b.free.cells.map((z) => z.c))].sort((x, y) => x - y), out = []; let over = false, end = false, filled = 0, at = 0;
+    cols.forEach((c, k) => {
+      const nx = k + 1 < cols.length ? cols[k + 1] : len, dm = Math.max(...b.free.cells.filter((z) => z.c === c).map((z) => z.d || 0)), d = dm || (nx - c);
+      if (c + d > nx && k + 1 < cols.length) over = true; if (c + d > len) end = true;
+      filled += Math.max(0, Math.min(c + d, len) - Math.max(c, at)); at = Math.max(at, Math.min(c + d, len));
+    });
+    if (over) out.push('음표가 다음 음과 겹쳐요'); if (end) out.push('음표가 마디 끝을 넘어요');
+    if (!over && !end && filled < len) out.push(`음표 길이가 모자라요 (16분음표 ${len - filled}칸 비어 있어요)`);
+    return out;
+  }
+  function updateWarn() {
+    const w = document.querySelector('#tabtools .twarn'); if (!w) return; w.replaceChildren();
+    cur.bars.forEach((b, i) => barIssues(b).forEach((m) => { const e = mk('button', 'linkbtn', `⚠ ${i + 1}번 마디: ${m}`); e.onclick = () => { const f = b.free.cells.length ? Math.min(...b.free.cells.map((z) => z.c)) : 0; tsel(i, f, tcur.s); }; w.append(e); }));
+    w.hidden = !w.childElementCount;
+  }
   function tredraw() { persist(); drawPrev('#bprev', true); syncTools(); }
   function tsel(i, c, s) { tcur = { i, c, s }; const z = tcell(i, c, s); if (z && z.d) { const b0 = [1, 2, 4, 8, 16].includes(z.d) ? z.d : [3, 6, 12].includes(z.d) ? z.d / 1.5 : null; if (b0) { tdur = b0; tdot = ![1, 2, 4, 8, 16].includes(z.d); } } drawPrev('#bprev', true); syncTools(); }
   function tSetFret(v) { const { i, c, s } = tcur, F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v, d: tDurEff() }; F.cells.push(z); } else z.f = v; tredraw(); }
@@ -533,6 +550,7 @@
   }
   function syncTools() {
     document.querySelectorAll('#tabtools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === ttool));
+    updateWarn();
     document.querySelectorAll('#tabtools [data-dur]').forEach((b) => b.classList.toggle('on', Number(b.dataset.dur) === tdur));
     const dt = document.querySelector('#tabtools [data-dot]'); if (dt) { dt.classList.toggle('on', tdot); dt.disabled = ![2, 4, 8].includes(tdur); }
   }
@@ -549,13 +567,7 @@
     const setDur = (d, dot) => {
       if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
       const z = tcell(tcur.i, tcur.c, tcur.s); if (!z) return syncTools();
-      const F = tfree(tcur.i), c = tcur.c, nd = tDurEff(), len = barLen(cur.bars[tcur.i]), later = F.cells.filter((q) => q.c > c).map((q) => q.c), nx = later.length ? Math.min(...later) : len;
-      if (c + nd > nx) {   // 다음 음과 겹치면 뒤의 음들을 오른쪽으로 밀어 줌
-        const delta = c + nd - nx, maxc = Math.max(nx, ...later);
-        if (maxc + delta > len - 1 && later.length) return G.toast('마디 끝을 넘어서 길이를 늘릴 수 없어요');
-        if (!later.length && c + nd > len) return G.toast('마디 끝을 넘어서 길이를 늘릴 수 없어요');
-        F.cells.forEach((q) => { if (q.c > c) q.c += delta; }); F.pm = (F.pm || []).map((x) => (x > c ? x + delta : x));
-      }
+      const F = tfree(tcur.i), c = tcur.c, nd = tDurEff();   // 길이는 고른 그대로만 저장 (자동 보정 없음)
       F.cells.forEach((q) => { if (q.c === c) q.d = nd; }); tredraw();
     };
     const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
@@ -563,6 +575,7 @@
     const dd = mk('button', '', '점'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => setDur(undefined, !tdot); box.append(dd);
     const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tDurEff(), 0); }; pad.append(e); } box.append(pad);
     const pl = mk('button', '', '▶ 재생'); pl.dataset.play = 'tab'; pl.title = '선택한 칸의 마디부터 재생'; pl.onclick = () => startPlay('#bprev', tcur.i); box.append(pl);
+    const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
     const dn = mk('button', 'primary', '편집 끝'); dn.onclick = () => setTabMode(false); box.append(dn);
   })();
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
