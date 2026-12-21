@@ -572,3 +572,11 @@ details.notation summary{cursor:pointer}
 .sbtns select[data-tone][hidden]{display:none}
 
 #sctl [data-met],#sctl [data-count]{display:none!important}
+
+/* 곡 보기: 악보 전체화면 */
+#vfullx{position:fixed;top:14px;right:14px;z-index:60;width:40px;height:40px;border-radius:50%;padding:0;font-size:16px;opacity:.55;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#vfullx:hover,#vfullx:active{opacity:1}
+body.vfull>header,body.vfull #p-sview .vtop,body.vfull #p-sview #vcodes,body.vfull #p-sview #vstk{display:none!important}
+body.vfull #p-sview{padding:0!important;max-width:none}
+body.vfull #p-sview>section{padding:12px 18px!important;border-radius:0;border:0}
+@media (min-width:760px){body.vfull #p-sview{height:100dvh}}

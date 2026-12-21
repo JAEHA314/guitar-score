@@ -1519,7 +1519,10 @@
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
   let lastW = window.innerWidth;
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) < 40) return; lastW = window.innerWidth; clearTimeout(window._rz); window._rz = setTimeout(() => { if (!cur) return; if (!$('#p-sview').hidden) drawPrev('#vprev'); else if (!$('#p-songs').hidden && stab === 'b') drawPrev('#bprev', true); }, 200); });
-  G.onView = () => { if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); drawParts(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
+  const setVFull = (v) => { document.body.classList.toggle('vfull', v); const x = $('#vfullx'); if (x) x.hidden = !v; setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } }, 60); };
+  $('#vfull').onclick = () => setVFull(true); $('#vfullx').onclick = () => setVFull(false);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('vfull')) { e.preventDefault(); setVFull(false); } });
+  G.onView = () => { if (document.body.classList.contains('vfull')) { document.body.classList.remove('vfull'); $('#vfullx').hidden = true; } if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); drawParts(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
