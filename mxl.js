@@ -69,7 +69,7 @@
             const pc = STEP[(q(px, 'step') || {}).textContent] + num(px, 'alter', 0), midi = (num(px, 'octave', 4) + 1) * 12 + pc, d16 = Math.max(1, Math.round(dur / u));
             const tieStop = qa(ch, 'tie').some((t) => t.getAttribute('type') === 'stop');
             const key = midi, prev = tieStop ? lastOf[key] : null;
-            const note = { c, d: d16, midi, str: null, fret: null, bi }; lastOf[key] = note;
+            const stp = (q(px, 'step') || {}).textContent, note = { c, d: d16, midi, str: null, fret: null, bi, dia: (num(px, 'octave', 4)) * 7 + 'CDEFGAB'.indexOf(stp), acc: Math.max(-1, Math.min(1, Math.round(num(px, 'alter', 0)))) }; lastOf[key] = note;
             if (prev) { prev.tie = 1; note.cont = 1; }
             const sx = q(ch, 'technical string'), fx = q(ch, 'technical fret');
             if (sx && fx) {
@@ -101,7 +101,7 @@
       bars.forEach((b, bi) => {
         const L = blen[bi], tsn = L === len ? TSD : `pk${L}_${TSD}`, o = { free: { ts: tsn, cells: [], pm: [] } }, m = [...mel[bi].values()].filter((n) => n.c < L).sort((a, b2) => a.c - b2.c), arr = []; let p = 0;
         const rest = (f, t) => { let c = f; while (c < t) { const d = H.OK.find((x) => x <= t - c); arr.push({ c, d, r: 1 }); c += d; } };
-        m.forEach((n, k) => { if (n.c < p) return; rest(p, n.c); const nx = k + 1 < m.length ? m[k + 1].c : L, d = H.OK.find((x) => x <= Math.max(1, Math.min(n.d, nx - n.c, L - n.c))) || 1; const t = H.toDia(n.midi); const e = { c: n.c, d, dia: t.dia, acc: t.acc }; if (n.tie) e.tie = 1; arr.push(e); p = n.c + d; });
+        m.forEach((n, k) => { if (n.c < p) return; rest(p, n.c); const nx = k + 1 < m.length ? m[k + 1].c : L, d = H.OK.find((x) => x <= Math.max(1, Math.min(n.d, nx - n.c, L - n.c))) || 1; const e = { c: n.c, d, dia: n.dia, acc: n.acc }; if (n.tie) e.tie = 1; arr.push(e); p = n.c + d; });
         rest(p, L); o.mel = arr;
         if (hasTab) {
           const ons = [...new Set(cells[bi].map((n) => n.c))].sort((a, b2) => a - b2), ns = kind === 'bass' ? 4 : 6, pmc = new Set(); let cover = 0;

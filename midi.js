@@ -41,7 +41,7 @@
     return { div, tracks, tempos, tsigs };
   }
 
-  const toDia = (pitch) => { const pc = pitch % 12, oct = Math.floor(pitch / 12) - 1; return { dia: oct * 7 + STEP[pc], acc: SHARP[pc] ? 1 : 0 }; };
+  const toDia = (pitch) => { const pc = pitch % 12, oct = Math.floor(pitch / 12) - 1; return { dia: oct * 7 + STEP[pc], acc: SHARP[pc] ? 1 : FLAT[pc] ? -1 : 0 }; };
   function guessChord(w) {
     const tot = w.reduce((a, b) => a + b, 0); if (!tot) return null; let best = null, bs = 0.25 * tot;
     for (let r = 0; r < 12; r++) TPL.forEach(([suf, iv]) => {
