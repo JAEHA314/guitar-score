@@ -66,6 +66,8 @@
     if (document.activeElement !== $('#stitle')) $('#stitle').value = cur.title;
     if (document.activeElement !== $('#sartist')) $('#sartist').value = cur.artist;
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
+    if (document.activeElement !== $('#stempo')) $('#stempo').value = cur.tempo || '';
+    syncTuning();
     $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
     $('#rdefrow').hidden = cur.pats.length < 2;
@@ -400,7 +402,7 @@
     const bar = mk('div', 'fedtools');
     const tb = (t, fn, cls = '', title = '') => { const e = mk('button', cls, t); if (title) e.title = title; e.onclick = fn; bar.append(e); return e; };
     [['h', '해머온'], ['p', '풀오프'], ['/', '위로 슬라이드'], ['\\', '아래로 슬라이드'], ['b', '벤딩'], ['~', '비브라토'], ['x', '뮤트']].forEach(([t, ti]) => tb(t === 'b' ? 'b ⤴' : t, () => setTech(t), '', ti));
-    tb('P.M.', togglePM, '', '이 칸에 팜뮤트 켜기/끄기'); tb('지우기', delCell, 'danger');
+    tb('⌒ 이음줄', () => setTech('t'), '', '앞 음과 이어지는 음(이음줄·타이)'); tb('P.M.', togglePM, '', '이 칸에 팜뮤트 켜기/끄기'); tb('지우기', delCell, 'danger');
     const gs = mk('select', ''); [[1, '이동 1/16'], [2, '이동 1/8'], [4, '이동 1/4']].forEach(([v, t]) => gs.append(opt(v, t))); gs.value = '2'; gs.onchange = () => { grid = Number(gs.value); }; bar.append(gs);
     box.append(bar);
     const pad = mk('div', 'fedpad');
@@ -413,7 +415,7 @@
       else if (k === 'ArrowLeft') move(-1, 0); else if (k === 'ArrowRight') move(1, 0); else if (k === 'ArrowUp') move(0, 1); else if (k === 'ArrowDown') move(0, -1);
       else if (k === 'Enter' || k === 'Tab') { sc = Math.min(len - 1, sc + grid); draw(); }
       else if (k === 'Backspace' || k === 'Delete') delCell();
-      else if (['h', 'p', '/', '\\', 'b', '~', 'x'].includes(k)) setTech(k);
+      else if (['h', 'p', '/', '\\', 'b', '~', 'x', 't'].includes(k)) setTech(k);
       else if (k === 'm' || k === 'M') togglePM();
       else if (k === 'Escape') { close(); } else used = false;
       if (used) { e.preventDefault(); e.stopPropagation(); }
@@ -502,7 +504,7 @@
     const head = mk('div', 'shead');
     if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
-    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : ''].filter(Boolean).join('  ·  ');
+    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || ''].filter(Boolean).join('  ·  ');
     if (meta) head.append(mk('div', 'smeta', meta));
     box.append(head); }
     if (!cur.bars.length) return;
@@ -649,6 +651,19 @@
   };
   $('#stitle').oninput = (e) => { cur.title = e.target.value; persist(); };
   $('#sartist').oninput = (e) => { cur.artist = e.target.value; persist(); };
+  const TUNINGS = ['', '하프 스텝 다운 (E♭ A♭ D♭ G♭ B♭ E♭)', '풀 스텝 다운 (D G C F A D)', 'Drop D (D A D G B E)', 'DADGAD', 'Open G (D G D G B D)', 'Open D (D A D F# A D)'];
+  function syncTuning() {
+    const s = $('#stuning'); s.replaceChildren();
+    const list = TUNINGS.slice(); if (cur.tuning && !list.includes(cur.tuning)) list.push(cur.tuning);
+    list.forEach((t) => s.append(opt(t, t || '정튜닝 (E A D G B E)')));
+    s.append(opt('__custom', '직접 입력…')); s.value = cur.tuning || '';
+  }
+  $('#stuning').onchange = (e) => {
+    let v = e.target.value;
+    if (v === '__custom') { v = (prompt('튜닝을 적어 주세요 (예: D A D G A D)', cur.tuning || '') || '').trim().slice(0, 40); if (!v) { syncTuning(); return; } }
+    cur.tuning = v; persist(); syncTuning();
+  };
+  $('#stempo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 3); cur.tempo = Number(e.target.value) || 0; persist(); };
   $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); };
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };
   $('#rnew').onclick = () => G.go('pats', { id: cur.id, title: cur.title, newPat: true });

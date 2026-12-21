@@ -80,7 +80,7 @@
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
     const LO = notab === 2; LYS = fitW ? (fs || 12) / 13 : 1;
-    const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
+    const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 7;
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
       const wb = (fitW - LM - 2) / bars.length;
@@ -88,7 +88,7 @@
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 68, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 62;
+    const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 58, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 52;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(5), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
@@ -124,12 +124,18 @@
         svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, nm));
       });
       if (!notab) for (const it of items) for (const nt of it.notes) {
-        svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
-        svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
+        const tie = nt.t === 't', hw = tie ? 10.5 : 6.5;
+        svg.append(el('rect', { class: 'bg', x: it.x - hw, y: sy(nt.str) - 6, width: hw * 2, height: 12 }));
+        svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, tie ? `(${nt.fret})` : String(nt.fret)));
       }
       if (!notab) {   // 해머온·풀오프·슬라이드·벤딩·비브라토 / 팜뮤트 표기
         items.forEach((it, ii) => it.notes.forEach((nt) => {
           if (!nt.t) return;
+          if (nt.t === 't') {   // 이음줄(타이): 앞 음에서 이어지는 곡선
+            const y = sy(nt.str), pv = items.slice(0, ii).reverse().find((o) => o.notes.some((m) => m.str === nt.str)), xa = (pv ? pv.x : it.x - 22) + 5, xb = it.x - 9;
+            svg.append(el('path', { class: 'ln', d: `M${xa} ${y + 6} Q${(xa + xb) / 2} ${y + 15} ${xb} ${y + 6}`, fill: 'none', 'stroke-width': 1.2 }));
+            return;
+          }
           const y = sy(nt.str), nx = items.slice(ii + 1).find((o) => o.notes.some((m) => m.str === nt.str)), x2 = nx ? nx.x : it.x + 26;
           if (nt.t === 'h' || nt.t === 'p') {
             const xa = it.x + 6, xb = x2 - 6;
@@ -160,7 +166,7 @@
           }
         }
       }
-      const BY = notab ? LY - 17 : S0 + 30, YH = LY + 11;
+      const BY = notab ? LY - 17 : S0 + 22, YH = LY + 11;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
         if (!it.notes.length || LO) continue;
         const ys = it.notes.map((n) => sy(n.str)), y1 = notab ? LY - 9 : Math.min(...ys) - 6, y2 = notab ? LY + 11 : Math.max(...ys) + 6;
@@ -193,7 +199,7 @@
         if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: S0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: S0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 9, cy: BY - 4, r: 1.8 }));
-        if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
+        if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 20, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
       const SX = notab ? 4.3 : 0;
       const small = (it) => !LO && it.notes.length && it.s.u <= 3;
