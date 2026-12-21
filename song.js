@@ -62,6 +62,7 @@
   const chordOf = (id) => { const sl = slotOf(id); if (!sl) return undefined; const f = formOf(sl); return f ? { ...f, name: slLabel(sl) } : { ...EMPTY_CH, name: slLabel(sl) }; };
   const patOf = (id) => pats().find((p) => p.id === id);
   G.getPat = (id) => patOf(id);
+  const bpat = (b) => patOf(b.pat) || b.pc || null;   // 주법이 삭제돼 연결이 끊긴 마디는 자기 복사본(pc)으로 그대로 표시
   const EMPTY_CH = { name: '?', frets: Array(6).fill(null), base: 1, barre: null };
   const REST_PAT = { name: '(없음)', ts: '4/4', steps: [{ u: 16, k: 'r', rows: [] }] };
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
@@ -191,8 +192,8 @@
   G.savePat = (songId, rec) => { const s = songs.find((x) => x.id === songId); if (!s) return; const i = s.pats.findIndex((x) => x.id === rec.id); if (i >= 0) s.pats[i] = rec; else s.pats.push(rec); if (!s.defPat) { s.defPat = rec.id; s.bars.forEach((b) => { if (!b.pat && !b.free) b.pat = rec.id; }); } cur = s; persist(); };
   G.delPat = (songId, patId) => {
     const s = songs.find((x) => x.id === songId); if (!s) return '';
-    const n = s.bars.filter((b) => b.pat === patId && !b.free).length; if (n) return `마디 ${n}개에서 쓰고 있어요. 먼저 그 마디의 주법을 바꿔 주세요`;   // 직접 입력한 TAB 마디는 주법을 쓰지 않음
-    s.bars.forEach((b) => { if (b.free && b.pat === patId) b.pat = null; });
+    const p0 = s.pats.find((x) => x.id === patId);
+    s.bars.forEach((b) => { if (b.pat === patId) { if (!b.free && p0) b.pc = JSON.parse(JSON.stringify(p0)); b.pat = null; } });   // 연결만 끊고 악보 모양은 유지
     s.pats = s.pats.filter((x) => x.id !== patId); if (s.defPat === patId) s.defPat = null; cur = s; persist(); return '';
   };
   const loadBase = () => { try { return JSON.parse(localStorage.getItem('gs.basepats') || '[]'); } catch (e) { return []; } };
@@ -367,7 +368,7 @@
       if (patMode && pptool && plain) {   // 주법 넣기: 고른 주법을 이 마디(여러 마디를 골랐다면 그 마디들)에 넣기
         const ids = picked().includes(i) && picked().length > 1 ? picked() : [i];
         if (ids.some((n) => cur.bars[n].free) && !confirm('직접 입력한 TAB이 사라져요. 계속할까요?')) return;
-        ids.forEach((n) => { cur.bars[n].pat = pptool === 'rest' ? null : pptool; delete cur.bars[n].free; });
+        ids.forEach((n) => { cur.bars[n].pat = pptool === 'rest' ? null : pptool; delete cur.bars[n].free; delete cur.bars[n].pc; });
         if (!picked().includes(i)) { msel = new Set(); sel = i; anc = i; }
         render(false); return;
       }
@@ -412,7 +413,7 @@
     return { id: 'free', name: '직접 입력', ts, steps };
   }
   function materialize(b) {
-    const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH, cells = []; let t = 0;
+    const p = bpat(b) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH, cells = []; let t = 0;
     p.steps.forEach((s, k) => {
       let use = ch; chgOf(b).forEach((x) => { if (k >= x.k) use = chordOf(x.c) || use; });
       G.stepNotes(s, use).forEach((n) => { if (typeof n.fret === 'number') cells.push({ c: t, s: n.str, f: n.fret, d: s.u }); });
@@ -448,7 +449,7 @@
     const sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = cur.capo || 0, tun = tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0;
     cur.bars.forEach((b) => {
-      const p = b.free ? freePat(b) : (patOf(b.pat) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
+      const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
       bars.push(t); for (let q = 0; q < T.len; q += T.beat) beats.push({ t: t + q * sp, acc: q === 0 });
       let tp = 0;
       p.steps.forEach((s, k) => {
@@ -554,7 +555,7 @@
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
   const tDurEff = () => (tdot && [2, 4, 8].includes(tdur) ? tdur * 1.5 : tdur);
   const TNAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
-  const barTs = (b) => (b.free ? b.free.ts : (patOf(b.pat) || REST_PAT).ts) || '4/4';
+  const barTs = (b) => (b.free ? b.free.ts : (bpat(b) || REST_PAT).ts) || '4/4';
   const barLen = (b) => G.TS[barTs(b)].len;
   const tfree = (i) => { const b = cur.bars[i]; if (!b.free) b.free = materialize(b); return b.free; };
   const cellsOf = (b) => (b.free ? b.free.cells : materialize(b).cells);
@@ -568,7 +569,7 @@
   }
   const DNAME = { 1: '1/16', 2: '1/8', 3: '점1/8', 4: '1/4', 6: '점1/4', 8: '1/2', 12: '점1/2', 16: '온음표' };
   function barIssues(b) {   // 직접 입력한 마디의 음표 길이가 안 맞는지 검사만 함 (고치지는 않음)
-    if (!b.free) { const p = patOf(b.pat); if (!p) return []; const sum = p.steps.reduce((a, x) => a + x.u, 0), L = G.TS[p.ts].len; return sum === L ? [] : [{ msg: `주법 '${p.name}'의 길이 합이 ${sum}칸이라 마디(${L}칸)와 안 맞아요 — 이 마디의 빈 칸에서 Backspace를 누르면 쉼표가 사라져요` }]; }
+    if (!b.free) { const p = bpat(b); if (!p) return []; const sum = p.steps.reduce((a, x) => a + x.u, 0), L = G.TS[p.ts].len; return sum === L ? [] : [{ msg: `주법 '${p.name}'의 길이 합이 ${sum}칸이라 마디(${L}칸)와 안 맞아요 — 이 마디의 빈 칸에서 Backspace를 누르면 쉼표가 사라져요` }]; }
     if (!b.free.cells.length) return [];
     const T = G.TS[b.free.ts || '4/4'], len = T.len, g = colD(b.free, len), out = [];
     const sum = g.reduce((a, x) => a + x.d, 0);
@@ -774,7 +775,7 @@
     if (!cur.bars.length) return;
     let prevTs = null;
     const bars = cur.bars.map((b, i) => {
-      const p = b.free ? freePat(b) : (patOf(b.pat) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
+      const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
       return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });
@@ -983,7 +984,7 @@
     if (!cur.bars.length && k !== 'v') return;
     if (mod && k === 'c') {
       e.preventDefault(); const pk = picked();
-      barClip = { song: cur.id, bars: pk.map((i) => { const b = clone(cur.bars[i]); b._cn = (chordOf(b.chord) || {}).name; b._cns = (b.chg || []).map((x) => (chordOf(x.c) || {}).name); b._pn = (patOf(b.pat) || {}).name; return b; }) };
+      barClip = { song: cur.id, bars: pk.map((i) => { const b = clone(cur.bars[i]); b._cn = (chordOf(b.chord) || {}).name; b._cns = (b.chg || []).map((x) => (chordOf(x.c) || {}).name); b._pn = (bpat(b) || {}).name; return b; }) };
       G.toast(`마디 ${pk.length}개를 복사했어요`);
     } else if (mod && k === 'v') {
       if (!barClip || !barClip.bars.length) return; e.preventDefault();
