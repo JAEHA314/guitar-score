@@ -52,7 +52,7 @@
   }
   function pluck(ev, when, lvl) {
     if (!isFinite(ev.m) || !isFinite(when)) return;   // 잘못된 음 하나 때문에 재생이 끊기지 않게
-    if (act > 140 && !ev.lead) { skipped++; return; }   // 소리가 너무 많이 겹치면 새 음을 건너뜀 (지지직거림 방지)
+    if (act > 240 && !ev.lead) { skipped++; return; }   // 소리가 너무 많이 겹치면 새 음을 건너뜀 (지지직거림 방지)
     const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = ev.tn === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
     const o1 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o1.setPeriodicWave(getWave(dist ? 'dist' : bass ? 'bass' : 'ac')); o1.frequency.value = f; lp.type = 'lowpass';

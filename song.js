@@ -1024,7 +1024,23 @@
       const gh = mk('div', 'melghost'); gh.hidden = true; h.append(gh);
       h.onmousemove = (e) => { const p = at(e); gh.hidden = false; gh.style.left = (p.c * 100 / r.n) + '%'; gh.style.width = (100 / r.n) + '%'; gh.style.top = ((M.diaToY(p.dia) - 5 - (M.TOPY - 36)) / (M.BOT - M.TOPY + 72) * 100) + '%'; gh.style.height = (10 / (M.BOT - M.TOPY + 72) * 100) + '%'; };
       h.onmouseleave = () => { gh.hidden = true; };
-      h.onclick = (e) => { e.stopPropagation(); const p = at(e); mcur = { i, c: p.c }; if (mtool === 'del') { const n = melAt(i, p.c); if (n) return melDel(); return melRedraw(); } if (mtool === 'rest') return melPlace(i, p.c, 0, true); const ex = melAt(i, p.c); if (ex && !ex.r && ex.dia === p.dia && !macc) { return melRedraw(); } melPlace(i, p.c, p.dia, false); };
+      const clickAt = (e) => { const p = at(e); mcur = { i, c: p.c }; if (mtool === 'del') { const n = melAt(i, p.c); if (n) return melDel(); return melRedraw(); } if (mtool === 'rest') return melPlace(i, p.c, 0, true); const ex = melAt(i, p.c); if (ex && !ex.r && ex.dia === p.dia && !macc) { return melRedraw(); } melPlace(i, p.c, p.dia, false); };
+      let drag = null, sup = false;
+      const noteAt = (e) => { if (mtool === 'del' || mtool === 'rest') return null; const p = at(e), n = melAt(i, p.c); return n && !n.r ? n : null; };
+      h.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t && noteAt(t)) e.preventDefault(); }, { passive: false });   // 음표를 잡을 때만 화면 스크롤을 막음
+      h.onpointerdown = (e) => { const n = noteAt(e); if (!n) return; drag = { n, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, touch: e.pointerType === 'touch' }; try { h.setPointerCapture(e.pointerId); } catch (er) { /* noop */ } };
+      h.onpointermove = (e) => { if (!drag || e.pointerId !== drag.id) return; if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.moved = true; const p = at(e); gh.hidden = false; gh.style.left = (p.c * 100 / r.n) + '%'; gh.style.width = (100 / r.n) + '%'; gh.style.top = ((M.diaToY(p.dia) - 5 - (M.TOPY - 36)) / (M.BOT - M.TOPY + 72) * 100) + '%'; gh.style.height = (10 / (M.BOT - M.TOPY + 72) * 100) + '%'; };
+      const endDrag = (e, ok) => {
+        const d = drag; drag = null; if (!d || e.pointerId !== d.id) return; try { h.releasePointerCapture(e.pointerId); } catch (er) { /* noop */ }
+        if (!d.moved) { if (ok && d.touch) clickAt(e); return; }
+        sup = true; setTimeout(() => { sup = false; }, 400); gh.hidden = true; if (!ok) return;
+        const p = at(e), n = d.n, arr = cur.bars[i].mel;   // 위아래로 끌면 음 높이, 옆으로 끌면 위치(빈 자리일 때)가 바뀜
+        n.dia = p.dia; n.acc = G.mel.kAlt(cur.key || 0, n.dia);
+        if (p.c !== n.c && p.c + n.d <= barLen(cur.bars[i]) && !arr.some((q) => q !== n && q.c < p.c + n.d && p.c < q.c + q.d)) { const B = cur.bars[i]; if (B.ly && B.ly[n.c]) { B.ly[p.c] = B.ly[n.c]; delete B.ly[n.c]; } n.c = p.c; arr.sort((a, b) => a.c - b.c); }
+        mcur = { i, c: n.c }; macc = 0; melRedraw();
+      };
+      h.onpointerup = (e) => endDrag(e, true); h.onpointercancel = (e) => endDrag(e, false);
+      h.onclick = (e) => { e.stopPropagation(); if (sup) { sup = false; return; } clickAt(e); };
       mw.append(h);
     });
     void msvg; void bars;
@@ -1075,11 +1091,13 @@
     const i = findBar(q);
     if (i < 0) { msg.textContent = '못 찾았어요'; return; }
     findLast = { q: q.trim(), i };
-    const root = $(box === 'v' ? '#vprev' : '#bprev'), a = root && root.querySelector(`.bnoanc[data-bno="${i + 1}"]`);
-    if (!a) { msg.textContent = '이 화면에서 찾을 수 없어요'; return; }
+    const root = $(box === 'v' ? '#vprev' : '#bprev'); let tgt = null;
+    root.querySelectorAll('.sys').forEach((w0) => { if (tgt) return; const gm = w0._svg && w0._svg._geo; if (gm && gm.bars.some((x) => x.no === i + 1)) tgt = (w0.style.display === 'none' && w0._mel) ? w0._mel : w0; });
+    if (!tgt) { const an = root.querySelector(`.bnoanc[data-bno="${i + 1}"]`); tgt = an; }
+    if (!tgt) { msg.textContent = '이 화면에서 찾을 수 없어요'; return; }
     msg.textContent = `${dnoOf(i)}마디`;
-    const r = a.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
-    window.scrollTo({ top: window.scrollY + r.top - off - 50, behavior: 'smooth' });
+    const r = tgt.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
+    window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
     const w = root.querySelector('.zwrap, .zwrap2') ; if (w && w.scrollLeft) w.scrollLeft = 0;
   }
   function mkFind(box) {

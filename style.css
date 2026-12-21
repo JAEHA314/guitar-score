@@ -405,3 +405,5 @@ body.chhl svg .chn{fill:#111!important}
 
 .pbadges{display:flex;gap:5px;margin-top:2px;min-height:20px}
 .pbd{font-style:normal;font-weight:800;font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;border:1px solid var(--line,#555);color:var(--mut)}
+
+.melhit{-webkit-user-select:none;user-select:none}
