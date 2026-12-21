@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261221i19">
+<link rel="stylesheet" href="style.css?v=20261221i20">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -77,7 +77,7 @@
 </main>
 <main id="p-slist" class="one" hidden>
   <section class="edit">
-    <div class="row"><h2 style="margin:0;flex:1">내 곡 <small id="slcount" class="hint"></small></h2><button id="snew" class="primary">＋ 새 곡</button></div>
+    <div class="row"><h2 style="margin:0;flex:1">내 곡 <small id="slcount" class="hint"></small></h2><button id="simport">악보 파일 불러오기</button><input id="sfile" type="file" accept=".mid,.midi,audio/midi" hidden><button id="snew" class="primary">＋ 새 곡</button></div>
     <input id="slsearch" class="search" placeholder="곡 검색 (제목·가수)" autocomplete="off">
     <div id="sllist" class="songlist"></div>
   </section>
@@ -140,11 +140,12 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221i19"></script>
-<script src="play.js?v=20261221i19"></script>
-<script src="mel.js?v=20261221i19"></script>
-<script src="song.js?v=20261221i19"></script>
-<script src="pat.js?v=20261221i19"></script>
-<script src="sync.js?v=20261221i19"></script>
+<script src="app.js?v=20261221i20"></script>
+<script src="play.js?v=20261221i20"></script>
+<script src="mel.js?v=20261221i20"></script>
+<script src="midi.js?v=20261221i20"></script>
+<script src="song.js?v=20261221i20"></script>
+<script src="pat.js?v=20261221i20"></script>
+<script src="sync.js?v=20261221i20"></script>
 </body>
 </html>

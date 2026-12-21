@@ -1076,6 +1076,27 @@
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  /* ---------- 악보 파일 불러오기 (MIDI) ---------- */
+  function pickModal(title, rows, onPick) {
+    const bg = mk('div', 'modalbg'), box = mk('div', 'modalbox'); bg.append(box); box.append(mk('h3', '', title));
+    rows.forEach((r) => { const b = mk('button', r.rec ? 'primary' : '', r.label); b.onclick = () => { bg.remove(); onPick(r.val); }; box.append(b); });
+    const x = mk('button', '', '취소'); x.onclick = () => bg.remove(); box.append(x); bg.onclick = (e) => { if (e.target === bg) bg.remove(); }; document.body.append(bg);
+  }
+  function addImported(s) { songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'b'; G.go('songs'); G.toast(`"${s.title}" 곡을 추가했어요 (${s.bars.length}마디)`); }
+  function importMidi(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const info = G.midiInfo(rd.result); if (!info.cand.length) return G.toast('악기 음표가 없는 파일이에요');
+        const rec = info.cand.slice().sort((a, b) => (a.poly > 0.2) - (b.poly > 0.2) || b.mean - a.mean)[0], title = file.name.replace(/\.[^.]+$/, '');
+        const fin = (c) => addImported(G.midiToSong(info, c.t, title));
+        if (info.cand.length === 1) return fin(rec);
+        pickModal('어느 트랙이 보컬 멜로디인가요?', info.cand.map((c) => ({ label: `${c.t.name} · 음 ${c.n}개${c === rec ? ' · 추천' : ''}`, rec: c === rec, val: c })), fin);
+      } catch (err) { G.toast('불러오지 못했어요: ' + err.message); }
+    };
+    rd.readAsArrayBuffer(file);
+  }
+  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else G.toast('지금은 MIDI(.mid) 파일만 불러올 수 있어요'); }; } }
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');

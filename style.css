@@ -359,3 +359,4 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .melw{position:relative;margin-top:6px}.melw svg{display:block;width:100%;height:auto}.melsel{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
 .melhit{position:absolute;cursor:crosshair;touch-action:manipulation}.melghost{position:absolute;background:color-mix(in srgb,var(--accent) 22%,transparent);pointer-events:none;border-radius:6px}
 .melw.lyedit .lyov{position:absolute}
+.modalbg{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:50}.modalbox{background:var(--card,#fff);color:inherit;padding:18px;border-radius:14px;display:flex;flex-direction:column;gap:8px;min-width:260px;max-width:90vw}.modalbox h3{margin:0 0 6px;font-size:16px}
