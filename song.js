@@ -1314,6 +1314,7 @@
     });
     box.append(t, grid);
   }
+  { const st = $('#stabs'), setStk = () => { if (st && st.offsetHeight) document.documentElement.style.setProperty('--stk', st.offsetHeight + 'px'); }; setStk(); window.addEventListener('resize', setStk); if (window.ResizeObserver && st) new ResizeObserver(setStk).observe(st); }
   /* 악보 확대·축소: ⌘(Ctrl) + 마우스 휠 — 악보 영역만 */
   let zoomK = (() => { try { const v = parseFloat(localStorage.getItem('gs.zoom')); return v >= 0.5 && v <= 3 ? v : 1; } catch (e) { return 1; } })();
   const zwrap = (bx) => { if (bx.parentElement && bx.parentElement.classList.contains('zwrap')) return bx.parentElement; const w = document.createElement('div'); w.className = 'zwrap'; bx.parentElement.insertBefore(w, bx); w.append(bx); return w; };
