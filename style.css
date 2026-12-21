@@ -487,3 +487,4 @@ details.notation summary{cursor:pointer}
   #board .bw,#board svg{max-width:clamp(140px,22dvh,300px)}
   #cmodal .mhead{margin-bottom:0}
 }
+#barreOpts{flex-wrap:nowrap;gap:6px}#barreOpts label{white-space:nowrap;font-size:13px;gap:4px}#barreOpts select{padding:6px 8px;font-size:13px;min-height:0;height:34px}

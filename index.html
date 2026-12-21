@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261222i85">
+<link rel="stylesheet" href="style.css?v=20261222i86">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -34,14 +34,14 @@
     <div id="msrc" class="hint"></div>
     <div id="board"><div class="bw"><input id="name" type="text" placeholder="C" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="코드 이름"><input id="base" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="1" aria-label="시작 프렛"><div id="bsvg"></div></div></div>
     <div class="row opts"><label>입력</label><span class="seg"><button id="mdot" class="on">점 찍기</button><button id="mfin">손가락 번호</button></span><label class="chk"><input type="checkbox" id="barre"> 바레</label></div>
-    <div class="row opts"><label>추천 이름</label><span id="sug" class="row gbar" style="margin:0"></span></div>
-    <div class="row opts"><label>추천 폼</label><span id="shapes" class="shapes"></span></div>
-    
     <div class="row opts" id="barreOpts" hidden>
         <label>프렛 <select id="bfret"></select></label>
         <label>시작줄 <select id="bfrom"></select></label>
         <label>끝줄 <select id="bto"></select></label>
     </div>
+    <div class="row opts"><label>추천 이름</label><span id="sug" class="row gbar" style="margin:0"></span></div>
+    <div class="row opts"><label>추천 폼</label><span id="shapes" class="shapes"></span></div>
+    
     <div class="row btns">
       <button id="save" class="primary">저장</button>
       <button id="saveNew">새 코드로 저장</button>
@@ -140,14 +140,14 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261222i85"></script>
-<script src="play.js?v=20261222i85"></script>
-<script src="mel.js?v=20261222i85"></script>
-<script src="midi.js?v=20261222i85"></script>
-<script src="mxl.js?v=20261222i85"></script>
-<script src="song.js?v=20261222i85"></script>
-<script src="pat.js?v=20261222i85"></script>
-<script src="sync.js?v=20261222i85"></script>
+<script src="app.js?v=20261222i86"></script>
+<script src="play.js?v=20261222i86"></script>
+<script src="mel.js?v=20261222i86"></script>
+<script src="midi.js?v=20261222i86"></script>
+<script src="mxl.js?v=20261222i86"></script>
+<script src="song.js?v=20261222i86"></script>
+<script src="pat.js?v=20261222i86"></script>
+<script src="sync.js?v=20261222i86"></script>
 <script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>
