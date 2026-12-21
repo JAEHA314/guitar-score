@@ -34,13 +34,13 @@
     try { const p = silentAudio().play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
     return ctx;
   }
-  let bus = null;
-  function getBus() {
-    if (bus) return bus;
+  let buses = {};   // 파트별 디스토션 앰프 { 파트id: { pre, out } } — 볼륨은 앰프 뒤에서 조절해야 줄인 만큼 실제로 작아져요
+  function getBus(pid) {
+    const k = pid === undefined ? '_' : pid; if (buses[k]) return buses[k].pre;
     if (!distCurve) { distCurve = new Float32Array(2048); for (let i = 0; i < 2048; i++) { const x = i / 1024 - 1; distCurve[i] = Math.tanh(x * 3); } }
     const pre = ctx.createGain(), ws = ctx.createWaveShaper(), cab = ctx.createBiquadFilter(), out = ctx.createGain();
-    pre.gain.value = 10; ws.curve = distCurve; ws.oversample = '2x'; cab.type = 'lowpass'; cab.frequency.value = 3400; out.gain.value = 0.3;
-    pre.connect(ws); ws.connect(cab); cab.connect(out); out.connect(master); bus = pre; return bus;
+    pre.gain.value = 10; ws.curve = distCurve; ws.oversample = '2x'; cab.type = 'lowpass'; cab.frequency.value = 3400; out.gain.value = 0.18 * (vols[k] !== undefined ? vols[k] : 1);
+    pre.connect(ws); ws.connect(cab); cab.connect(out); out.connect(master); buses[k] = { pre, out }; return pre;
   }
   function pluck(ev, when, lvl) {
     if (!isFinite(ev.m) || !isFinite(when)) return;   // 잘못된 음 하나 때문에 재생이 끊기지 않게
@@ -49,9 +49,9 @@
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o1.type = dist ? 'sawtooth' : 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = dist ? f * 1.006 : f; g2.gain.value = ev.x ? 0.05 : dist ? 0.5 : bass ? 0.45 : 0.22; lp.type = 'lowpass';
     o1.connect(lp); o2.connect(g2); g2.connect(lp);
-    lp.connect(g); g.connect(dist ? getBus() : master);   // 디스토션은 모든 음을 하나의 앰프(공용 왜곡 장치)로 모아서 찌그러뜨림 → 소리가 겹쳐도 찢어지지 않음
+    lp.connect(g); g.connect(dist ? getBus(ev.p) : master);   // 디스토션은 모든 음을 하나의 앰프(공용 왜곡 장치)로 모아서 찌그러뜨림 → 소리가 겹쳐도 찢어지지 않음
     const pv = ev.p !== undefined && vols[ev.p] !== undefined ? vols[ev.p] : 1;
-    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * pv * (bass ? 1.5 : 1);
+    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * (dist ? 1 : pv) * (bass ? 1.5 : 1);
     const ring = (ev.x || ev.pm ? 1 : 0.65) * (ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(dist ? 1.8 : 2.2, ev.d + 0.3) : Math.min(dist ? 2 : 3.6, Math.max(ev.d, 0.9)));   // 울림은 안 들리게 되는 지점에서 끝냄 (동시에 울리는 음 수 줄임)
     if (dist) { lp.frequency.setValueAtTime(Math.min(6000, f * 10), when); lp.frequency.exponentialRampToValueAtTime(Math.max(700, f * 2), when + 0.5); }
     else if (bass) { lp.frequency.setValueAtTime(Math.max(900, f * 9), when); lp.frequency.exponentialRampToValueAtTime(Math.max(420, f * 3), when + 0.35); }   // 베이스: 작은 스피커에서도 들리게 배음을 살림
@@ -79,7 +79,7 @@
     if (timer) { clearInterval(timer); timer = null; }
     const s = st; st = null; lastEnded = !!(s && s.ended);
     if (silent && silent.pause) { try { silent.pause(); } catch (e) { /* noop */ } }
-    bus = null; if (ctx && master) { const old = master; buildMaster(); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
+    buses = {}; if (ctx && master) { const old = master; buildMaster(); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
     if (s && s.onEnd) s.onEnd();
   }
   // data = { evs:[{t,m,d,...}], bars:[초], beats:[{t,acc}], total } / o = { from: 시작 마디, rate, metro, onBar, onEnd }
@@ -102,6 +102,7 @@
     };
     timer = setInterval(tick, 40); tick();
   }
+  // setVol: 슬라이더는 귀에 맞춰 제곱 곡선 (25% → 실제 약 6%)
   const pos = () => (st && ctx ? Math.max(st.off, st.off + (ctx.currentTime - st.t0) * st.rate) : null);   // 지금 재생 위치(악보 속 초)
-  G.player = { play, stop, isPlaying: () => !!st, endedNaturally: () => lastEnded, pos, setVol: (id, v) => { vols[id] = v; }, getVol: (id) => vols[id] };
+  G.player = { play, stop, isPlaying: () => !!st, endedNaturally: () => lastEnded, pos, setVol: (id, v0) => { const v = v0 <= 1 ? v0 * v0 : 1 + (v0 - 1) * 1.5; vols[id] = v; if (buses[id]) buses[id].out.gain.value = 0.18 * v; }, getVol: (id) => vols[id] };
 })();
