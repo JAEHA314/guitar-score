@@ -242,7 +242,7 @@
     return svg;
   }
   // '코드·가사만' 보기: 한 줄 4마디(마디 폭 동일). 가사가 겹치면 글자를 줄이고, 너무 작아지면 한 줄 마디 수를 줄임
-  function lyricSystems(bars0, maxW, dia, mode) {
+  function lyricSystems(bars0, maxW, dia, mode, edit) {
     const MAXF = 12, MINF = 10.5, bars = bars0.map((b) => ({ ...b, showTS: mode === 2 ? false : b.showTS })), out = [];
     const fits = (grp, fs) => { LYS = fs / 13; const wb = (maxW - LM - 2) / grp.length; return grp.every((b, j) => TS[b.p.ts].len * UX * barScale(b) + 26 + (b.showTS && j > 0 ? TSX : 0) <= wb + 0.5); };
     for (let i = 0; i < bars.length;) {
@@ -256,7 +256,7 @@
       out.push({ grp, fs: pick.fs });
     }
     if (out.length) out[out.length - 1].grp[out[out.length - 1].grp.length - 1].last = true;
-    return out.map((o, k) => { const svg = drawSystem(o.grp, k === 0, false, dia, mode, maxW, o.fs); svg.style.width = '100%'; return svg; });
+    return out.map((o, k) => { const svg = drawSystem(o.grp, k === 0, !!edit, dia, mode, maxW, o.fs); svg.style.width = '100%'; return svg; });
   }
   function tabSVG(p, chords) {
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
@@ -264,7 +264,7 @@
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
   function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3, notab = false) {
     LYS = notab === 2 ? 12 / 13 : 1;
-    if (notab !== false) return lyricSystems(bars, maxW, dia, notab);
+    if (notab !== false) return lyricSystems(bars, maxW, dia, notab, edit);
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {

@@ -229,7 +229,7 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 .barchip.drop-r{box-shadow:4px 0 0 0 var(--accent)}
 
 .miniprev{position:sticky;top:64px;z-index:4;max-height:300px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:8px 0 12px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
-.miniprev .sys{position:relative;max-width:900px}.miniprev .sys svg{width:100%;height:auto;display:block;margin:0}
+.miniprev .sys{position:relative;max-width:none}.miniprev .sys svg{width:100%;height:auto;display:block;margin:0}
 
 .lyin{flex:1;min-width:200px}
 .lybulk{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--sub);color:var(--ink);margin:8px 0}
