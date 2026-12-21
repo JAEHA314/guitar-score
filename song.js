@@ -487,8 +487,8 @@
     document.querySelectorAll('.pbar').forEach((e) => e.remove());
     if (i < 0) return;
     let hit = null;
-    document.querySelectorAll(playTarget + ' .sys').forEach((w) => {
-      const sv = w._svg, gm = sv && sv._geo, r = gm && gm.bars.find((x) => x.no === i + 1); if (!r) return;
+    document.querySelectorAll(playTarget + ' .sys').forEach((w0) => {
+      const useMel = w0.style.display === 'none' && w0._mel, w = useMel ? w0._mel : w0, sv = useMel ? w0._mel._sv : w0._svg, gm = w0._svg && w0._svg._geo, r = gm && sv && gm.bars.find((x) => x.no === i + 1); if (!r) return;
       const wr = w.getBoundingClientRect(), sr = sv.getBoundingClientRect(), k = sr.width / gm.W, d = mk('div', 'pbar' + (cls ? ' ' + cls : ''));
       d.style.left = (sr.left - wr.left + r.x0 * k) + 'px'; d.style.width = (r.w0 * k) + 'px'; d.style.top = (sr.top - wr.top) + 'px'; d.style.height = sr.height + 'px'; w.append(d); hit = d;
     });
@@ -510,9 +510,9 @@
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#vback,#vedit,[data-s],#sdel')) stopPlay(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
   $('#vprev').addEventListener('click', (e) => {   // 악보 보기에서 마디를 누르면 거기서부터 재생
-    const w = e.target.closest && e.target.closest('.sys'); if (!w || !w._svg || !w._svg._geo) return;
-    const sv = w._svg, gm = sv._geo, sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
-    startBar = r.no - 1;
+    const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w) return; const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
+    const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
+    startBar = r.no - 1; playTarget = '#vprev';
     if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start'); G.toast(`${r.no}번 마디부터 재생해요 (▶ 재생)`); }
   });
   /* ---------- 주법 넣기 (주법을 골라 마디를 누르면 그 마디에 들어감) ---------- */
@@ -1003,7 +1003,7 @@
         const gm0 = svg._geo, vw0 = parseFloat(svg.style.width) || 100;
         const msvg = G.melSVG({ W: gm0.W, hasLy: cur.bars.some((b) => b.ly && b.ly.some(Boolean)) || lyMode, sel: melMode ? mcur : null, showTS: !tabShown, chords: !tabShown, lyEdit: edit,
           bars: gm0.bars.map((g) => ({ g, bar: cur.bars[g.no - 1], no: g.no, ts: g.ts, showTS: g.showTS, last: g.no === cur.bars.length, chords: g.cz.map((c) => ({ x: c.x, name: c.name })) })) });
-        mw = mk('div', 'melw'); mw.append(msvg); mw.style.width = vw0 + '%'; msvg.style.width = '100%'; w._mel = mw;
+        mw = mk('div', 'melw'); mw.append(msvg); mw._geo = gm0; mw._sv = msvg; mw.style.width = vw0 + '%'; msvg.style.width = '100%'; w._mel = mw;
         if (melMode && mini) melOverlay(mw, msvg, gm0, bars);
         box.append(mw); mw._h = msvg.viewBox.baseVal.height;
         if (!tabShown) w.style.display = 'none';
