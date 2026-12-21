@@ -78,13 +78,13 @@
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 26 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
-    const LO = notab === 2; LYS = LO ? (fs || 12) / 13 : 1;
+    const LO = notab === 2; LYS = fitW ? (fs || 12) / 13 : 1;
     const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
-    if (LO && fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
+    if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
       const wb = (fitW - LM - 2) / bars.length;
-      for (let i = 0; i < scl.length; i++) scl[i] = Math.max(1, (wb - 26) / (TS[bars[i].p.ts].len * UX));
-      widths = bars.map((b, i) => barWidth(b.p, false, i === 0, scl[i]));
+      for (let i = 0; i < scl.length; i++) scl[i] = Math.max(1, (wb - 26 - (bars[i].showTS && i > 0 ? TSX : 0)) / (TS[bars[i].p.ts].len * UX));
+      widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LM + widths.reduce((a, w) => a + w, 0);
     const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (LO ? TOP + 4 : notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
@@ -208,9 +208,9 @@
     return svg;
   }
   // '코드·가사만' 보기: 한 줄 4마디(마디 폭 동일). 가사가 겹치면 글자를 줄이고, 너무 작아지면 한 줄 마디 수를 줄임
-  function lyricSystems(bars0, maxW, dia) {
-    const MAXF = 12, MINF = 10.5, bars = bars0.map((b) => ({ ...b, showTS: false })), out = [];
-    const fits = (grp, fs) => { LYS = fs / 13; const wb = (maxW - LM - 2) / grp.length; return grp.every((b) => TS[b.p.ts].len * UX * barScale(b) + 26 <= wb + 0.5); };
+  function lyricSystems(bars0, maxW, dia, mode) {
+    const MAXF = 12, MINF = 10.5, bars = bars0.map((b) => ({ ...b, showTS: mode === 2 ? false : b.showTS })), out = [];
+    const fits = (grp, fs) => { LYS = fs / 13; const wb = (maxW - LM - 2) / grp.length; return grp.every((b, j) => TS[b.p.ts].len * UX * barScale(b) + 26 + (b.showTS && j > 0 ? TSX : 0) <= wb + 0.5); };
     for (let i = 0; i < bars.length;) {
       let pick = null;
       for (let n = Math.min(4, bars.length - i); n >= 1 && !pick; n--) {
@@ -222,7 +222,7 @@
       out.push({ grp, fs: pick.fs });
     }
     if (out.length) out[out.length - 1].grp[out[out.length - 1].grp.length - 1].last = true;
-    return out.map((o, k) => { const svg = drawSystem(o.grp, k === 0, false, dia, 2, maxW, o.fs); svg.style.width = '100%'; return svg; });
+    return out.map((o, k) => { const svg = drawSystem(o.grp, k === 0, false, dia, mode, maxW, o.fs); svg.style.width = '100%'; return svg; });
   }
   function tabSVG(p, chords) {
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
@@ -230,7 +230,7 @@
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
   function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3, notab = false) {
     LYS = notab === 2 ? 12 / 13 : 1;
-    if (notab === 2) return lyricSystems(bars, maxW, dia);
+    if (notab) return lyricSystems(bars, maxW, dia, notab);
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
