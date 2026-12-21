@@ -599,3 +599,5 @@ body.vfull #p-sview>section>#vfbar{position:fixed}
 .strow .sti{min-width:36px;height:36px;padding:0}
 .strow.stpick.on{background:var(--ink);color:var(--bg)}
 #stpick{margin-top:10px}
+#stsets .chip{border:1px solid var(--line);background:var(--sub);color:var(--ink);border-radius:999px;padding:8px 14px}
+#stsets .chip.on{background:var(--ink);color:var(--bg)}

@@ -1576,14 +1576,24 @@
   }
   G.onList = drawList;
   /* ---------- 셋리스트 ---------- */
-  const stLoad = () => { try { const a = JSON.parse(localStorage.getItem('gs.setlist') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-  const stSave = (a) => { try { localStorage.setItem('gs.setlist', JSON.stringify(a)); } catch (e) { G.toast('저장하지 못했어요'); } };
-  function stIds() { return stLoad().filter((id) => songs.some((x) => x.id === id)); }
+  const stAll = () => { let a = null; try { a = JSON.parse(localStorage.getItem('gs.setlists')); } catch (e) { /* noop */ }
+    if (!Array.isArray(a)) { let old = []; try { old = JSON.parse(localStorage.getItem('gs.setlist') || '[]'); } catch (e) { /* noop */ } a = old.length ? [{ id: 'sl' + Date.now().toString(36), name: '셋리스트 1', songs: old, ts: Date.now() }] : []; if (a.length) stWrite(a); }
+    return a.filter((x) => x && x.id); };
+  const stWrite = (a) => { try { localStorage.setItem('gs.setlists', JSON.stringify(a)); } catch (e) { G.toast('저장하지 못했어요'); } };
+  const stCurId = () => { let id = ''; try { id = localStorage.getItem('gs.setlistcur') || ''; } catch (e) { /* noop */ } const a = stAll(); return a.some((x) => x.id === id) ? id : (a[0] ? a[0].id : ''); };
+  const stCur = () => stAll().find((x) => x.id === stCurId()) || null;
+  const stSave = (ids) => { const a = stAll(), c = a.find((x) => x.id === stCurId()); if (!c) return; c.songs = ids; c.ts = Date.now(); stWrite(a); };
+  function stIds() { const c = stCur(); return c ? c.songs.filter((id) => songs.some((x) => x.id === id)) : []; }
   G.fromSet = () => vfFromSet;
   let stq = '';
   function drawSet() {
-    const ids = stIds(); if (ids.length !== stLoad().length) stSave(ids);
+    const all = stAll(), cid = stCurId(), c = stCur(), ids = stIds(); if (c && ids.length !== c.songs.length) stSave(ids);
+    const bar = $('#stsets'); bar.replaceChildren();
+    all.forEach((x) => { const b = mk('button', 'chip' + (x.id === cid ? ' on' : ''), x.name || '셋리스트'); b.onclick = () => { try { localStorage.setItem('gs.setlistcur', x.id); } catch (e) { /* noop */ } drawSet(); if (!$('#stpick').hidden) drawPick(); }; bar.append(b); });
+    const nw = mk('button', 'primary', '＋ 새 셋리스트'); nw.onclick = () => { const nm = window.prompt('셋리스트 이름', `셋리스트 ${all.length + 1}`); if (nm === null) return; const id = 'sl' + Date.now().toString(36); const a = stAll(); a.push({ id, name: nm.trim() || `셋리스트 ${all.length + 1}`, songs: [], ts: Date.now() }); stWrite(a); try { localStorage.setItem('gs.setlistcur', id); } catch (e) { /* noop */ } drawSet(); }; bar.append(nw);
+    $('#sttitle').firstChild.textContent = (c ? c.name : '셋리스트') + ' '; $('#stren').hidden = $('#stdel').hidden = $('#stadd').hidden = !c;
     $('#stcount').textContent = `(${ids.length})`; $('#stfull').disabled = !ids.length;
+    if (!c) { $('#stpick').hidden = true; const bx = $('#stlist'); bx.replaceChildren(mk('span', 'empty', '“＋ 새 셋리스트”로 공연·연습별 셋리스트를 만들어 보세요.')); return; }
     const box = $('#stlist'); box.replaceChildren();
     if (!ids.length) box.append(mk('span', 'empty', '아직 담은 곡이 없어요. “＋ 곡 담기”로 곡 목록의 곡을 넣어 보세요.'));
     ids.forEach((id, i) => {
@@ -1607,6 +1617,8 @@
       box.append(r);
     });
   }
+  $('#stren').onclick = () => { const c = stCur(); if (!c) return; const nm = window.prompt('셋리스트 이름', c.name); if (nm === null || !nm.trim()) return; const a = stAll(); a.find((x) => x.id === c.id).name = nm.trim(); a.find((x) => x.id === c.id).ts = Date.now(); stWrite(a); drawSet(); };
+  $('#stdel').onclick = () => { const c = stCur(); if (!c || !window.confirm(`“${c.name}” 셋리스트를 삭제할까요? (곡은 그대로 남아요)`)) return; stWrite(stAll().filter((x) => x.id !== c.id)); drawSet(); };
   $('#stadd').onclick = () => { const p = $('#stpick'); p.hidden = !p.hidden; $('#stadd').textContent = p.hidden ? '＋ 곡 담기' : '담기 닫기'; if (!p.hidden) drawPick(); };
   $('#stsearch').addEventListener('input', (e) => { stq = e.target.value; drawPick(); });
   $('#stfull').onclick = () => { const a = stIds(); const s = songs.find((x) => x.id === a[0]); if (!s) return; openFromSet = true; openSong(s); setTimeout(() => setVFull(true), 120); };

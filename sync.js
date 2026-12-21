@@ -2,7 +2,7 @@
 // 토큰은 이 기기의 localStorage에만 저장되고 코드/저장소에는 올라가지 않습니다.
 (() => {
   'use strict';
-  const KINDS = { chords: 'gs.chords', songs: 'gs.songs', basepats: 'gs.basepats' };
+  const KINDS = { chords: 'gs.chords', songs: 'gs.songs', basepats: 'gs.basepats', setlists: 'gs.setlists' };
   const CFG = 'gs.sync', BASE = 'gs.syncbase', META = 'gs.syncmeta';
   const rawSet = Storage.prototype.setItem.bind(localStorage);
   const $ = (s) => document.querySelector(s);
@@ -27,7 +27,7 @@
         if (hl === hr) return l;
         if (b === hr) return l;
         if (b === hl) return r;
-        return kind === 'songs' ? ((l.ts || 0) >= (r.ts || 0) ? l : r) : r;
+        return kind === 'songs' || kind === 'setlists' ? ((l.ts || 0) >= (r.ts || 0) ? l : r) : r;
       }
       if (l) return b && hash(l) === b ? null : l;      // 원격에서 지워짐(로컬은 그대로) → 삭제 / 로컬에서 고쳤으면 유지
       if (r) return b && hash(r) === b ? null : r;      // 로컬에서 지움(원격은 그대로) → 삭제 / 원격에서 고쳤으면 유지
@@ -54,7 +54,7 @@
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         const gr = await api(c, 'GET');
-        let remote = { chords: [], songs: [], basepats: [] }, sha;
+        let remote = { chords: [], songs: [], basepats: [], setlists: [] }, sha;
         if (gr.status === 404) sha = undefined;
         else if (gr.ok) { const j = await gr.json(); sha = j.sha; try { const d = JSON.parse(b64d(j.content || '')); Object.keys(KINDS).forEach((k) => { if (Array.isArray(d[k])) remote[k] = d[k].filter((x) => x && x.id); }); } catch (e) { throw new Error('저장소의 데이터 파일을 읽지 못했어요'); } }
         else if (gr.status === 401 || gr.status === 403) throw new Error('토큰 권한을 확인해 주세요 (저장소 Contents 읽기/쓰기)');
