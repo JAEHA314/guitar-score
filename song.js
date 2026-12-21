@@ -406,7 +406,9 @@
     if (!cols.length) return { id: 'free', name: '직접 입력', ts, steps: [{ u: len, k: 'r', rows: [], hide: true }] };
     if (cols[0] > 0) steps.push({ u: cols[0], k: 'r', rows: [], hide: true });
     cols.forEach((c, i) => {
-      const nx = i + 1 < cols.length ? cols[i + 1] : len, gap = Math.max(1, nx - c), cs = F.cells.filter((z) => z.c === c), dm = Math.max(...cs.map((z) => z.d || 0)), d = dm ? Math.min(dm, gap) : gap;
+      const nx = i + 1 < cols.length ? cols[i + 1] : len, gap = Math.max(1, nx - c); let cs = F.cells.filter((z) => z.c === c), dm = Math.max(...cs.map((z) => z.d || 0)), d = dm ? Math.min(dm, gap) : gap;
+      if (cs.every((z) => z.f === 'r')) { steps.push({ u: d, du: dm || undefined, k: 'r', rows: [] }); if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true }); return; }   // 쉼표 칸
+      cs = cs.filter((z) => z.f !== 'r');
       steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '' })), pm: (F.pm || []).includes(c) });
       if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true });   // 빈 자리는 쉼표로 그리지 않음 (박 위치만 유지)
     });
@@ -616,7 +618,8 @@
   function tDel() {
     const { i, c, s } = tcur;
     if (!tcell(i, c, s) && !cur.bars[i].free) { tfree(i); G.toast('이 마디를 TAB 직접 편집 방식으로 바꿔서 쉼표를 없앴어요'); return tredraw(); }
-    const F = tfree(i); F.cells = F.cells.filter((z) => !(z.c === c && z.s === s)); tredraw(); }
+    const F = tfree(i); F.cells = F.cells.filter((z) => !(z.c === c && (z.s === s || z.f === 'r'))); tredraw(); }
+  function tRest() { const { i, c } = tcur, F = tfree(i), d = tDurEff(); F.cells = F.cells.filter((z) => z.c !== c); F.pm = (F.pm || []).filter((x) => x !== c); F.cells.push({ c, s: 0, f: 'r', d }); tredraw(); tMove(d, 0); }
   function tPM() { const { i, c } = tcur, F = tfree(i), a = F.pm || (F.pm = []), k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); tredraw(); }
   function tTech(t) {
     const { i, c, s } = tcur; let z = tcell(i, c, s);
@@ -666,7 +669,7 @@
   let toolsBuilt = false;
   function buildTools() {
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
-    const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['pm', 'P.M.', '팜뮤트'], ['del', '지우기', '칸 지우기']];
+    const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['rest', '𝄽 쉼표', '현재 칸에 선택한 길이의 쉼표 (단축키 R)'], ['pm', 'P.M.', '팜뮤트'], ['del', '지우기', '칸 지우기']];
     T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
     const setDur = tSetDur;
     const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
@@ -681,7 +684,7 @@
   }
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
     tcur = { i, c, s };
-    if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'pm') tPM(); else tTech(ttool); } else tsel(i, c, s);
+    if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'rest') tRest(); else if (ttool === 'pm') tPM(); else tTech(ttool); } else tsel(i, c, s);
   }
   document.addEventListener('keydown', (e) => {
     if (!tabMode || !cur || $('#p-songs').hidden || stab !== 'b' || e.metaKey || e.ctrlKey) return;
@@ -700,6 +703,7 @@
     else if (k === 'Backspace' || k === 'Delete') tDel();
     else if (['h', 'p', '/', '\\', 'b', '~', 'x', 't'].includes(k)) tTech(k);
     else if (k === 'm' || k === 'M') tPM();
+    else if (k === 'r' || k === 'R') tRest();
     else if (k === 'Escape') setTabMode(false); else used = false;
     if (used) { e.preventDefault(); e.stopPropagation(); }
   }, true);
