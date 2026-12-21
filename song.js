@@ -522,6 +522,7 @@
   }
   let toneV = 'ac'; try { toneV = localStorage.getItem('gs.tone') === 'dist' ? 'dist' : 'ac'; } catch (e) { /* noop */ } G.tone = toneV;
   document.querySelectorAll('select[data-count]').forEach((c) => {
+    if (c.closest('#vstk')) return;   // 악보 보기 화면에는 넣지 않음 (곡 수정 화면에서만 고름)
     const t = document.createElement('select'); t.setAttribute('data-tone', ''); t.title = '기타 소리 고르기';
     [['ac', '어쿠스틱 기타'], ['dist', '거친 기타 (디스토션)']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; t.append(o); });
     t.value = G.tone; t.onchange = () => { G.tone = t.value; try { localStorage.setItem('gs.tone', t.value); } catch (e) { /* noop */ } document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); };
