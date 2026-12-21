@@ -83,7 +83,7 @@
     syncTuning();
     $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
-    $('#rdefrow').hidden = cur.pats.length < 2;
+    $('#rdefrow').hidden = true;
   }
   let pickFor = null, pickQ = '';
   const parseNames = (t) => t.split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean).map((x) => window.fixChordName(x).slice(0, 14));
