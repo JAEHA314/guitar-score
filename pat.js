@@ -87,7 +87,7 @@
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (LO ? TOP + 4 : notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
+    const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 68, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 62;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(5), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
@@ -190,7 +190,7 @@
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
         const w = bar.ly && bar.ly[tt];
-        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': LYF * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
+        if (w && !edit) svg.append(el('text', { x: px(tt), y: lyY, 'font-size': LYF * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
       }
       bx += barW;
     });
@@ -230,7 +230,7 @@
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
   function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3, notab = false) {
     LYS = notab === 2 ? 12 / 13 : 1;
-    if (notab) return lyricSystems(bars, maxW, dia, notab);
+    if (notab !== false) return lyricSystems(bars, maxW, dia, notab);
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
