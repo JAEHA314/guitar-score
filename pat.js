@@ -49,7 +49,7 @@
   const EXAMPLE = { name: 'Am (예시)', frets: ['x', 0, 2, 2, 1, 0], base: 1, barre: null };
   function sounding(f) { const o = []; f.frets.forEach((_, i) => { if (typeof G.effFret(f, i) === 'number') o.push(i); }); return o; }
   function stepNotes(s, f) {
-    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t, bn: x.bn, br: x.br, bp: x.bp }));   // 직접 입력한 마디
+    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t, bn: x.bn, br: x.br, bp: x.bp, bf: x.bf, rl: x.rl }));   // 직접 입력한 마디
     const snd = sounding(f);
     if (s.k === 'r' || !snd.length) return [];
     const fr = (i) => G.effFret(f, i);
@@ -150,6 +150,16 @@
           } else if (nt.t === '/' || nt.t === '\\') {
             const xa = it.x + 7, xb = nx ? x2 - 7 : it.x + 20;
             svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + 4 : y - 4, y2: nt.t === '/' ? y - 4 : y + 4, 'stroke-width': 1.3 }));
+          } else if (nt.t === 'b' && nt.bf) {   // 일직선(빠른) 벤딩: 음 바로 위로 곧게 올라가는 화살표, 릴리즈는 길게 곡선으로 다음 음까지
+            const b0 = it.x + 1, lab = { '1': 'Full', '1 1/2': '1 1/2', '1/2': '1/2', '1/4': '1/4' }[nt.bn || '1/2'] || nt.bn, xe = nx ? x2 - 6 : it.x + 47, ex = b0 + Math.max(10, (xe - b0)) * Math.min(1, Math.max(0.12, nt.rl === undefined ? 1 : nt.rl));
+            svg.append(el('path', { class: 'ln', d: `M${b0} ${y - 6} V${y - 19}`, fill: 'none', 'stroke-width': 1.3 }));
+            svg.append(el('path', { class: 'dot', d: `M${b0} ${y - 24} l-3 6 l6 0 z` }));
+            svg.append(el('text', { x: b0, y: y - 28, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700 }, lab));
+            if (nt.br) {
+              svg.append(el('path', { class: 'ln', d: `M${b0 + 3} ${y - 21} C${b0 + 3 + (ex - b0) * 0.45} ${y - 36} ${ex} ${y - 32} ${ex} ${y - 8}`, fill: 'none', 'stroke-width': 1.3 }));
+              svg.append(el('path', { class: 'dot', d: `M${ex} ${y - 4} l-3 -6 l6 0 z` }));
+            }
+            bends.push({ t: it.t, s: nt.str, px: b0, py: y - 27, x0: b0 + 8, x1: xe - 3, rel: !!nt.br, fast: true });
           } else if (nt.t === 'b') {
             const x = it.x + 7, lab = { '1': 'full', '1 1/2': '1 1/2' }[nt.bn || '1/2'] || nt.bn, xe = nx ? x2 - 6 : x + 40;
             const px = x + 9 + Math.max(0, (xe - x - 12)) * Math.min(1, Math.max(0, nt.bp === undefined ? (nt.br ? 0.5 : 0) : nt.bp));   // 벤딩 화살표 위치(bp, 길이)를 끌어서 조절 (릴리즈면 꼭대기 위치)

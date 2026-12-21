@@ -110,7 +110,7 @@
           const ons = [...new Set(cells[bi].map((n) => n.c))].sort((a, b2) => a - b2), ns = kind === 'bass' ? 4 : 6, pmc = new Set(); let cover = 0;
           ons.forEach((c0) => { const nxt = ons.find((x) => x > c0), grp = cells[bi].filter((n) => n.c === c0 && n.str && c0 < L), want = Math.max(...grp.map((n) => n.d), 1), d = H.OK.find((x) => x <= Math.max(1, Math.min(want, (nxt === undefined ? L : nxt) - c0, L - c0))) || 1;
             if (c0 > cover) { let c = cover; while (c < c0) { const rd = H.OK.find((x) => x <= c0 - c); o.free.cells.push({ c, s: 0, f: 'r', d: rd }); c += rd; } }
-            grp.forEach((n) => { const z = { c: c0, s: Math.max(0, ns - n.str), f: n.dead ? 'x' : n.fret, d }; if (n.t) z.t = n.t; if (n.t === 'b') { z.bn = n.bn; if (n.br) z.br = 1; } o.free.cells.push(z); if (n.pm) pmc.add(c0); }); cover = Math.max(cover, c0 + d); });
+            grp.forEach((n) => { const z = { c: c0, s: Math.max(0, ns - n.str), f: n.dead ? 'x' : n.fret, d }; if (n.t) z.t = n.t; if (n.t === 'b') { z.bn = n.bn; z.bf = 1; if (n.br) z.br = 1; } o.free.cells.push(z); if (n.pm) pmc.add(c0); }); cover = Math.max(cover, c0 + d); });
           let c = cover; while (c < L) { const rd = H.OK.find((x) => x <= L - c); o.free.cells.push({ c, s: 0, f: 'r', d: rd }); c += rd; }
           o.free.pm = [...pmc].sort((a, b2) => a - b2);
         }

@@ -38,7 +38,7 @@
     g.gain.exponentialRampToValueAtTime(0.0008, when + ring);
     if (ev.slide) { o1.detune.setValueAtTime(ev.slide * 100, when); o1.detune.linearRampToValueAtTime(0, when + 0.11); o2.detune.setValueAtTime(ev.slide * 100, when); o2.detune.linearRampToValueAtTime(0, when + 0.11); }
     if (ev.bend) {   // 벤딩: 고른 폭만큼 올림. 릴리즈가 있으면 그린 위치(bp)에서 내려와 다음 음 자리로 돌아옴
-      const B = ev.bend, T = Math.max(0.15, ev.d), t0 = when + 0.03, up = Math.min(0.28, T * (B.rel ? B.bp : 0.6) * 0.8), pk = B.rel ? Math.max(t0 + up, when + T * B.bp) : t0 + up;
+      const B = ev.bend, T = Math.max(0.15, ev.d), t0 = when + 0.03, up = B.fast ? 0.05 : Math.min(0.28, T * (B.rel ? B.bp : 0.6) * 0.8), pk = B.rel ? Math.max(t0 + up, when + T * B.bp) : t0 + up;
       [o1, o2].forEach((o) => { o.detune.setValueAtTime(0, t0); o.detune.linearRampToValueAtTime(B.c, t0 + up); if (B.rel) { o.detune.setValueAtTime(B.c, pk); o.detune.linearRampToValueAtTime(0, when + T * 0.97); } });
     }
     if (ev.vib) {
