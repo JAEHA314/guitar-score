@@ -1133,7 +1133,7 @@
   (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#sctl'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
   const vsc = () => { const e = $('#vprev'); return matchMedia('(min-width:760px)').matches && e ? (e.parentElement.classList.contains('zwrap') ? e.parentElement : e) : null; };
   function drawPrev(target, mini) {
-    const sc = target === '#vprev' ? vsc() : null, gy = () => (sc ? sc.scrollTop : window.scrollY), sy_ = (y) => { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); };
+    const sc = target === '#vprev' ? vsc() : (target === '#bprev' && matchMedia('(min-width:760px)').matches && $('#bprev') ? $('#bprev').parentElement : null), gy = () => (sc ? sc.scrollTop : window.scrollY), sy_ = (y) => { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); };
     if (target === '#vprev' && visIds().length > 1) { const sy0 = gy(); drawMulti($('#vprev')); sy_(sy0); return; }
     const sy = gy(); { const v1 = target === '#vprev' ? visIds() : []; if (v1.length === 1 && v1[0] !== cur.ap) withPart(v1[0], () => drawPrev0(target, mini)); else drawPrev0(target, mini); }
     if (Math.abs(gy() - sy) > 1) sy_(sy); requestAnimationFrame(() => { if (Math.abs(gy() - sy) > 1) sy_(sy); });
