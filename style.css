@@ -328,7 +328,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 
 .sys{position:relative}
 .pbar{position:absolute;pointer-events:none;background:color-mix(in srgb,var(--accent) 16%,transparent);border-left:2px solid var(--accent);border-right:2px solid var(--accent);box-sizing:border-box;border-radius:3px}
-.pbar.start{background:color-mix(in srgb,var(--accent) 9%,transparent);border-style:dashed}
+.pbar.start{background:color-mix(in srgb,var(--accent) 12%,transparent);border:2px solid var(--accent)}
 @media print{.pbar{display:none}}
 #vmet.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 

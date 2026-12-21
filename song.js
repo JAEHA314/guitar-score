@@ -486,7 +486,7 @@
     evs.sort((a, c) => a.t - c.t);
     return { evs, bars, beats, total: t };
   }
-  function markBar(i, cls) {
+  function markBar(i, cls, noScroll) {
     document.querySelectorAll('.pbar').forEach((e) => e.remove());
     if (i < 0) return;
     let hit = null;
@@ -495,7 +495,7 @@
       const wr = w.getBoundingClientRect(), sr = sv.getBoundingClientRect(), k = sr.width / gm.W, d = mk('div', 'pbar' + (cls ? ' ' + cls : ''));
       d.style.left = (sr.left - wr.left + r.x0 * k) + 'px'; d.style.width = (r.w0 * k) + 'px'; d.style.top = (sr.top - wr.top) + 'px'; d.style.height = sr.height + 'px'; w.append(d); hit = d;
     });
-    if (hit) { const r = hit.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) hit.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (hit && !noScroll) { const r = hit.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) hit.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
   // ---- 파트별 볼륨 / 기타 소리 / 정지한 자리에서 이어서 재생 ----
   const volOf = (p) => (typeof p.vol === 'number' ? p.vol : 1);
@@ -1099,7 +1099,7 @@
     root.querySelectorAll('.sys').forEach((w0) => { if (tgt) return; const gm = w0._svg && w0._svg._geo; if (gm && gm.bars.some((x) => x.no === i + 1)) tgt = (w0.style.display === 'none' && w0._mel) ? w0._mel : w0; });
     if (!tgt) { const an = root.querySelector(`.bnoanc[data-bno="${i + 1}"]`); tgt = an; }
     if (!tgt) { msg.textContent = '이 화면에서 찾을 수 없어요'; return; }
-    msg.textContent = `${dnoOf(i)}마디`;
+    msg.textContent = ''; playTarget = box === 'v' ? '#vprev' : '#bprev'; if (box === 'v') startBar = i; markBar(i, 'start', true);
     const r = tgt.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
     window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
     const w = root.querySelector('.zwrap, .zwrap2') ; if (w && w.scrollLeft) w.scrollLeft = 0;
