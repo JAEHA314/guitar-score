@@ -76,18 +76,20 @@
   }
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
-  function drawSystem(bars, isFirstSystem, edit, dia) {
+  function drawSystem(bars, isFirstSystem, edit, dia, notab) {
+    const lh = notab ? 5 : LH, S0 = TOP + 5 * lh + 10;
     const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     const total = LM + widths.reduce((a, w) => a + w, 0);
-    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = STEM0 + 62 + (hasLy ? 24 : 0);
+    const hasLy = edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = S0 + 62 + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
-    const sy = (i) => TOP + (5 - i) * LH;
-    for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
+    const sy = (i) => TOP + (5 - i) * lh;
+    if (notab) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
+    else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
     svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: sy(5), y2: sy(0), 'stroke-width': 1.4 }));
-    ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
+    if (!notab) ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
     const drawTS = (t, x) => {
-      svg.append(el('text', { x, y: TOP + 20, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.n)));
-      svg.append(el('text', { x, y: TOP + 38, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, String(t.d)));
+      svg.append(el('text', { x, y: TOP + (notab ? 11 : 20), 'text-anchor': 'middle', 'font-size': notab ? 12 : 17, 'font-weight': 700 }, String(t.n)));
+      svg.append(el('text', { x, y: TOP + (notab ? 24 : 38), 'text-anchor': 'middle', 'font-size': notab ? 12 : 17, 'font-weight': 700 }, String(t.d)));
     };
     let bx = LM; const geo = [], dpts = [];
     bars.forEach((bar, b) => {
@@ -112,15 +114,16 @@
         const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
         svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': 16, 'font-weight': 700 }, nm));
       });
-      for (const it of items) for (const nt of it.notes) {
+      if (notab) for (const it of items) { if (it.notes.length && it.s.k !== 'l') svg.append(el('circle', { class: 'dot', cx: it.x, cy: sy(2.5), r: 3.2 })); }
+      else for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
       }
-      const BY = STEM0 + 30;
+      const BY = S0 + 30;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
         if (!it.notes.length) continue;
         const ys = it.notes.map((n) => sy(n.str)), y1 = Math.min(...ys) - 6, y2 = Math.max(...ys) + 6;
-        if (it.s.u >= 8) svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
+        if (it.s.u >= 8 && !notab) svg.append(el('rect', { class: 'ln', x: it.x - 9, y: y1 - 1, width: 18, height: y2 - y1 + 2, rx: 9, ry: 9, fill: 'none', 'stroke-width': 1.1 }));
         if (!(it.s.k === 'l' || it.s.roll) || it.notes.length < 2) continue;
         const ax = it.x - (it.s.u >= 8 ? 15 : 11), up = (it.s.k === 'l' ? it.s.dir : it.s.roll) === 'U';
         const n = Math.max(1, Math.round((y2 - y1) / 6)), seg = (y2 - y1) / n; let d = `M${ax} ${y1}`;
@@ -132,11 +135,11 @@
         const u = it.s.u;
         if (!it.notes.length) {
           const x = it.x;
-          svg.append(el('path', { class: 'ln', d: `M${x + 2} ${STEM0 + 4} L${x - 2} ${STEM0 + 12} L${x + 2} ${STEM0 + 14} L${x - 2} ${STEM0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
+          svg.append(el('path', { class: 'ln', d: `M${x + 2} ${S0 + 4} L${x - 2} ${S0 + 12} L${x + 2} ${S0 + 14} L${x - 2} ${S0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
           continue;
         }
-        if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: STEM0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
-        else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: STEM0, y2: BY, 'stroke-width': 1.5 }));
+        if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: S0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
+        else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: S0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 7, cy: BY - 4, r: 1.8 }));
         if (it.s.k === 's') svg.append(el('text', { x: it.x, y: BY + 22, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
@@ -189,7 +192,7 @@
     return drawSystem(chords.map((ch, i) => ({ p, ch, no: i + 1, showTS: i === 0, last: i === chords.length - 1 })), true);
   }
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
-  function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3) {
+  function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3, notab = false) {
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
@@ -198,7 +201,7 @@
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
-    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit, dia); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
+    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit, dia, notab); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
   }
 
   /* ---------- 화면: 탭 전환 ---------- */
