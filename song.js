@@ -570,26 +570,27 @@
   function barIssues(b) {   // 직접 입력한 마디의 음표 길이가 안 맞는지 검사만 함 (고치지는 않음)
     if (!b.free) { const p = patOf(b.pat); if (!p) return []; const sum = p.steps.reduce((a, x) => a + x.u, 0), L = G.TS[p.ts].len; return sum === L ? [] : [{ msg: `주법 '${p.name}'의 길이 합이 ${sum}칸이라 마디(${L}칸)와 안 맞아요 — 이 마디의 빈 칸에서 Backspace를 누르면 쉼표가 사라져요` }]; }
     if (!b.free.cells.length) return [];
-    const T = G.TS[b.free.ts || '4/4'], len = T.len, cols = [...new Set(b.free.cells.map((z) => z.c))].sort((x, y) => x - y), out = [];
-    const pos = (c) => `${Math.floor(c / T.beat) + 1}박 ${c % T.beat + 1}번째 칸`;
-    let filled = 0, at = 0, bad = false;
-    cols.forEach((c, k) => {
-      const nx = k + 1 < cols.length ? cols[k + 1] : len, dm = Math.max(...b.free.cells.filter((z) => z.c === c).map((z) => z.d || 0)), d = dm || (nx - c);
-      if (c + d > nx && k + 1 < cols.length) { bad = true; out.push({ c, fix: true, msg: `${pos(c)}의 음표(${DNAME[d] || d + '칸'})가 다음 음(${pos(nx)})보다 길어서 겹쳐요` }); }
-      else if (c + d > len) { bad = true; out.push({ c, msg: `${pos(c)}의 음표(${DNAME[d] || d + '칸'})가 마디 끝을 넘어요` }); }
-      filled += Math.max(0, Math.min(c + d, len) - Math.max(c, at)); at = Math.max(at, Math.min(c + d, len));
-    });
-    const ov = out.filter((x) => x.fix);
-    if (ov.length > 1) { const first = ov[0]; out.splice(0, out.length, { c: first.c, fix: true, msg: `음표 ${ov.length}개가 다음 음과 겹쳐요 (처음: ${pos(first.c)}) — 위치가 길이와 안 맞아요` }); }
-    if (!bad && filled < len) out.push({ c: cols[0], fill: true, msg: `음표 길이가 모자라요 (16분음표 ${len - filled}칸 비어 있어요)` });
+    const T = G.TS[b.free.ts || '4/4'], len = T.len, g = colD(b.free, len), out = [];
+    const sum = g.reduce((a, x) => a + x.d, 0);
+    if (hasOverlap(b.free, len)) out.push({ c: g[0].c, msg: `음표 길이를 합치면 ${sum}칸이라 마디(${len}칸)를 넘어요 — 길이를 줄여 주세요` });
+    else { let filled = 0, at = 0; g.forEach((x) => { filled += Math.max(0, Math.min(x.c + x.d, len) - Math.max(x.c, at)); at = Math.max(at, Math.min(x.c + x.d, len)); }); if (filled < len) out.push({ c: g[0].c, fill: true, msg: `음표 길이가 모자라요 (16분음표 ${len - filled}칸 비어 있어요)` }); }
     return out;
   }
-  function tReflow(i) {   // 눌렀을 때만: 음표들을 각자 길이대로 순서에 맞게 다시 붙임 (길이는 바꾸지 않음)
-    const F = tfree(i), len = barLen(cur.bars[i]), cols = [...new Set(F.cells.map((z) => z.c))].sort((x, y) => x - y), map = {}; let at = cols.length ? Math.min(cols[0], 0) : 0;
-    cols.forEach((c, k) => { const nx = k + 1 < cols.length ? cols[k + 1] : len, d = Math.max(...F.cells.filter((z) => z.c === c).map((z) => z.d || 0)) || (nx - c); map[c] = at; at += d; });
-    if (at > len) return G.toast(`길이를 합치면 ${at}칸이라 마디(${len}칸)를 넘어요. 음표 길이를 먼저 줄여 주세요`);
-    F.cells.forEach((z) => { z.c = map[z.c]; }); F.pm = (F.pm || []).map((x) => (map[x] !== undefined ? map[x] : x)); tredraw();
+  const colD = (F, len) => { const cols = [...new Set(F.cells.map((z) => z.c))].sort((x, y) => x - y); return cols.map((c, k) => { const nx = k + 1 < cols.length ? cols[k + 1] : len; return { c, nx, d: Math.max(...F.cells.filter((z) => z.c === c).map((z) => z.d || 0)) || (nx - c) }; }); };
+  const hasOverlap = (F, len) => colD(F, len).some((x, k, a) => (k + 1 < a.length ? x.c + x.d > x.nx : x.c + x.d > len));
+  function reflowBar(i) {   // 음표 길이는 그대로, 위치만 길이 순서대로 붙임. 마디에 안 들어가면 false
+    const F = tfree(i), len = barLen(cur.bars[i]), g = colD(F, len), map = {}; let at = 0;
+    g.forEach((x) => { map[x.c] = at; at += x.d; });
+    if (at > len) return false;
+    F.cells.forEach((z) => { z.c = map[z.c]; }); F.pm = (F.pm || []).map((x) => (map[x] !== undefined ? map[x] : x)); return true;
   }
+  function autoFit() {   // 길이 합이 마디에 맞는데 위치가 길이와 어긋난(겹친) 마디는 저절로 정리
+    const fixed = [];
+    cur.bars.forEach((b, i) => { if (b.free && b.free.cells.length && hasOverlap(b.free, barLen(b)) && reflowBar(i)) fixed.push(i + 1); });
+    if (fixed.length) G.toast(`${fixed.join(', ')}번 마디의 음표 위치를 길이에 맞춰 정리했어요`);
+    return fixed.length;
+  }
+  function tReflow(i) { if (!reflowBar(i)) return G.toast('음표 길이를 합치면 마디를 넘어요. 길이를 먼저 줄여 주세요'); tredraw(); }
   function tFixOverlap(i, c) {   // 눌렀을 때만: 겹치는 음 뒤의 음들을 오른쪽으로 밀어서 맞춤
     const F = tfree(i), len = barLen(cur.bars[i]), nd = Math.max(...F.cells.filter((z) => z.c === c).map((z) => z.d || 0)), later = F.cells.filter((q) => q.c > c).map((q) => q.c);
     if (!later.length) return; const nx = Math.min(...later), delta = c + nd - nx;
@@ -608,7 +609,7 @@
     }));
     w.hidden = !w.childElementCount;
   }
-  function tredraw() { persist(); drawPrev('#bprev', true); syncTools(); }
+  function tredraw() { autoFit(); persist(); drawPrev('#bprev', true); syncTools(); }
   function tsel(i, c, s) { tcur = { i, c, s }; const z = tcell(i, c, s); if (z && z.d) { const b0 = [1, 2, 4, 8, 16].includes(z.d) ? z.d : [3, 6, 12].includes(z.d) ? z.d / 1.5 : null; if (b0) { tdur = b0; tdot = ![1, 2, 4, 8, 16].includes(z.d); } } drawPrev('#bprev', true); syncTools(); }
   function tSetFret(v) { const { i, c, s } = tcur, F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v, d: tDurEff() }; F.cells.push(z); } else z.f = v; tredraw(); }
   function tDel() {
@@ -658,7 +659,7 @@
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false);
     tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v);
     if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: 5 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: 5 };
-    if (v) buildTools();
+    if (v) { buildTools(); if (autoFit()) persist(); }
     $('#bhint').hidden = v || patMode; $('#tabtools').hidden = !v; $('#tabhint').hidden = !v; syncTools(); drawPrev('#bprev', true);
   }
   let toolsBuilt = false;
