@@ -1472,7 +1472,7 @@
       const m = mk('small', '', `마디 ${s.bars.length}개${s.capo ? ' · 카포 ' + s.capo : ''}`);
       const pb = mk('span', 'pbadges'), LET = { guitar: 'G', bass: 'B', vocal: 'V', keys: 'K', drum: 'D' }, cnt = {};
       (s.parts && s.parts.length ? s.parts : (s.bars.length ? [{ kind: 'guitar' }] : [])).forEach((p) => { cnt[p.kind] = (cnt[p.kind] || 0) + 1; });
-      ['guitar', 'bass', 'vocal', 'keys', 'drum'].forEach((k) => { if (cnt[k]) { const e = mk('i', 'pbd pbd-' + k, LET[k] + (cnt[k] > 1 ? cnt[k] : '')); e.title = { guitar: '기타', bass: '베이스', vocal: '보컬', keys: '건반', drum: '드럼' }[k] + (cnt[k] > 1 ? ' ' + cnt[k] + '개' : ''); pb.append(e); } });
+      ['guitar', 'bass', 'vocal', 'keys', 'drum'].forEach((k) => { for (let n = 1; n <= (cnt[k] || 0); n++) { const e = mk('i', 'pbd pbd-' + k, LET[k] + (cnt[k] > 1 ? n : '')); e.title = { guitar: '기타', bass: '베이스', vocal: '보컬', keys: '건반', drum: '드럼' }[k] + (cnt[k] > 1 ? ' ' + n : ''); pb.append(e); } });   // 같은 악기가 여러 개면 G1 G2처럼 따로 표시
       d.append(t, a, m, pb); d.onclick = () => openSong(s); box.append(d);
     });
   }
