@@ -570,3 +570,5 @@ details.notation summary{cursor:pointer}
 
 .sbtns select[data-tone]{height:42px;border-radius:12px;padding:0 12px;font-weight:600}
 .sbtns select[data-tone][hidden]{display:none}
+
+#sctl [data-met],#sctl [data-count]{display:none!important}
