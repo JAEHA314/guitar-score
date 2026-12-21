@@ -47,7 +47,7 @@
   const EXAMPLE = { name: 'Am (예시)', frets: ['x', 0, 2, 2, 1, 0], base: 1, barre: null };
   function sounding(f) { const o = []; f.frets.forEach((_, i) => { if (typeof G.effFret(f, i) === 'number') o.push(i); }); return o; }
   function stepNotes(s, f) {
-    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t, bn: x.bn, br: x.br }));   // 직접 입력한 마디
+    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t, bn: x.bn, br: x.br, bp: x.bp }));   // 직접 입력한 마디
     const snd = sounding(f);
     if (s.k === 'r' || !snd.length) return [];
     const fr = (i) => G.effFret(f, i);
@@ -116,7 +116,7 @@
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
       svg.append(el('text', { x: bx + 2, y: TOP - (notab ? 5 : 3), 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
-      let tpos = 0; const items = [], half = t.len / 2;
+      let tpos = 0; const items = [], half = t.len / 2, bends = [];
       const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       chs.forEach((x) => {
@@ -146,14 +146,15 @@
             const xa = it.x + 7, xb = nx ? x2 - 7 : it.x + 20;
             svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + 4 : y - 4, y2: nt.t === '/' ? y - 4 : y + 4, 'stroke-width': 1.3 }));
           } else if (nt.t === 'b') {
-            const x = it.x + 7, lab = { '1': 'full', '1 1/2': '1 1/2' }[nt.bn || '1/2'] || nt.bn;
-            svg.append(el('path', { class: 'ln', d: `M${x} ${y + 3} q9 0 9 -10`, fill: 'none', 'stroke-width': 1.3 }));
-            svg.append(el('path', { class: 'dot', d: `M${x + 9} ${y - 11} l-3 5 l6 0 z` }));
-            svg.append(el('text', { x: x + 9, y: y - 15, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700 }, lab));
-            if (nt.br) {   // 릴리즈: 올린 자리에서 다음 음으로 내려오는 화살표
-              const xe = nx ? x2 - 6 : x + 24;
-              svg.append(el('path', { class: 'ln', d: `M${x + 11} ${y - 12} C${x + 11 + (xe - x) * 0.45} ${y - 19} ${xe} ${y - 22} ${xe} ${y - 5}`, fill: 'none', 'stroke-width': 1.3 }));
+            const x = it.x + 7, lab = { '1': 'full', '1 1/2': '1 1/2' }[nt.bn || '1/2'] || nt.bn, xe = nx ? x2 - 6 : x + 40;
+            const px = nt.br ? x + 9 + Math.max(0, (xe - x - 12)) * Math.min(1, Math.max(0, nt.bp === undefined ? 0.5 : nt.bp)) : x + 9;   // 릴리즈 있으면 꼭대기 위치(bp)를 조절 가능
+            svg.append(el('path', { class: 'ln', d: `M${x} ${y + 3} q${px - x} 0 ${px - x} -10`, fill: 'none', 'stroke-width': 1.3 }));
+            svg.append(el('path', { class: 'dot', d: `M${px} ${y - 11} l-3 5 l6 0 z` }));
+            svg.append(el('text', { x: px, y: y - 15, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700 }, lab));
+            if (nt.br) {   // 릴리즈: 꼭대기에서 다음 음으로 내려오는 화살표
+              svg.append(el('path', { class: 'ln', d: `M${px + 2} ${y - 12} C${px + 2 + (xe - px) * 0.45} ${y - 19} ${xe} ${y - 22} ${xe} ${y - 5}`, fill: 'none', 'stroke-width': 1.3 }));
               svg.append(el('path', { class: 'dot', d: `M${xe} ${y - 2} l-3 -5 l6 0 z` }));
+              bends.push({ t: it.t, s: nt.str, px, py: y - 15, x0: x + 9, x1: xe - 3 });
             }
           } else if (nt.t === '~') {
             let d = `M${it.x + 7} ${y}`; for (let q = 0; q < 4; q++) d += ` q2.5 ${q % 2 ? 3 : -3} 5 0`;
@@ -240,7 +241,7 @@
         }
         i = j;
       }
-      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh }; geo.push(gb);
+      const gb = { no: bar.no, slots: [], x0: bx - 8, w0: barW, steps: [], cz, tx0: px(0), tw: UX * scl[b], n: t.len, sy5: sy(5), lh, bends }; geo.push(gb);
       items.forEach((it, k) => gb.steps.push({ k, x: it.x }));
       const onset = new Set(items.filter((it) => !(it.s.k === 'r' || (it.s.k === 'n' && !it.s.rows.length))).map((it) => it.t));
       for (let tt = 0; tt < t.len; tt++) {

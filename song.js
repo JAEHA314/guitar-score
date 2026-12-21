@@ -409,7 +409,7 @@
       const nx = i + 1 < cols.length ? cols[i + 1] : len, gap = Math.max(1, nx - c); let cs = F.cells.filter((z) => z.c === c), dm = Math.max(...cs.map((z) => z.d || 0)), d = dm ? Math.min(dm, gap) : gap;
       if (cs.every((z) => z.f === 'r')) { steps.push({ u: d, du: dm || undefined, k: 'r', rows: [] }); if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true }); return; }   // 쉼표 칸
       cs = cs.filter((z) => z.f !== 'r');
-      steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '', bn: z.bn, br: z.br })), pm: (F.pm || []).includes(c) });
+      steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '', bn: z.bn, br: z.br, bp: z.bp })), pm: (F.pm || []).includes(c) });
       if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true });   // 빈 자리는 쉼표로 그리지 않음 (박 위치만 유지)
     });
     return { id: 'free', name: '직접 입력', ts, steps };
@@ -615,7 +615,17 @@
   }
   function tredraw() { autoFit(); persist(); drawPrev('#bprev', true); syncTools(); }
   function tsel(i, c, s) { tcur = { i, c, s }; const z = tcell(i, c, s); if (z && z.d) { const b0 = [1, 2, 4, 8, 16].includes(z.d) ? z.d : [3, 6, 12].includes(z.d) ? z.d / 1.5 : null; if (b0) { tdur = b0; tdot = ![1, 2, 4, 8, 16].includes(z.d); } } drawPrev('#bprev', true); syncTools(); }
-  let tins = false, tinsLast = null;
+  let tins = false, tinsLast = null, bdrag = null;
+  function bendMove(e) {   // 벤딩 표시를 잡고 끌어 릴리즈(내려오기 시작하는) 위치 조절
+    if (!bdrag) return; const z = tcell(bdrag.i, bdrag.c, bdrag.s); if (!z) return;
+    const sx = (e.clientX - bdrag.rb.left) / bdrag.rb.width * bdrag.W, v = Math.max(0.05, Math.min(0.95, (sx - bdrag.x0) / (bdrag.x1 - bdrag.x0)));
+    if (Math.abs((z.bp === undefined ? 0.5 : z.bp) - v) < 0.02) return; z.bp = Math.round(v * 100) / 100; persist(); drawPrev('#bprev', true);
+  }
+  window.addEventListener('mousemove', (e) => { if (bdrag && !bdrag.touch) bendMove(e); });
+  window.addEventListener('mouseup', () => { if (bdrag && !bdrag.touch) { bdrag = null; noBendClick = true; setTimeout(() => { noBendClick = false; }, 60); } });
+  window.addEventListener('touchmove', (e) => { if (bdrag && bdrag.touch && e.touches[0]) { e.preventDefault(); bendMove(e.touches[0]); } }, { passive: false });
+  window.addEventListener('touchend', () => { if (bdrag && bdrag.touch) { bdrag = null; noBendClick = true; setTimeout(() => { noBendClick = false; }, 400); } });
+  let noBendClick = false;
   function shiftFrom(F, c0, delta, len) {   // c0 칸 이후의 음들을 delta칸 밀기/당기기. 마디를 넘으면 false
     const g = colD(F, len).filter((x) => x.c >= c0); if (!g.length) return true;
     if (delta > 0 && Math.max(...g.map((x) => x.c + x.d)) + delta > len) { G.toast('마디 끝을 넘어서 끼워 넣을 수 없어요. 뒤쪽 음 길이를 줄여 주세요'); return false; }
@@ -870,16 +880,17 @@
           h.onmouseleave = () => { ghost.hidden = true; };
           let dg = null, noClick = false;
           const gAt = (c) => { const g = colD(tfree0(i), r.n); return g.find((x) => x.c === c) || g.find((x) => x.c <= c && c < x.c + x.d); };
-          const dgStart = (e, touch) => { if (ttool !== 'n') return; const p = at(e), g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
+          const bendHit = (e, touch) => { const rb = svg.getBoundingClientRect(), sx = (e.clientX - rb.left) / rb.width * gm.W, sy = (e.clientY - rb.top) / rb.height * gm.H, bh = (r.bends || []).find((q) => Math.abs(sx - q.px) < 13 && Math.abs(sy - q.py) < 11); if (!bh) return false; bdrag = { i, c: bh.t, s: bh.s, x0: bh.x0, x1: bh.x1, rb, W: gm.W, touch }; return true; };
+          const dgStart = (e, touch) => { if (bendHit(e, touch)) return; if (ttool !== 'n') return; const p = at(e), g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
           const dgMove = (e) => { if (!dg) return; if (!dg.on && !dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 6) { dg.on = true; ghost.classList.add('drag'); } if (!dg.on) { if (dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 8) { clearTimeout(dg.timer); dg = null; } return; } const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = '0'; ghost.style.height = '100%'; ghost.style.width = (100 / r.n) + '%'; dg.b = p.c; };
           const dgEnd = () => { if (!dg) return; clearTimeout(dg.timer); const d = dg; dg = null; ghost.classList.remove('drag'); ghost.style.height = (100 / 6) + '%'; if (d.on) { noClick = true; setTimeout(() => { noClick = false; }, 50); if (d.b !== undefined) tMoveGroup(i, d.a, d.b); } };
-          h.addEventListener('mousedown', (e) => { if (e.button === 0) dgStart(e, false); });
+          h.addEventListener('mousedown', (e) => { if (e.button === 0) { dgStart(e, false); if (bdrag) e.preventDefault(); } });
           window.addEventListener('mousemove', (e) => { if (dg && !dg.touch) dgMove(e); });
           window.addEventListener('mouseup', () => { if (dg && !dg.touch) dgEnd(); });
           h.addEventListener('touchstart', (e) => { if (e.touches.length === 1) dgStart(e.touches[0], true); }, { passive: true });
-          h.addEventListener('touchmove', (e) => { if (dg && dg.touch) { if (dg.on) e.preventDefault(); dgMove(e.touches[0]); } }, { passive: false });
+          h.addEventListener('touchmove', (e) => { if (bdrag && bdrag.touch) { e.preventDefault(); return; } if (dg && dg.touch) { if (dg.on) e.preventDefault(); dgMove(e.touches[0]); } }, { passive: false });
           h.addEventListener('touchend', () => { if (dg && dg.touch) { const was = dg.on; dgEnd(); if (was) noClick = true; setTimeout(() => { noClick = false; }, 400); } });
-          h.onclick = (e) => { e.stopPropagation(); if (noClick) return; const p = at(e); tabClick(i, p.c, p.s); };
+          h.onclick = (e) => { e.stopPropagation(); if (noClick || noBendClick) return; const p = at(e); tabClick(i, p.c, p.s); };
           if (tcur.i === i) { const m = mk('div', 'tcur'); m.style.width = (100 / r.n) + '%'; m.style.height = (100 / 6) + '%'; m.style.left = (tcur.c * 100 / r.n) + '%'; m.style.top = ((5 - tcur.s) * 100 / 6) + '%'; h.append(m); }
           w.append(h);
         });
