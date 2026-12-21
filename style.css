@@ -325,3 +325,9 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .tabhit{position:absolute;cursor:crosshair;touch-action:manipulation}
 .tabhit .tghost{position:absolute;background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none}
 .tabhit .tcur{position:absolute;background:color-mix(in srgb,var(--accent) 38%,transparent);outline:1.5px solid var(--accent);pointer-events:none}
+
+.sys{position:relative}
+.pbar{position:absolute;pointer-events:none;background:color-mix(in srgb,var(--accent) 16%,transparent);border-left:2px solid var(--accent);border-right:2px solid var(--accent);box-sizing:border-box;border-radius:3px}
+.pbar.start{background:color-mix(in srgb,var(--accent) 9%,transparent);border-style:dashed}
+@media print{.pbar{display:none}}
+#vmet.on{background:var(--accent);color:#fff;border-color:var(--accent)}

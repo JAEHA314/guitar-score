@@ -1,0 +1,79 @@
+/* 악보 재생: 브라우저(Web Audio)로 기타 소리를 합성해서 재생. 음원 파일이 필요 없어서 오프라인에서도 돼요. */
+(function () {
+  'use strict';
+  const G = (window.GS = window.GS || {});
+  let ctx = null, master = null, silent = null, st = null, timer = null;
+
+  function silentAudio() {   // 아이폰·아이패드: 무음 스위치가 켜져 있어도 소리가 나게 하는 요령
+    if (silent) return silent;
+    try {
+      const n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      silent = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))); silent.loop = true;
+    } catch (e) { silent = { play() { return Promise.resolve(); }, pause() {} }; }
+    return silent;
+  }
+  function ensure() {
+    if (!ctx) {
+      const C = window.AudioContext || window.webkitAudioContext; ctx = new C();
+      master = ctx.createGain(); master.gain.value = 0.9;
+      const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume();
+    try { const p = silentAudio().play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
+    return ctx;
+  }
+  function pluck(ev, when, lvl) {
+    const f = 440 * Math.pow(2, (ev.m - 69) / 12);
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = f; g2.gain.value = ev.x ? 0.05 : 0.22; lp.type = 'lowpass';
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(master);
+    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1);
+    const ring = ev.x ? 0.07 : ev.pm ? 0.24 : ev.strum ? Math.min(2.2, ev.d + 0.3) : Math.min(3.6, Math.max(ev.d, 0.9));
+    lp.frequency.setValueAtTime(Math.min(9000, f * (ev.soft ? 4 : ev.x ? 1.2 : 8)), when);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.4), when + 0.45);
+    g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vel * 0.32, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0008, when + ring);
+    if (ev.slide) { o1.detune.setValueAtTime(ev.slide * 100, when); o1.detune.linearRampToValueAtTime(0, when + 0.11); o2.detune.setValueAtTime(ev.slide * 100, when); o2.detune.linearRampToValueAtTime(0, when + 0.11); }
+    if (ev.bend) { const e = when + Math.min(ev.d, 0.5); [o1, o2].forEach((o) => { o.detune.setValueAtTime(0, when + 0.05); o.detune.linearRampToValueAtTime(200, e); }); }
+    if (ev.vib) {
+      const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = 28; l.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);
+      l.start(when + Math.min(0.25, ev.d / 2)); l.stop(when + ring + 0.05);
+    }
+    o1.start(when); o2.start(when); o1.stop(when + ring + 0.05); o2.stop(when + ring + 0.05);
+  }
+  function click(when, acc) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = acc ? 1700 : 1150; o.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(acc ? 0.16 : 0.1, when + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, when + 0.05);
+    o.start(when); o.stop(when + 0.07);
+  }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    const s = st; st = null;
+    if (silent && silent.pause) { try { silent.pause(); } catch (e) { /* noop */ } }
+    if (ctx && master) { const old = master; master = ctx.createGain(); master.gain.value = 0.9; const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
+    if (s && s.onEnd) s.onEnd();
+  }
+  // data = { evs:[{t,m,d,...}], bars:[초], beats:[{t,acc}], total } / o = { from: 시작 마디, rate, metro, onBar, onEnd }
+  function play(data, o) {
+    stop(); ensure();
+    const rate = o.rate || 1, off = data.bars[o.from || 0] || 0, t0 = ctx.currentTime + 0.15;
+    st = { data, o, off, rate, t0, ie: 0, ib: 0, ibar: 0, onEnd: o.onEnd };
+    while (st.ie < data.evs.length && data.evs[st.ie].t < off - 0.001) st.ie++;
+    while (st.ib < data.beats.length && data.beats[st.ib].t < off - 0.001) st.ib++;
+    st.ibar = o.from || 0;
+    const T = (x) => t0 + (x - off) / rate;
+    const tick = () => {
+      if (!st) return;
+      const s = st, now = ctx.currentTime;
+      while (s.ie < data.evs.length && T(data.evs[s.ie].t) < now + 0.3) { const e = data.evs[s.ie++]; pluck(e, Math.max(now, T(e.t)), 1); }
+      if (o.metro) while (s.ib < data.beats.length && T(data.beats[s.ib].t) < now + 0.3) { const b = data.beats[s.ib++]; click(Math.max(now, T(b.t)), b.acc); } else while (s.ib < data.beats.length && T(data.beats[s.ib].t) < now + 0.3) s.ib++;
+      while (s.ibar < data.bars.length && T(data.bars[s.ibar]) <= now + 0.02) { if (o.onBar) o.onBar(s.ibar); s.ibar++; }
+      if (now > T(data.total) + 0.6) stop();
+    };
+    timer = setInterval(tick, 40); tick();
+  }
+  G.player = { play, stop, isPlaying: () => !!st };
+})();

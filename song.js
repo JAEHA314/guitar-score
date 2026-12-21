@@ -364,6 +364,72 @@
     });
     return { ts: p.ts, cells, pm: [] };
   }
+  /* ---------- 재생 ---------- */
+  let playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1;
+  const TUN_OFF = { '하프': [-1, -1, -1, -1, -1, -1], '풀 스텝': [-2, -2, -2, -2, -2, -2], 'Drop D': [-2, 0, 0, 0, 0, 0], 'DADGAD': [-2, 0, 0, 0, -2, -2], 'Open G': [-2, -2, 0, 0, 0, -2], 'Open D': [-2, 0, 0, 1, -2, -2] };
+  const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
+  function buildPlay() {
+    const sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = cur.capo || 0, tun = tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
+    let t = 0;
+    cur.bars.forEach((b) => {
+      const p = b.free ? freePat(b) : (patOf(b.pat) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
+      bars.push(t); for (let q = 0; q < T.len; q += T.beat) beats.push({ t: t + q * sp, acc: q === 0 });
+      let tp = 0;
+      p.steps.forEach((s, k) => {
+        let use = ch; chgOf(b).forEach((x) => { if (k >= x.k) use = chordOf(x.c) || use; });
+        let ns = G.stepNotes(s, use); const dir = s.k === 'l' || s.k === 's' ? s.dir : s.roll, strum = s.k === 's' || s.k === 'l' || !!s.roll;
+        if (dir && ns.length > 1) ns = ns.slice().sort((x, y) => (dir === 'U' ? y.str - x.str : x.str - y.str));
+        const stag = s.k === 'l' ? 0.05 : strum ? 0.014 : 0;
+        ns.forEach((n, j) => {
+          const at = t + tp * sp + j * stag, base = G.OPEN[n.str] + tun[n.str] + capo;
+          if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true }); return; }
+          const m = base + n.fret;
+          if (n.t === 't' && last[n.str]) { const l = last[n.str]; l.d = at + s.u * sp - l.t; l.strum = false; return; }
+          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum };
+          const pd = pend[n.str]; if (pd) { ev.soft = true; if (pd.from !== undefined) ev.slide = pd.from - m; delete pend[n.str]; }
+          if (n.t === 'h' || n.t === 'p') pend[n.str] = { soft: true }; else if (n.t === '/' || n.t === '\\') pend[n.str] = { soft: true, from: m };
+          else if (n.t === 'b') ev.bend = true; else if (n.t === '~') ev.vib = true;
+          last[n.str] = ev; evs.push(ev);
+        });
+        tp += s.u;
+      });
+      t += T.len * sp;
+    });
+    evs.sort((a, c) => a.t - c.t);
+    return { evs, bars, beats, total: t };
+  }
+  function markBar(i, cls) {
+    document.querySelectorAll('.pbar').forEach((e) => e.remove());
+    if (i < 0) return;
+    let hit = null;
+    document.querySelectorAll(playTarget + ' .sys').forEach((w) => {
+      const sv = w._svg, gm = sv && sv._geo, r = gm && gm.bars.find((x) => x.no === i + 1); if (!r) return;
+      const wr = w.getBoundingClientRect(), sr = sv.getBoundingClientRect(), k = sr.width / gm.W, d = mk('div', 'pbar' + (cls ? ' ' + cls : ''));
+      d.style.left = (sr.left - wr.left + r.x0 * k) + 'px'; d.style.width = (r.w0 * k) + 'px'; d.style.top = (sr.top - wr.top) + 'px'; d.style.height = sr.height + 'px'; w.append(d); hit = d;
+    });
+    if (hit && !cls) { const r = hit.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) hit.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+  function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
+  function stopPlay() { if (G.player) G.player.stop(); }
+  function startPlay(target, from) {
+    if (!cur || !cur.bars.length) return G.toast('재생할 마디가 없어요');
+    if (G.player.isPlaying()) { stopPlay(); return; }
+    playTarget = target; const d = buildPlay();
+    if (!d.evs.length) return G.toast('소리를 낼 음이 없어요 (주법과 코드를 넣어 주세요)');
+    syncPlayBtns(true);
+    G.player.play(d, { from: Math.min(from || 0, cur.bars.length - 1), rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { syncPlayBtns(false); markBar(-1); } });
+  }
+  document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? tcur.i : startBar); }));
+  const vm = $('#vmet'); if (vm) vm.onclick = () => { metroOn = !metroOn; vm.classList.toggle('on', metroOn); };
+  const vr = $('#vrate'); if (vr) vr.onchange = () => { playRate = Number(vr.value); };
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#vback,#vedit,[data-s],#sdel')) stopPlay(); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
+  $('#vprev').addEventListener('click', (e) => {   // 악보 보기에서 마디를 누르면 거기서부터 재생
+    const w = e.target.closest && e.target.closest('.sys'); if (!w || !w._svg || !w._svg._geo) return;
+    const sv = w._svg, gm = sv._geo, sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
+    startBar = r.no - 1;
+    if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start'); G.toast(`${r.no}번 마디부터 재생해요 (▶ 재생)`); }
+  });
   /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tgrid = 2, tlastKey = 0;
   const TNAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -417,6 +483,7 @@
     T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
     const gs = mk('select', ''); [[1, '이동 1/16'], [2, '이동 1/8'], [4, '이동 1/4']].forEach(([v, t]) => gs.append(opt(v, t))); gs.value = '2'; gs.onchange = () => { tgrid = Number(gs.value); }; box.append(gs);
     const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tgrid, 0); }; pad.append(e); } box.append(pad);
+    const pl = mk('button', '', '▶ 재생'); pl.dataset.play = 'tab'; pl.title = '선택한 칸의 마디부터 재생'; pl.onclick = () => startPlay('#bprev', tcur.i); box.append(pl);
     const dn = mk('button', 'primary', '편집 끝'); dn.onclick = () => setTabMode(false); box.append(dn);
   })();
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
@@ -528,7 +595,7 @@
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (target === '#vprev' && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, target === '#vprev' && vdia, (target === '#vprev' && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, target === '#vprev' ? vnotab : 0).forEach((svg) => {
-      const w = mk('div', 'sys'); w.append(svg);
+      const w = mk('div', 'sys'); w.append(svg); w._svg = svg;
       if (mini && !lyMode && !tabMode) {
         w.classList.add('barsel'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
