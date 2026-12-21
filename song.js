@@ -596,9 +596,7 @@
     const box = $('#pattools'); box.replaceChildren();
     const chip = (id, label, cls) => { const e = mk('button', (cls || '') + (pptool === id ? ' on' : ''), label); e.onclick = () => { pptool = pptool === id ? null : id; drawPatTools(); }; box.append(e); };
     cur.pats.forEach((pt) => chip(pt.id, `${pt.name} (${pt.ts})`));
-    chip('rest', '쉼 (주법 없음)', '');
-    const nw = mk('button', 'linkbtn', '＋ 새 주법'); nw.onclick = () => G.go('pats', { id: cur.id, title: cur.title, newPat: true }); box.append(nw);
-    box.append(mk('span', 'hint', pptool ? '악보의 마디를 누르면 이 주법이 들어가요 · Shift/⌘ 클릭으로 여러 마디를 고른 뒤 누르면 한꺼번에 들어가요' : '넣을 주법을 먼저 골라 주세요'));
+    const nw = mk('button', '', '＋ 새 주법'); nw.onclick = () => G.go('pats', { id: cur.id, title: cur.title, newPat: true }); box.append(nw);
   }
   function setPatMode(v) {
     if (v && lyMode) setLy(false); if (v && tabMode) setTabMode(false); if (v && melMode) setMel(false);
