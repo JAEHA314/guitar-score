@@ -43,6 +43,7 @@
   let songs = load().map(migrate).map(migChg).map((s) => { (s.cset || []).forEach((sl) => { if (sl.name) sl.name = window.fixChordName(sl.name); }); return s; }), cur = null, sel = 0, msel = new Set(), anc = 0;
   try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) {}
   // ---- 되돌리기(⌘Z) / 다시 실행(⌘⇧Z): 곡을 열어 둔 동안의 변경 기록 ----
+  const keyOf = (e) => (/^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : String(e.key || '').toLowerCase());   // 한글 키보드여도 눌린 자판 위치(영문 글자)로 인식
   let hist = null, restoring = false;
   const snapOf = () => { const o = JSON.parse(JSON.stringify(cur)); delete o.ts; return JSON.stringify(o); };
   function histInit() { hist = cur ? { id: cur.id, stack: [snapOf()], idx: 0 } : null; }
@@ -334,7 +335,7 @@
   });
   document.addEventListener('mouseup', () => { lyDrag = false; });
   document.addEventListener('keydown', (e) => {
-    if (!lyR) return; const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+    if (!lyR) return; const mod = e.metaKey || e.ctrlKey, k = keyOf(e);
     if (e.key === 'Escape') { lyClear(); return; }
     if (mod && (k === 'c' || k === 'x')) {
       e.preventDefault(); const txt = lyCopyText(), n = lyR[1] - lyR[0] + 1;
@@ -433,7 +434,7 @@
   }
   document.addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || !cur || $('#p-songs').hidden) return;
-    const k = e.key.toLowerCase(); if (k !== 'z' && !(k === 'y' && e.ctrlKey)) return;
+    const k = keyOf(e); if (k !== 'z' && !(k === 'y' && e.ctrlKey)) return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     e.preventDefault(); e.stopPropagation(); histGo(k === 'y' || e.shiftKey ? 1 : -1);
   }, true);
@@ -654,7 +655,7 @@
   document.addEventListener('keydown', (e) => {
     if (!tabMode || !cur || $('#p-songs').hidden || stab !== 'b' || e.metaKey || e.ctrlKey) return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
-    const k = e.key; let used = true;
+    const k = /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : e.key; let used = true;
     const DK = { a: 1, s: 2, d: 4, f: 8, g: 16 }, ad = /^Digit([1-5])$/.exec(e.code || '');
     if (e.altKey && ad) tSetDur([1, 2, 4, 8, 16][Number(ad[1]) - 1], false);
     else if (e.altKey) return;
@@ -936,7 +937,7 @@
   $('#tabmode').onclick = () => setTabMode(!tabMode);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lyMode && !lyR && !$('#p-songs').hidden) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setLy(false); } });
   document.addEventListener('keydown', (e) => { // T: 가사 입력 켜기/끄기 (⌘T는 브라우저가 새 탭으로 쓰는 키라 Safari에서는 막을 수 없어요)
-    if (tabMode || e.key.toLowerCase() !== 't' || e.altKey || e.shiftKey || e.isComposing || !cur || $('#p-songs').hidden || stab !== 'b') return;
+    if (tabMode || keyOf(e) !== 't' || e.altKey || e.shiftKey || !cur || $('#p-songs').hidden || stab !== 'b') return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     e.preventDefault(); setLy(!lyMode);
   });
@@ -948,7 +949,7 @@
     if (!cur || $('#p-songs').hidden || stab !== 'b' || !cur.bars || lyMode || tabMode) return;
     const t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
-    const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+    const mod = e.metaKey || e.ctrlKey, k = keyOf(e);
     if (!cur.bars.length && k !== 'v') return;
     if (mod && k === 'c') {
       e.preventDefault(); const pk = picked();
