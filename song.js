@@ -312,7 +312,7 @@
   }
   function drawPalette() {
     const pbox = $('#ppal'); pbox.replaceChildren();
-    if (!cur.cset.length) { pbox.append(mk('span', 'hint', '위의 “코드” 버튼에서 이 곡의 코드를 먼저 등록해 주세요.')); }
+    // (코드가 없을 때 안내 문구는 표시하지 않음)
     cur.cset.forEach((sl) => {
       const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), slLabel(sl));
       b.onclick = () => { cur.bars.push({ chord: sl.id, pat: null, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
