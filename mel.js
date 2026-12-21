@@ -29,7 +29,7 @@
     bars.forEach((B, bi) => {
       const g = B.g, bar = B.bar, len = g.n, X = (c) => g.tx0 + c * g.tw;
       svg.append(el('line', { class: 'ln', x1: g.x0 + g.w0, x2: g.x0 + g.w0, y1: ONE ? TOPY + 2 * LG - 8 : TOPY, y2: ONE ? TOPY + 2 * LG + 8 : BOT, 'stroke-width': bi === bars.length - 1 && B.last ? 2.6 : 1.2 }));
-      svg.append(el('text', { x: g.x0 + 2, y: TOPY - 6, 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(B.no)));
+      svg.append(el('text', { x: g.x0 + 2, y: TOPY - 6, 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(B.dno !== undefined ? B.dno : B.no)));
       if (opts.chords && B.chords) B.chords.forEach((c) => svg.append(el('text', { x: c.x, y: TOPY - 22, 'font-size': 16, 'font-weight': 700 }, c.name)));
       if (opts.showTS && B.ts && (bi === 0 || B.showTS)) { const T0 = G.TS[B.ts] || { n: 4, d: 4 }, a = T0.n, b = T0.d; const tx = bi === 0 ? g.x0 + 10 + (KS ? Math.abs(KS) * 7.5 + 4 : 0) : g.x0 + 12; svg.append(el('text', { x: tx, y: TOPY + 15, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, a)); svg.append(el('text', { x: tx, y: TOPY + 31, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700 }, b)); }
       if (bi === 0 && KS && !ONE) for (let k = 0; k < Math.abs(KS); k++) { const d = (KS > 0 ? SH_D : FL_D)[k]; svg.append(el('text', { x: g.x0 + 6 + k * 7.5, y: Y(d) + 4.5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, KS > 0 ? '♯' : '♭')); }

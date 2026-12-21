@@ -79,7 +79,7 @@
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
     if (document.activeElement !== $('#stempo')) $('#stempo').value = cur.tempo || '';
     { const k = $('#skey'); if (k) k.value = String(cur.key || 0); }
-    $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : '';
+    $('#bcount').textContent = cur.bars.length ? `· 총 ${cntBars()}마디` : '';
     syncTuning();
     $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
@@ -445,7 +445,7 @@
     if (!$('#p-sview').hidden && G.onView) G.onView();   // 악보 보기에서 눌렀다면 보기 화면도 갱신
   }, true);
   /* ---------- 재생 ---------- */
-  let playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1;
+  let playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1, countBars = 1;
   const TUN_OFF = { '하프': [-1, -1, -1, -1, -1, -1], '풀 스텝': [-2, -2, -2, -2, -2, -2], 'Drop D': [-2, 0, 0, 0, 0, 0], 'DADGAD': [-2, 0, 0, 0, -2, -2], 'Open G': [-2, -2, 0, 0, 0, -2], 'Open D': [-2, 0, 0, 1, -2, -2] };
   const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
   function buildPlay() {
@@ -503,10 +503,12 @@
     playTarget = target; const d = buildPlay();
     if (!d.evs.length) return G.toast('소리를 낼 음이 없어요 (주법과 코드를 넣어 주세요)');
     syncPlayBtns(true);
-    G.player.play(d, { from: Math.min(from || 0, cur.bars.length - 1), rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
+    const fb = Math.min(from || 0, cur.bars.length - 1), tsn = G.TS[barTs(cur.bars[fb])] || G.TS['4/4'], per = Math.max(1, Math.round((G.TS[/^pk/.test(barTs(cur.bars[fb])) ? barTs(cur.bars[Math.min(fb + 1, cur.bars.length - 1)]) : barTs(cur.bars[fb])] || tsn).len / 4));
+    G.player.play(d, { count: countBars * per, accEvery: per, beatSec: 60 / (cur.tempo > 0 ? cur.tempo : 100), from: fb, rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
   }
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
+  document.querySelectorAll('[data-count]').forEach((r) => (r.onchange = () => { countBars = Number(r.value); document.querySelectorAll('[data-count]').forEach((x) => { x.value = r.value; }); }));
   document.querySelectorAll('[data-rate]').forEach((r) => (r.onchange = () => { playRate = Number(r.value); document.querySelectorAll('[data-rate]').forEach((x) => { x.value = r.value; }); }));
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#vback,#vedit,[data-s],#sdel')) stopPlay(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
@@ -514,7 +516,7 @@
     const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w) return; const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
     const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
     startBar = r.no - 1; playTarget = '#vprev';
-    if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start'); G.toast(`${r.no}번 마디부터 재생해요 (▶ 재생)`); }
+    if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start'); G.toast(`${dnoOf(r.no - 1)}번 마디부터 재생해요 (▶ 재생)`); }
   });
   /* ---------- 주법 넣기 (주법을 골라 마디를 누르면 그 마디에 들어감) ---------- */
   let patMode = false, pptool = null;
@@ -564,6 +566,8 @@
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
   const tDurEff = () => (tdot && [2, 4, 8].includes(tdur) ? tdur * 1.5 : tdur);
   const TNAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
+  const hasPk0 = () => !!cur && cur.bars.length > 0 && /^pk/.test(barTs(cur.bars[0]));
+  const dnoOf = (i) => (hasPk0() ? i : i + 1), cntBars = () => cur.bars.length - (hasPk0() ? 1 : 0);
   const barTs = (b) => (b.free ? b.free.ts : (bpat(b) || REST_PAT).ts) || '4/4';
   const barLen = (b) => G.TS[barTs(b)].len;
   const tfree = (i) => { const b = cur.bars[i]; if (!b.free) b.free = materialize(b); return b.free; };
@@ -822,7 +826,7 @@
     const pk = picked().includes(i) ? picked() : [i];
     if (!picked().includes(i)) { msel = new Set([i]); sel = i; anc = i; render(false); }
     showMenu(x, y, (m) => {
-      m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개` : `${i + 1}번 마디`));
+      m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개` : `${dnoOf(i)}번 마디`));
       const add = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = () => { closeMenu(); fn(); }; m.append(e); };
       if (pk.length === 1) add('구절 이름…', () => { const v = prompt('구절 이름 (예: Verse, 후렴) — 비우면 지워요', cur.bars[i].label || ''); if (v !== null) { cur.bars[i].label = v.trim().slice(0, 12); render(false); } });
       add('못갖춘마디로…', () => pickupMenu(pk));
@@ -982,7 +986,7 @@
     const head = mk('div', 'shead');
     if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
-    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || '', `총 ${cur.bars.length}마디`].filter(Boolean).join('  ·  ');
+    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || '', `총 ${cntBars()}마디`].filter(Boolean).join('  ·  ');
     if (meta) head.append(mk('div', 'smeta', meta));
     if (!skipHead) box.append(head); }
     if (!cur.bars.length) return;
@@ -990,7 +994,7 @@
     const bars = cur.bars.map((b, i) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const sameSig = (a, c) => a === c || (G.TS[a].n === G.TS[c].n && G.TS[a].d === G.TS[c].d), showTS = i === 0 || !sameSig(p.ts, prevTs); prevTs = p.ts;
-      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
+      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS };
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
@@ -1004,7 +1008,7 @@
       if (melShown) {
         const gm0 = svg._geo, vw0 = parseFloat(svg.style.width) || 100;
         const msvg = G.melSVG({ one: one1, key: cur.key || 0, W: gm0.W, hasLy: cur.bars.some((b) => b.ly && b.ly.some(Boolean)) || lyMode, sel: melMode ? mcur : null, showTS: !tabShown, chords: !tabShown, lyEdit: edit,
-          bars: gm0.bars.map((g) => ({ g, bar: cur.bars[g.no - 1], no: g.no, ts: g.ts, showTS: g.showTS, last: g.no === cur.bars.length, chords: g.cz.map((c) => ({ x: c.x, name: c.name })) })) });
+          bars: gm0.bars.map((g) => ({ g, bar: cur.bars[g.no - 1], no: g.no, dno: dnoOf(g.no - 1), ts: g.ts, showTS: g.showTS, last: g.no === cur.bars.length, chords: g.cz.map((c) => ({ x: c.x, name: c.name })) })) });
         mw = mk('div', 'melw'); mw.append(msvg); mw._geo = gm0; mw._sv = msvg; mw.style.width = vw0 + '%'; msvg.style.width = '100%'; w._mel = mw;
         if (melMode && mini) melOverlay(mw, msvg, gm0, bars);
         box.append(mw); mw._h = msvg.viewBox.baseVal.height;
@@ -1015,7 +1019,7 @@
         w.style.width = vw + '%'; svg.style.width = '100%';
         const pk = picked();
         gm.bars.forEach((r) => {
-          const d = mk('div', 'bhit' + (pk.includes(r.no - 1) ? ' on' : '')); d.dataset.i = r.no - 1; d.title = `${r.no}번 마디`;
+          const d = mk('div', 'bhit' + (pk.includes(r.no - 1) ? ' on' : '')); d.dataset.i = r.no - 1; d.title = `${dnoOf(r.no - 1)}번 마디`;
           d.style.left = (r.x0 / gm.W * 100) + '%'; d.style.width = (r.w0 / gm.W * 100) + '%';
           bindBar(d, r.no - 1);
           const z = mk('div', 'bchz'); z.style.top = ((gm.TOP - 32) / gm.H * 100) + '%'; z.style.height = (32 / gm.H * 100) + '%'; z.title = '눌러서 코드 바꾸기 (마디 중간 위치를 누르면 거기서 코드가 바뀌어요)';
@@ -1111,7 +1115,7 @@
     render0(redrawTop); hold(); requestAnimationFrame(hold); setTimeout(hold, 60);
   }
   function render0(redrawTop) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawParts(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cntBars()}마디` : ''; drawParts(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
 

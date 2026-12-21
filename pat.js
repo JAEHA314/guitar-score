@@ -120,7 +120,7 @@
       if (!sameCh) svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0, name: ch.name.replace(' (예시)', '') }];
-      svg.append(el('text', { x: bx - 6, y: TOP - (notab ? 6 : 4), 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(bar.no)));   // 마디 시작 선에 붙여서 표시
+      svg.append(el('text', { x: bx - 6, y: TOP - (notab ? 6 : 4), 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(bar.dno !== undefined ? bar.dno : bar.no)));   // 마디 시작 선에 붙여서 표시
       let tpos = 0; const items = [], half = t.len / 2, bends = [];
       const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });

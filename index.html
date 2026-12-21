@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261221i32">
+<link rel="stylesheet" href="style.css?v=20261221i33">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -84,7 +84,7 @@
 </main>
 <main id="p-sview" class="one" hidden>
   <section class="edit">
-    <div class="row noprint"><button id="vback">← 곡 목록</button><button id="vprint">인쇄 / PDF</button><button id="vchords">이 곡의 코드</button><button id="vdia">코드폼 표시</button><button id="vref" hidden>참고 악보</button><button id="v1line" hidden title="멜로디를 한 줄에 표시">1선 보기</button><button id="vtabon" class="on" hidden>TAB</button><button id="vmelon" class="on" hidden>멜로디</button><button id="vtab">간략하게 보기</button><button id="vplay" data-play="view" class="primary" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶ 재생</button><button id="vmet" data-met title="박자 소리(메트로놈)">메트로놈</button><select id="vrate" data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><button id="vedit" class="primary" style="margin-left:auto">수정</button></div>
+    <div class="row noprint"><button id="vback">← 곡 목록</button><button id="vprint">인쇄 / PDF</button><button id="vchords">이 곡의 코드</button><button id="vdia">코드폼 표시</button><button id="vref" hidden>참고 악보</button><button id="v1line" hidden title="멜로디를 한 줄에 표시">1선 보기</button><button id="vtabon" class="on" hidden>TAB</button><button id="vmelon" class="on" hidden>멜로디</button><button id="vtab">간략하게 보기</button><button id="vplay" data-play="view" class="primary" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶ 재생</button><button id="vmet" data-met title="박자 소리(메트로놈)">메트로놈</button><select id="vrate" data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><select data-count title="재생 전에 박자를 먼저 들려줘요 (카운트인)"><option value="0">카운트인 없음</option><option value="1" selected>카운트인 1마디</option><option value="2">카운트인 2마디</option></select><button id="vedit" class="primary" style="margin-left:auto">수정</button></div>
     <div id="vcodes" hidden></div>
     <div id="vparts" class="parts noprint" hidden></div>
     <div id="vprev"></div>
@@ -130,7 +130,7 @@
         <div class="row" id="rdefrow"><label class="lab">새 마디 주법 <select id="sdefpat"></select></label></div>
       </div>
       <div id="parts" class="parts"></div>
-      <div class="row" style="margin:6px 0 8px;align-items:center"><button id="lymode" class="tbtn" title="가사 입력 (T 키 / Esc: 끝내기)"><span class="tico">T</span> 가사 입력 <kbd>T</kbd></button><button id="bplay" data-play="tab" class="tbtn" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로"><span class="tico">▶</span> 재생</button><button data-met class="tbtn" title="박자 소리(메트로놈)">메트로놈</button><select data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><button id="patmode" class="tbtn" title="주법을 골라 마디에 넣기"><span class="tico">♪</span> 주법 넣기</button><button id="melmode" class="tbtn" title="보컬 멜로디 오선 편집"><span class="tico">♬</span> 멜로디 편집</button><button id="tabmode" class="tbtn" title="악보에서 TAB 직접 편집 (Esc: 끝내기)"><span class="tico">♯</span> TAB 편집</button><span class="hint" id="lyhint" hidden style="flex:1;margin:0">입력할 음표 아래 자리를 누르세요 · 띄어쓰기/Enter: 다음 음표 · 음표 사이는 그 자리를 직접 클릭 · 끌어서 여러 칸 선택 → ⌘C/⌘X/⌘V, Backspace · Esc 또는 버튼을 다시 눌러 끝내기</span></div>
+      <div class="row" style="margin:6px 0 8px;align-items:center"><button id="lymode" class="tbtn" title="가사 입력 (T 키 / Esc: 끝내기)"><span class="tico">T</span> 가사 입력 <kbd>T</kbd></button><button id="bplay" data-play="tab" class="tbtn" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로"><span class="tico">▶</span> 재생</button><button data-met class="tbtn" title="박자 소리(메트로놈)">메트로놈</button><select data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><select data-count title="재생 전에 박자를 먼저 들려줘요 (카운트인)"><option value="0">카운트인 없음</option><option value="1" selected>카운트인 1마디</option><option value="2">카운트인 2마디</option></select><button id="patmode" class="tbtn" title="주법을 골라 마디에 넣기"><span class="tico">♪</span> 주법 넣기</button><button id="melmode" class="tbtn" title="보컬 멜로디 오선 편집"><span class="tico">♬</span> 멜로디 편집</button><button id="tabmode" class="tbtn" title="악보에서 TAB 직접 편집 (Esc: 끝내기)"><span class="tico">♯</span> TAB 편집</button><span class="hint" id="lyhint" hidden style="flex:1;margin:0">입력할 음표 아래 자리를 누르세요 · 띄어쓰기/Enter: 다음 음표 · 음표 사이는 그 자리를 직접 클릭 · 끌어서 여러 칸 선택 → ⌘C/⌘X/⌘V, Backspace · Esc 또는 버튼을 다시 눌러 끝내기</span></div>
       <div id="pattools" class="tabtools" hidden></div>
       <div id="tabtools" class="tabtools" hidden></div>
       <div id="meltools" class="tabtools" hidden></div>
@@ -143,13 +143,13 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221i32"></script>
-<script src="play.js?v=20261221i32"></script>
-<script src="mel.js?v=20261221i32"></script>
-<script src="midi.js?v=20261221i32"></script>
-<script src="mxl.js?v=20261221i32"></script>
-<script src="song.js?v=20261221i32"></script>
-<script src="pat.js?v=20261221i32"></script>
-<script src="sync.js?v=20261221i32"></script>
+<script src="app.js?v=20261221i33"></script>
+<script src="play.js?v=20261221i33"></script>
+<script src="mel.js?v=20261221i33"></script>
+<script src="midi.js?v=20261221i33"></script>
+<script src="mxl.js?v=20261221i33"></script>
+<script src="song.js?v=20261221i33"></script>
+<script src="pat.js?v=20261221i33"></script>
+<script src="sync.js?v=20261221i33"></script>
 </body>
 </html>

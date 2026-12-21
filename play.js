@@ -62,7 +62,8 @@
   // data = { evs:[{t,m,d,...}], bars:[초], beats:[{t,acc}], total } / o = { from: 시작 마디, rate, metro, onBar, onEnd }
   function play(data, o) {
     stop(); ensure();
-    const rate = o.rate || 1, off = data.bars[o.from || 0] || 0, t0 = ctx.currentTime + 0.15;
+    const rate = o.rate || 1, off = data.bars[o.from || 0] || 0, lead = (o.count || 0) * (o.beatSec || 0.5) / rate, t0 = ctx.currentTime + 0.15 + lead;
+    for (let i = 0; i < (o.count || 0); i++) click(ctx.currentTime + 0.15 + i * (o.beatSec || 0.5) / rate, i === 0 || (o.accEvery && i % o.accEvery === 0));
     st = { data, o, off, rate, t0, ie: 0, ib: 0, ibar: 0, onEnd: o.onEnd };
     while (st.ie < data.evs.length && data.evs[st.ie].t < off - 0.001) st.ie++;
     while (st.ib < data.beats.length && data.beats[st.ib].t < off - 0.001) st.ib++;
