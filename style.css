@@ -483,3 +483,7 @@ details.notation summary{cursor:pointer}
   #p-chords #lscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   #p-chords #cmodal.mdl{height:100%;box-sizing:border-box;overflow-y:auto}
 }
+@media (min-width:760px){
+  #board .bw,#board svg{max-width:clamp(140px,22dvh,300px)}
+  #cmodal .mhead{margin-bottom:0}
+}
