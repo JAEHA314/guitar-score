@@ -523,7 +523,7 @@
     if (v && lyMode) setLy(false); if (v && tabMode) setTabMode(false);
     patMode = v; if (v && (!pptool || (pptool !== 'rest' && !cur.pats.some((p) => p.id === pptool)))) pptool = cur.defPat && cur.pats.some((p) => p.id === cur.defPat) ? cur.defPat : (cur.pats[0] ? cur.pats[0].id : null);
     const b = $('#patmode'); if (b) b.classList.toggle('on', v);
-    $('#pattools').hidden = !v; if (v) drawPatTools(); $('#bhint').hidden = v || lyMode || tabMode; drawPrev('#bprev', true);
+    $('#pattools').hidden = !v; if (v) drawPatTools(); drawPrev('#bprev', true);
   }
   $('#patmode').onclick = () => setPatMode(!patMode);
   // ---- 재생 키보드: Space 재생/멈춤 · ←→ 시작 마디 이동(재생 중이면 그 마디로 점프) · ← 길게 = 맨 첫 마디 ----
@@ -734,7 +734,7 @@
     tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v);
     if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: 5 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: 5 };
     if (v) { buildTools(); if (autoFit()) persist(); }
-    $('#bhint').hidden = v || patMode; $('#tabtools').hidden = !v; syncTools(); drawPrev('#bprev', true);
+    $('#tabtools').hidden = !v; syncTools(); drawPrev('#bprev', true);
   }
   let toolsBuilt = false;
   function buildTools() {
@@ -1051,7 +1051,7 @@
   function setLy(v) {
     if (v && patMode) setPatMode(false); if (v && tabMode) setTabMode(false);
     lyMode = v; lyClear(); const b = $('#lymode'); if (b) b.classList.toggle('on', v);
-    $('#bhint').hidden = v; $('#lyhint').hidden = !v; drawPrev('#bprev', true);
+    $('#lyhint').hidden = !v; drawPrev('#bprev', true);
   }
   $('#lymode').onclick = () => setLy(!lyMode);
   $('#tabmode').onclick = () => setTabMode(!tabMode);
