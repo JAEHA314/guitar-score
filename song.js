@@ -67,6 +67,7 @@
     if (document.activeElement !== $('#sartist')) $('#sartist').value = cur.artist;
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
     if (document.activeElement !== $('#stempo')) $('#stempo').value = cur.tempo || '';
+    $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : '';
     syncTuning();
     $('#sdefpat').replaceChildren(...patOptions());
     if (cur.defPat) $('#sdefpat').value = cur.defPat;
@@ -504,7 +505,7 @@
     const head = mk('div', 'shead');
     if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
-    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || ''].filter(Boolean).join('  ·  ');
+    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || '', `총 ${cur.bars.length}마디`].filter(Boolean).join('  ·  ');
     if (meta) head.append(mk('div', 'smeta', meta));
     box.append(head); }
     if (!cur.bars.length) return;
@@ -591,7 +592,7 @@
     render0(redrawTop); hold(); requestAnimationFrame(hold); setTimeout(hold, 60);
   }
   function render0(redrawTop) {
-    ensure(); applyTab(); if (redrawTop) fillTop(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
+    ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
   const openSong = (s) => { lyMode = false; cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
