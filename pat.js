@@ -188,7 +188,7 @@
     });
     let Hf = H;
     if (dia && window.GS.diagram) {
-      const made = dpts.filter((d) => d.f && d.f.frets && d.f.frets.some((v) => v !== null && v !== undefined)).map((d) => { const s = window.GS.diagram(d.f, ''); const [, , vw, vh] = s.getAttribute('viewBox').split(' ').map(Number); const dw = 64; s.removeAttribute('class'); s.setAttribute('width', dw); s.setAttribute('height', dw * vh / vw); s.setAttribute("x", d.x - 12); return { s, dh: dw * vh / vw }; });
+      const made = dpts.filter((d) => d.f && d.f.frets && d.f.frets.some((v) => v !== null && v !== undefined)).map((d) => { const s = window.GS.diagram(d.f, ''); const [, , vw, vh] = s.getAttribute('viewBox').split(' ').map(Number); const dw = 135; s.removeAttribute('class'); s.setAttribute('width', dw); s.setAttribute('height', dw * vh / vw); s.setAttribute("x", d.x - 12); return { s, dh: dw * vh / vw }; });
       if (made.length) {
         const DH = Math.max(...made.map((m) => m.dh)) + 4, g = el('g', { transform: `translate(0 ${DH})` });
         while (svg.firstChild) g.append(svg.firstChild);
