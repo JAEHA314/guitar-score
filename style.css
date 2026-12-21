@@ -331,3 +331,12 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .pbar.start{background:color-mix(in srgb,var(--accent) 9%,transparent);border-style:dashed}
 @media print{.pbar{display:none}}
 #vmet.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.tabtools .tdl{font-size:12px;color:var(--mut);margin-left:6px}
+.tabtools button:disabled{opacity:.35}
+#bprev.miniprev .sys.barsel .bhit{cursor:pointer}
+
+.slitem{cursor:grab}
+.slitem.drag{opacity:.35}
+.slitem.drop-l{box-shadow:-4px 0 0 0 var(--accent)}
+.slitem.drop-r{box-shadow:4px 0 0 0 var(--accent)}
