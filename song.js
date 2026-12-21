@@ -78,6 +78,7 @@
     if (document.activeElement !== $('#sartist')) $('#sartist').value = cur.artist;
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
     if (document.activeElement !== $('#stempo')) $('#stempo').value = cur.tempo || '';
+    { const k = $('#skey'); if (k) k.value = String(cur.key || 0); }
     $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : '';
     syncTuning();
     $('#sdefpat').replaceChildren(...patOptions());
@@ -847,14 +848,14 @@
   /* ---------- 보컬 멜로디 오선 ---------- */
   let melMode = false, mcur = { i: 0, c: 0 }, mtool = 'n', macc = 0, melBuilt = false, melHost = null;
   const LS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } };
-  let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon2', false);
+  let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon2', false), mel1On = LS('gs.mel1', false);
   const hasMel = () => !!cur && cur.bars.some((b) => b.mel && b.mel.length);
   const melRedraw = () => { persist(); drawPrev('#bprev', true); syncMel(); };
   const melOn = (bar, t) => (bar.mel || []).some((n) => n.c === t && !n.r);
   function melShiftLy(B, from, delta) { if (!B.ly) return; const n = []; B.ly.forEach((w, t) => { if (w) n[t >= from ? t + delta : t] = w; }); B.ly = n; }
   function melPlace(i, c, dia, rest) {
     const B = cur.bars[i], len = barLen(B), arr = B.mel || (B.mel = []), ex = arr.find((n) => n.c === c);
-    if (ex) { if (rest) { ex.r = 1; delete ex.dia; delete ex.acc; } else { delete ex.r; ex.dia = dia; ex.acc = macc; macc = 0; } mcur = { i, c }; return melRedraw(); }
+    if (ex) { if (rest) { ex.r = 1; delete ex.dia; delete ex.acc; } else { delete ex.r; ex.dia = dia; ex.acc = accFor(dia); macc = 0; } mcur = { i, c }; return melRedraw(); }
     const cov = arr.find((n) => n.c < c && c < n.c + n.d), cc = cov ? cov.c + cov.d : c, d = tDurEff();
     const nx = arr.filter((n) => n.c >= cc).sort((a, b) => a.c - b.c)[0];
     if (!nx && cc + d > len) return G.toast('마디 끝을 넘어요. 음표 길이를 줄여 주세요');
@@ -863,8 +864,9 @@
       if (end + delta > len) return G.toast('마디 끝을 넘어서 끼워 넣을 수 없어요. 뒤쪽 음 길이를 줄여 주세요');
       arr.forEach((n) => { if (n.c >= nx.c) n.c += delta; }); melShiftLy(B, nx.c, delta);
     }
-    arr.push(rest ? { c: cc, d, r: 1 } : { c: cc, d, dia, acc: macc }); macc = 0; mcur = { i, c: cc }; melRedraw();
+    arr.push(rest ? { c: cc, d, r: 1 } : { c: cc, d, dia, acc: accFor(dia) }); macc = 0; mcur = { i, c: cc }; melRedraw();
   }
+  const accFor = (dia) => (macc === 9 ? 0 : macc ? macc : G.mel.kAlt(cur.key || 0, dia));
   const melAt = (i, c) => (cur.bars[i].mel || []).find((n) => n.c === c);
   function melDel() { const { i, c } = mcur, B = cur.bars[i]; if (!B.mel) return; B.mel = B.mel.filter((n) => n.c !== c); if (!B.mel.length) delete B.mel; melRedraw(); }
   function melAdvance() { const n = melAt(mcur.i, mcur.c), d = n ? n.d : tDurEff(); let { i, c } = mcur; c += d; if (c >= barLen(cur.bars[i]) && i < cur.bars.length - 1) { i++; c = 0; } mcur = { i, c: Math.min(c, barLen(cur.bars[i]) - 1) }; melRedraw(); }
@@ -881,22 +883,22 @@
     }
     n.d = nd; melRedraw();
   }
-  function melStep(dd) { const n = melAt(mcur.i, mcur.c); if (!n || n.r) return; n.dia = Math.max(21, Math.min(46, n.dia + dd)); n.acc = 0; melRedraw(); }
+  function melStep(dd) { const n = melAt(mcur.i, mcur.c); if (!n || n.r) return; n.dia = Math.max(21, Math.min(46, n.dia + dd)); n.acc = G.mel.kAlt(cur.key || 0, n.dia); melRedraw(); }
   function melAcc(a) {
     const n = melAt(mcur.i, mcur.c);
-    if (n && !n.r) { n.acc = n.acc === a ? 0 : a; macc = 0; return melRedraw(); }
+    if (n && !n.r) { const v = a === 9 ? 0 : a; n.acc = n.acc === v && a !== 9 ? G.mel.kAlt(cur.key || 0, n.dia) : v; macc = 0; return melRedraw(); }
     macc = macc === a ? 0 : a; syncMel();
   }
   function syncMel() {
     document.querySelectorAll('#meltools [data-mt]').forEach((b) => b.classList.toggle('on', b.dataset.mt === mtool));
-    document.querySelectorAll('#meltools [data-acc]').forEach((b) => { const n = melAt(mcur.i, mcur.c), cur2 = n && !n.r ? n.acc : macc; b.classList.toggle('on', Number(b.dataset.acc) === cur2 && cur2 !== 0); });
+    document.querySelectorAll('#meltools [data-acc]').forEach((b) => { const n = melAt(mcur.i, mcur.c), cur2 = n && !n.r ? n.acc : macc, v = Number(b.dataset.acc); b.classList.toggle('on', v === 9 ? macc === 9 : (v === cur2 && cur2 !== 0 && !(n && !n.r && cur2 === G.mel.kAlt(cur.key || 0, n.dia)))); });
     document.querySelectorAll('#meltools [data-dur]').forEach((b) => b.classList.toggle('on', Number(b.dataset.dur) === tdur));
     const dt = document.querySelector('#meltools [data-dot]'); if (dt) { dt.classList.toggle('on', tdot); dt.disabled = ![2, 4, 8].includes(tdur); }
   }
   function buildMelTools() {
     const box = $('#meltools'); if (!box || melBuilt) return; melBuilt = true;
     [['n', '♪ 음표', '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)'], ['rest', '𝄽 쉼표', '누른 칸에 쉼표 (단축키 R)'], ['del', '지우기', '누른 칸의 음표 지우기 (Backspace)']].forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.mt = k; e.title = ti; e.onclick = () => { mtool = k; syncMel(); }; box.append(e); });
-    [[1, '♯', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에']].forEach(([a, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a; e.title = ti; e.onclick = () => melAcc(a); box.append(e); });
+    [[1, '♯', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [9, '♮', '제자리표 — 조표·앞선 임시표를 취소']].forEach(([a, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a; e.title = ti; e.onclick = () => melAcc(a); box.append(e); });
     box.append(mk('span', 'tdl', '음표 길이'));
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(G.durIcon(v), mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); box.append(e); });
     const dd = mk('button', 'durb'); dd.append(mk('span', 'dl', '점음표'), mk('kbd', '', '.')); dd.dataset.dot = '1'; dd.onclick = () => melSetDur(undefined, !tdot); box.append(dd);
@@ -993,15 +995,15 @@
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = box.clientWidth || (window.innerWidth - 36), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : (vmelOn || melMode)) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
-    G.hideLy = melShown;
+    G.hideLy = melShown; const one1 = isV && mel1On; G.leadX = melShown ? ((cur.key && !one1 ? Math.abs(cur.key) * 7.5 + 4 : 0) + (tl ? 16 : 0)) : 0;
     const sysList = G.systems(bars, cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
-    G.hideLy = false; lastBreaks = sysList.map((s) => s._geo.bars.length);
+    G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
     sysList.forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg); w._svg = svg;
       let mw = null;
       if (melShown) {
         const gm0 = svg._geo, vw0 = parseFloat(svg.style.width) || 100;
-        const msvg = G.melSVG({ W: gm0.W, hasLy: cur.bars.some((b) => b.ly && b.ly.some(Boolean)) || lyMode, sel: melMode ? mcur : null, showTS: !tabShown, chords: !tabShown, lyEdit: edit,
+        const msvg = G.melSVG({ one: one1, key: cur.key || 0, W: gm0.W, hasLy: cur.bars.some((b) => b.ly && b.ly.some(Boolean)) || lyMode, sel: melMode ? mcur : null, showTS: !tabShown, chords: !tabShown, lyEdit: edit,
           bars: gm0.bars.map((g) => ({ g, bar: cur.bars[g.no - 1], no: g.no, ts: g.ts, showTS: g.showTS, last: g.no === cur.bars.length, chords: g.cz.map((c) => ({ x: c.x, name: c.name })) })) });
         mw = mk('div', 'melw'); mw.append(msvg); mw._geo = gm0; mw._sv = msvg; mw.style.width = vw0 + '%'; msvg.style.width = '100%'; w._mel = mw;
         if (melMode && mini) melOverlay(mw, msvg, gm0, bars);
@@ -1281,8 +1283,9 @@
   }
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
-  const syncVmel = () => { $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel() && !tabless(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
+  const syncVmel = () => { { const b1 = $('#v1line'); if (b1) { b1.hidden = !(tabless() || (vmelOn && hasMel())); b1.classList.toggle('on', mel1On); } } $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel() && !tabless(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
   const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon2', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
+  $('#v1line').onclick = () => { mel1On = !mel1On; try { localStorage.setItem('gs.mel1', mel1On ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#vtabon').onclick = () => setVis('tab', !vtabOn); $('#vmelon').onclick = () => setVis('mel', !vmelOn);
   $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
@@ -1322,6 +1325,9 @@
     if (v === '__custom') { v = (prompt('튜닝을 적어 주세요 (예: D A D G A D)', cur.tuning || '') || '').trim().slice(0, 40); if (!v) { syncTuning(); return; } }
     cur.tuning = v; persist(); syncTuning();
   };
+  { const k = $('#skey'); if (k) { const N = { 0: 'C / Am (없음)', 1: 'G / Em (♯1)', 2: 'D / Bm (♯2)', 3: 'A / F♯m (♯3)', 4: 'E / C♯m (♯4)', 5: 'B / G♯m (♯5)', 6: 'F♯ / D♯m (♯6)', 7: 'C♯ / A♯m (♯7)', '-1': 'F / Dm (♭1)', '-2': 'B♭ / Gm (♭2)', '-3': 'E♭ / Cm (♭3)', '-4': 'A♭ / Fm (♭4)', '-5': 'D♭ / B♭m (♭5)', '-6': 'G♭ / E♭m (♭6)', '-7': 'C♭ / A♭m (♭7)' };
+    Object.keys(N).sort((a, b) => a - b).forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = N[v]; k.append(o); });
+    k.onchange = () => { cur.key = Number(k.value) || 0; if (!cur.key) delete cur.key; persist(); render(false); drawPrev('#vprev'); }; } }
   $('#stempo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 3); cur.tempo = Number(e.target.value) || 0; persist(); };
   $('#scapo').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); cur.capo = Number(e.target.value) || 0; persist(); };
   $('#sdefpat').onchange = (e) => { cur.defPat = e.target.value; persist(); };

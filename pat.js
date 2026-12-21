@@ -78,7 +78,7 @@
     if (prev) f = Math.max(f, (prev.w / 2 + 2) / ((TS[bar.p.ts].len - prev.t) * UX + 6));
     return Math.min(f, 2.2);
   }
-  const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 26 + (showTS && !first ? TSX : 0);
+  const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 26 + (showTS && !first ? TSX : 0) + (first ? (G.leadX || 0) : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
     const LO = notab === 2; LYS = fitW ? (fs || 12) / 13 : 1;
@@ -86,7 +86,7 @@
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
       const wb = (fitW - LM - 2) / bars.length;
-      for (let i = 0; i < scl.length; i++) scl[i] = Math.max(1, (wb - 26 - (bars[i].showTS && i > 0 ? TSX : 0)) / (TS[bars[i].p.ts].len * UX));
+      for (let i = 0; i < scl.length; i++) scl[i] = Math.max(1, (wb - 26 - (bars[i].showTS && i > 0 ? TSX : 0) - (i === 0 ? (G.leadX || 0) : 0)) / (TS[bars[i].p.ts].len * UX));
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LM + widths.reduce((a, w) => a + w, 0);
@@ -107,7 +107,7 @@
     let bx = LM; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
-      const shift = bar.showTS && b > 0 ? TSX : 0;
+      const shift = (bar.showTS && b > 0 ? TSX : 0) + (b === 0 ? (G.leadX || 0) : 0);
       if (bar.showTS && !LO) drawTS(t, b === 0 ? 30 : bx + 12);
       const px = (u) => bx + shift + 8 + u * UX * scl[b] + 6;
       svg.append(el('line', { class: 'ln', x1: bx + barW - 8, x2: bx + barW - 8, y1: bt, y2: bb, 'stroke-width': b === bars.length - 1 && bar.last ? 2.6 : LO ? 1.8 : 1.2 }));

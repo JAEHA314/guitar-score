@@ -128,7 +128,9 @@
     const lyPart = parts.find((p) => p === act ? bars.some((b) => b.ly) : Object.values(p.data).some((o) => o.ly));
     if (lyPart && lyPart !== act) bars.forEach((b) => { const o = lyPart.data[b.id]; if (o && o.ly) b.ly = o.ly; });
     parts.forEach((p) => { if (p.data) Object.values(p.data).forEach((o) => { delete o.ly; }); });
-    return { id: uid(), title: title || '불러온 곡', artist: '', capo: 0, tempo: tempo > 0 ? tempo : 100, defPat: null, cset, pats: [], bars, parts, ap: act.id, ts: Date.now() };
+    const kf = q(root, 'key fifths'), key = kf ? Math.max(-7, Math.min(7, parseInt(kf.textContent, 10) || 0)) : 0;
+    const out = { id: uid(), title: title || '불러온 곡', artist: '', capo: 0, tempo: tempo > 0 ? tempo : 100, defPat: null, cset, pats: [], bars, parts, ap: act.id, ts: Date.now() };
+    if (key) out.key = key; return out;
   }
 
   const readXml = async (file) => (/\.mxl$/i.test(file.name) ? unzipFirstXml(await file.arrayBuffer()) : file.text());
