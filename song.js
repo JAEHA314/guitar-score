@@ -480,7 +480,7 @@
         });
         tp += s.u;
       });
-      if (playMelOn) (b.mel || []).slice().sort((x, y) => x.c - y.c).forEach((n) => { if (n.r) { melPrev = null; return; } const m = G.mel.pitchOf(n); if (melPrev && melPrev.tie && melPrev.m === m && melPrev.end === t + n.c * sp) { melPrev.ev.d += n.d * sp; melPrev.end += n.d * sp; melPrev.tie = n.tie; return; } const ev = { t: t + n.c * sp, m, d: n.d * sp, lead: true, p: pid }; evs.push(ev); melPrev = { tie: n.tie, m, ev, end: ev.t + ev.d }; });
+      if (playMelOn) (b.mel || []).slice().sort((x, y) => x.c - y.c).forEach((n) => { if (n.r) { melPrev = null; return; } const m = G.mel.pitchOf(n); if (melPrev && melPrev.tie && (melPrev.m === m || melPrev.dia === n.dia) && t + n.c * sp >= melPrev.end - 0.002) { melPrev.ev.d = t + n.c * sp + n.d * sp - melPrev.ev.t; melPrev.end = melPrev.ev.t + melPrev.ev.d; melPrev.tie = n.tie; return; } const ev = { t: t + n.c * sp, m, d: n.d * sp, lead: true, p: pid }; evs.push(ev); melPrev = { tie: n.tie, m, dia: n.dia, ev, end: ev.t + ev.d }; });
       t += Math.max(T.len, tp) * sp;
     });
     evs.sort((a, c) => a.t - c.t);
@@ -569,7 +569,7 @@
   function stopPlay() { if (G.player) G.player.stop(); }
   function startPlay(target, from) {
     if (!cur || !cur.bars.length) return G.toast('재생할 마디가 없어요');
-    if (G.player.isPlaying()) { const t = G.player.pos(); if (t !== null && lastPlay) { const bi = barAtT(lastPlay, t); resume = { t, bar: bi, target }; stopPlay(); if (target === '#vprev') { startBar = bi; markBar(bi, 'start'); } else if (!tabMode) seekTo(bi, 'edit'); } else stopPlay(); return; }
+    if (G.player.isPlaying()) { const t = G.player.pos(); if (t !== null && lastPlay) { const bi = barAtT(lastPlay, t); resume = { t, bar: bi, target }; stopPlay(); if (target === '#vprev') { startBar = bi; markBar(bi, 'start'); } else if (melMode) { mcur = { i: bi, c: 0 }; sel = bi; anc = bi; melRedraw(); markBar(bi, 'start'); } else if (!tabMode) seekTo(bi, 'edit'); } else stopPlay(); return; }
     syncVols(); playTarget = target; const d = buildPlay(); lastPlay = d;
     if (!d.evs.length) return G.toast('소리를 낼 음이 없어요 (주법과 코드를 넣어 주세요)');
     syncPlayBtns(true);
@@ -967,6 +967,7 @@
     n.d = nd; melRedraw();
   }
   function melStep(dd) { const n = melAt(mcur.i, mcur.c); if (!n || n.r) return; n.dia = Math.max(21, Math.min(46, n.dia + dd)); n.acc = G.mel.kAlt(cur.key || 0, n.dia); melRedraw(); }
+  function melTie() { const n = melAt(mcur.i, mcur.c); if (!n || n.r) return G.toast('이음줄을 걸 음표를 먼저 눌러 주세요'); if (n.tie) delete n.tie; else n.tie = 1; melRedraw(); }
   function melAcc(a) {
     const n = melAt(mcur.i, mcur.c);
     if (n && !n.r) { const v = a === 9 ? 0 : a; n.acc = n.acc === v && a !== 9 ? G.mel.kAlt(cur.key || 0, n.dia) : v; macc = 0; return melRedraw(); }
@@ -976,12 +977,14 @@
     document.querySelectorAll('#meltools [data-mt]').forEach((b) => b.classList.toggle('on', b.dataset.mt === mtool));
     document.querySelectorAll('#meltools [data-acc]').forEach((b) => { const n = melAt(mcur.i, mcur.c), cur2 = n && !n.r ? n.acc : macc, v = Number(b.dataset.acc); b.classList.toggle('on', v === 9 ? macc === 9 : (v === cur2 && cur2 !== 0 && !(n && !n.r && cur2 === G.mel.kAlt(cur.key || 0, n.dia)))); });
     document.querySelectorAll('#meltools [data-dur]').forEach((b) => b.classList.toggle('on', Number(b.dataset.dur) === tdur));
+    { const tb = document.querySelector('#meltools [data-tie]'); if (tb) { const n = melAt(mcur.i, mcur.c); tb.classList.toggle('on', !!(n && !n.r && n.tie)); } }
     const dt = document.querySelector('#meltools [data-dot]'); if (dt) { dt.classList.toggle('on', tdot); dt.disabled = ![2, 4, 8].includes(tdur); }
   }
   function buildMelTools() {
     const box = $('#meltools'); if (!box || melBuilt) return; melBuilt = true;
     [['n', '♪ 음표', '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)'], ['rest', '𝄽 쉼표', '누른 칸에 쉼표 (단축키 R)'], ['del', '지우기', '누른 칸의 음표 지우기 (Backspace)']].forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.mt = k; e.title = ti; e.onclick = () => { mtool = k; syncMel(); }; box.append(e); });
     [[1, '♯', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [9, '♮', '제자리표 — 조표·앞선 임시표를 취소']].forEach(([a, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a; e.title = ti; e.onclick = () => melAcc(a); box.append(e); });
+    { const e = mk('button', '', '⌒ 이음줄'); e.dataset.tie = '1'; e.title = '고른 음을 다음 같은 높이 음과 이어요 (단축키 T)'; e.onclick = () => melTie(); box.append(e); }
     box.append(mk('span', 'tdl', '음표 길이'));
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(G.durIcon(v), mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); box.append(e); });
     const dd = mk('button', 'durb'); dd.append(mk('span', 'dl', '점음표'), mk('kbd', '', '.')); dd.dataset.dot = '1'; dd.onclick = () => melSetDur(undefined, !tdot); box.append(dd);
@@ -1011,6 +1014,7 @@
     else if (k === 'Enter' || k === 'Tab') melAdvance();
     else if (k === 'r' || k === 'R') { melPlace(mcur.i, mcur.c, 0, true); melAdvance(); }
     else if (k === 'Backspace' || k === 'Delete') melDel();
+    else if (k === 't' || k === 'T') melTie();
     else if (k === 'Escape') setMel(false); else used = false;
     if (used) { e.preventDefault(); e.stopPropagation(); }
   }, true);
