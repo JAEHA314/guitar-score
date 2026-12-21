@@ -42,7 +42,16 @@
   };
   let songs = load().map(migrate).map(migChg).map((s) => { (s.cset || []).forEach((sl) => { if (sl.name) sl.name = window.fixChordName(sl.name); }); return s; }), cur = null, sel = 0, msel = new Set(), anc = 0;
   try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) {}
-  const persist = () => { if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
+  // ---- 되돌리기(⌘Z) / 다시 실행(⌘⇧Z): 곡을 열어 둔 동안의 변경 기록 ----
+  let hist = null, restoring = false;
+  const snapOf = () => { const o = JSON.parse(JSON.stringify(cur)); delete o.ts; return JSON.stringify(o); };
+  function histInit() { hist = cur ? { id: cur.id, stack: [snapOf()], idx: 0 } : null; }
+  function histPush() {
+    if (!cur || restoring) return; if (!hist || hist.id !== cur.id) histInit();
+    const j = snapOf(); if (j === hist.stack[hist.idx]) return;
+    hist.stack.length = hist.idx + 1; hist.stack.push(j); if (hist.stack.length > 150) hist.stack.shift(); hist.idx = hist.stack.length - 1;
+  }
+  const persist = () => { histPush(); if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
   G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
   const newSong = () => ({ id: uid(), title: '', artist: '', capo: 0, defPat: null, cset: [], pats: [], bars: [] });
   const chords = () => G.getChords();
@@ -409,6 +418,25 @@
     });
     return { ts: p.ts, cells, pm: [] };
   }
+  function histInit0(s) { hist = { id: s.id, stack: [(() => { const o = JSON.parse(JSON.stringify(s)); delete o.ts; return JSON.stringify(o); })()], idx: 0 }; }
+  function histGo(d) {
+    if (!cur || !hist || hist.id !== cur.id) return G.toast(d < 0 ? '되돌릴 내용이 없어요' : '다시 실행할 내용이 없어요');
+    const n = hist.idx + d; if (n < 0 || n >= hist.stack.length) return G.toast(d < 0 ? '더 이상 되돌릴 수 없어요' : '다시 실행할 내용이 없어요');
+    hist.idx = n; const o = JSON.parse(hist.stack[n]); restoring = true;
+    try {
+      Object.keys(cur).forEach((k) => { if (k !== 'ts') delete cur[k]; }); Object.assign(cur, o);
+      if (tcur.i >= cur.bars.length) tcur = { i: Math.max(0, cur.bars.length - 1), c: 0, s: 5 };
+      msel = new Set(); sel = Math.min(sel, Math.max(0, cur.bars.length - 1)); selSlot = null; pickFor = null;
+      render(true);
+    } finally { restoring = false; }
+    G.toast(d < 0 ? '되돌렸어요 (⌘⇧Z: 다시 실행)' : '다시 실행했어요');
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || !cur || $('#p-songs').hidden) return;
+    const k = e.key.toLowerCase(); if (k !== 'z' && !(k === 'y' && e.ctrlKey)) return;
+    const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    e.preventDefault(); e.stopPropagation(); histGo(k === 'y' || e.shiftKey ? 1 : -1);
+  }, true);
   /* ---------- 재생 ---------- */
   let playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1;
   const TUN_OFF = { '하프': [-1, -1, -1, -1, -1, -1], '풀 스텝': [-2, -2, -2, -2, -2, -2], 'Drop D': [-2, 0, 0, 0, 0, 0], 'DADGAD': [-2, 0, 0, 0, -2, -2], 'Open G': [-2, -2, 0, 0, 0, -2], 'Open D': [-2, 0, 0, 1, -2, -2] };
@@ -814,7 +842,7 @@
   function render0(redrawTop) {
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { lyMode = false; tabMode = false; patMode = false; pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; $('#tabhint').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  const openSong = (s) => { histInit0(s); lyMode = false; tabMode = false; patMode = false; pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; $('#tabhint').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
