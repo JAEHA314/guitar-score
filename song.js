@@ -548,7 +548,15 @@
     T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
     const setDur = (d, dot) => {
       if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
-      const z = tcell(tcur.i, tcur.c, tcur.s); if (z) { tfree(tcur.i); tcell(tcur.i, tcur.c, tcur.s).d = tDurEff(); tredraw(); } else syncTools();
+      const z = tcell(tcur.i, tcur.c, tcur.s); if (!z) return syncTools();
+      const F = tfree(tcur.i), c = tcur.c, nd = tDurEff(), len = barLen(cur.bars[tcur.i]), later = F.cells.filter((q) => q.c > c).map((q) => q.c), nx = later.length ? Math.min(...later) : len;
+      if (c + nd > nx) {   // 다음 음과 겹치면 뒤의 음들을 오른쪽으로 밀어 줌
+        const delta = c + nd - nx, maxc = Math.max(nx, ...later);
+        if (maxc + delta > len - 1 && later.length) return G.toast('마디 끝을 넘어서 길이를 늘릴 수 없어요');
+        if (!later.length && c + nd > len) return G.toast('마디 끝을 넘어서 길이를 늘릴 수 없어요');
+        F.cells.forEach((q) => { if (q.c > c) q.c += delta; }); F.pm = (F.pm || []).map((x) => (x > c ? x + delta : x));
+      }
+      F.cells.forEach((q) => { if (q.c === c) q.d = nd; }); tredraw();
     };
     const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
     [[1, '𝅘𝅥𝅯 1/16'], [2, '♪ 1/8'], [4, '♩ 1/4'], [8, '𝅗𝅥 1/2'], [16, '𝅝 온']].forEach(([v, t]) => { const e = mk('button', '', t); e.dataset.dur = v; e.title = '음표 길이 (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)'; e.onclick = () => setDur(v); box.append(e); });
