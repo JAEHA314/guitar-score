@@ -182,6 +182,13 @@
           }
         }
       }
+      if (items.some((it) => it.s.vib)) {   // 비브라토 구간: 음 위에 구불구불한 선
+        let k = 0; while (k < items.length) {
+          if (!items[k].s.vib) { k++; continue; } let j = k; while (j + 1 < items.length && items[j + 1].s.vib) j++;
+          const xa = Math.max(items[k].x - 6, bx + 8), xb = Math.min(items[j].x + 14, bx + barW - 6); const vy = items.some((it) => it.s.pm) ? TOP - 17 : TOP - 9; let d = `M${xa} ${vy}`; const wv = 5; for (let q = 0, x = xa; x + wv <= xb; q++, x += wv) d += ` q${wv / 2} ${q % 2 ? 3 : -3} ${wv} 0`;
+          svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 })); k = j + 1;
+        }
+      }
       const BY = notab ? LY - 17 : S0 + 22, YH = LY + 11;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
         if (!it.notes.length || LO) continue;
