@@ -1579,7 +1579,7 @@
   function setLy(v) {
     if (v && patMode) setPatMode(false); if (v && tabMode) setTabMode(false); if (v && melMode) setMel(false);
     lyMode = v; lyClear(); const b = $('#lymode'); if (b) b.classList.toggle('on', v);
-    $('#lyhint').hidden = !v; drawPrev('#bprev', true);
+    $('#lyhint').hidden = true; drawPrev('#bprev', true);
   }
   $('#lymode').onclick = () => setLy(!lyMode);
   $('#tabmode').onclick = () => setTabMode(!tabMode);
