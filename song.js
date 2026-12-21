@@ -338,12 +338,101 @@
   }
   document.addEventListener('mousedown', (e) => { if (pmenu && !pmenu.contains(e.target)) closeMenu(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+
+  /* ---------- TAB 직접 입력 (마디 단위) ---------- */
+  // bar.free = { ts, cells: [{ c: 칸(16분음표 단위), s: 줄(0=6번줄 … 5=1번줄), f: 프렛 또는 'x', t: 기법 }], pm: [팜뮤트 칸] }
+  function freePat(b) {
+    const F = b.free, ts = F.ts || '4/4', len = G.TS[ts].len;
+    const cols = [...new Set(F.cells.map((c) => c.c))].sort((x, y) => x - y), steps = [];
+    if (!cols.length) return { id: 'free', name: '직접 입력', ts, steps: [{ u: len, k: 'r', rows: [] }] };
+    if (cols[0] > 0) steps.push({ u: cols[0], k: 'r', rows: [] });
+    cols.forEach((c, i) => {
+      const nx = i + 1 < cols.length ? cols[i + 1] : len;
+      steps.push({ u: Math.max(1, nx - c), k: 'n', rows: [], fr: F.cells.filter((z) => z.c === c).sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '' })), pm: (F.pm || []).includes(c) });
+    });
+    return { id: 'free', name: '직접 입력', ts, steps };
+  }
+  function materialize(b) {
+    const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH, cells = []; let t = 0;
+    p.steps.forEach((s, k) => {
+      let use = ch; chgOf(b).forEach((x) => { if (k >= x.k) use = chordOf(x.c) || use; });
+      G.stepNotes(s, use).forEach((n) => { if (typeof n.fret === 'number') cells.push({ c: t, s: n.str, f: n.fret }); });
+      t += s.u;
+    });
+    return { ts: p.ts, cells, pm: [] };
+  }
+  let fedClose = null;
+  function openFree(i) {
+    const b = cur.bars[i]; if (!b) return;
+    if (!b.free) { b.free = materialize(b); persist(); }
+    if (fedClose) fedClose();
+    const F = b.free, T = G.TS[F.ts || '4/4'], len = T.len, NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
+    let sc = 0, ss = 5, grid = 2, lastKey = 0;
+    const ov = mk('div', 'fed'), box = mk('div', 'fedbox'); ov.append(box);
+    const head = mk('div', 'fedhead'); head.append(mk('b', '', `${i + 1}번 마디 · TAB 직접 입력`));
+    const done = mk('button', 'primary', '완료'); head.append(done); box.append(head);
+    box.append(mk('div', 'hint', '칸을 누르고 숫자를 입력하세요. 화살표로 이동, Enter는 다음 칸(간격만큼), Backspace는 지우기. h·p·/·\\·b·~·x는 기법이에요.'));
+    const wrap = mk('div', 'fedwrap'), tab = mk('div', 'fedtab'); wrap.append(tab); box.append(wrap);
+    const cellOf = (c, s) => F.cells.find((z) => z.c === c && z.s === s);
+    const pmRow = mk('div', 'fedrow fedpm');
+    function draw() {
+      tab.replaceChildren(); tab.style.setProperty('--n', len);
+      pmRow.replaceChildren(); pmRow.append(mk('span', 'fl', 'P.M.'));
+      for (let c = 0; c < len; c++) { const e = mk('div', 'fc pmc' + ((F.pm || []).includes(c) ? ' on' : '') + (c % T.beat === 0 ? ' bt' : ''), (F.pm || []).includes(c) ? '▬' : ''); e.onclick = () => { sc = c; togglePM(); }; pmRow.append(e); }
+      tab.append(pmRow);
+      for (let s = 5; s >= 0; s--) {
+        const r = mk('div', 'fedrow'); r.append(mk('span', 'fl', NAMES[s]));
+        for (let c = 0; c < len; c++) {
+          const z = cellOf(c, s), e = mk('div', 'fc' + (c % T.beat === 0 ? ' bt' : '') + (c === sc && s === ss ? ' sel' : '') + (z ? ' has' : ''));
+          if (z) { e.append(document.createTextNode(String(z.f))); if (z.t) e.append(mk('sup', '', z.t)); }
+          e.onclick = () => { sc = c; ss = s; draw(); };
+          r.append(e);
+        }
+        tab.append(r);
+      }
+    }
+    const commit = () => { persist(); draw(); };
+    const setFret = (v) => { let z = cellOf(sc, ss); if (!z) { z = { c: sc, s: ss, f: v }; F.cells.push(z); } else z.f = v; commit(); };
+    const delCell = () => { F.cells = F.cells.filter((z) => !(z.c === sc && z.s === ss)); b.free.cells = F.cells; commit(); };
+    const setTech = (t) => { const z = cellOf(sc, ss); if (!z) return G.toast('먼저 숫자를 넣어 주세요'); if (t === 'x') { z.f = 'x'; z.t = ''; } else z.t = z.t === t ? '' : t; commit(); };
+    const togglePM = () => { const a = F.pm || (F.pm = []), k = a.indexOf(sc); if (k >= 0) a.splice(k, 1); else a.push(sc); commit(); };
+    const move = (dc, ds) => { sc = Math.max(0, Math.min(len - 1, sc + dc)); ss = Math.max(0, Math.min(5, ss + ds)); draw(); };
+    const bar = mk('div', 'fedtools');
+    const tb = (t, fn, cls = '', title = '') => { const e = mk('button', cls, t); if (title) e.title = title; e.onclick = fn; bar.append(e); return e; };
+    [['h', '해머온'], ['p', '풀오프'], ['/', '위로 슬라이드'], ['\\', '아래로 슬라이드'], ['b', '벤딩'], ['~', '비브라토'], ['x', '뮤트']].forEach(([t, ti]) => tb(t === 'b' ? 'b ⤴' : t, () => setTech(t), '', ti));
+    tb('P.M.', togglePM, '', '이 칸에 팜뮤트 켜기/끄기'); tb('지우기', delCell, 'danger');
+    const gs = mk('select', ''); [[1, '이동 1/16'], [2, '이동 1/8'], [4, '이동 1/4']].forEach(([v, t]) => gs.append(opt(v, t))); gs.value = '2'; gs.onchange = () => { grid = Number(gs.value); }; bar.append(gs);
+    box.append(bar);
+    const pad = mk('div', 'fedpad');
+    for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { setFret(v); sc = Math.min(len - 1, sc + grid); draw(); }; pad.append(e); }
+    box.append(pad);
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey) return;
+      const k = e.key; let used = true;
+      if (/^[0-9]$/.test(k)) { const z = cellOf(sc, ss), now = Date.now(), d = Number(k); const comb = z && typeof z.f === 'number' && now - lastKey < 900 ? z.f * 10 + d : d; lastKey = now; setFret(comb <= 24 ? comb : d); }
+      else if (k === 'ArrowLeft') move(-1, 0); else if (k === 'ArrowRight') move(1, 0); else if (k === 'ArrowUp') move(0, 1); else if (k === 'ArrowDown') move(0, -1);
+      else if (k === 'Enter' || k === 'Tab') { sc = Math.min(len - 1, sc + grid); draw(); }
+      else if (k === 'Backspace' || k === 'Delete') delCell();
+      else if (['h', 'p', '/', '\\', 'b', '~', 'x'].includes(k)) setTech(k);
+      else if (k === 'm' || k === 'M') togglePM();
+      else if (k === 'Escape') { close(); } else used = false;
+      if (used) { e.preventDefault(); e.stopPropagation(); }
+    };
+    const close = () => { document.removeEventListener('keydown', onKey, true); ov.remove(); fedClose = null; render(false); };
+    fedClose = close; done.onclick = close; ov.onmousedown = (e) => { if (e.target === ov) close(); };
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(ov); draw();
+  }
   function patMenu(i, x, y) {
     const pk = picked().includes(i) ? picked() : [i];
     showMenu(x, y, (m) => {
       m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개의 주법` : `${i + 1}번 마디의 주법`));
-      const cur0 = cur.bars[pk[0]].pat, same = pk.every((n) => cur.bars[n].pat === cur0);
-      cur.pats.forEach((pt) => { const e = mk('button', same && pt.id === cur0 ? 'on' : '', `${pt.name} (${pt.ts})`); e.onclick = () => { pk.forEach((n) => { cur.bars[n].pat = pt.id; }); closeMenu(); render(false); }; m.append(e); });
+      if (pk.length === 1) {
+        const fb = mk('button', 'linkbtn', cur.bars[i].free ? '✎ TAB 직접 편집' : '✎ TAB 직접 입력 (한 줄씩 치기)'); fb.onclick = () => { closeMenu(); openFree(i); }; m.append(fb);
+        if (cur.bars[i].free) { const rb = mk('button', 'linkbtn', '↩ 주법+코드 방식으로 되돌리기'); rb.onclick = () => { if (!confirm('직접 입력한 TAB이 사라져요. 되돌릴까요?')) return; delete cur.bars[i].free; closeMenu(); render(false); }; m.append(rb); }
+      }
+      const cur0 = cur.bars[pk[0]].pat, same = pk.every((n) => cur.bars[n].pat === cur0 && !cur.bars[n].free);
+      cur.pats.forEach((pt) => { const e = mk('button', same && pt.id === cur0 ? 'on' : '', `${pt.name} (${pt.ts})`); e.onclick = () => { if (pk.some((n) => cur.bars[n].free) && !confirm('직접 입력한 TAB이 사라져요. 계속할까요?')) return; pk.forEach((n) => { cur.bars[n].pat = pt.id; delete cur.bars[n].free; }); closeMenu(); render(false); }; m.append(e); });
       const nw = mk('button', 'linkbtn', '＋ 새 주법 만들기'); nw.onclick = () => { closeMenu(); G.go('pats', { id: cur.id, title: cur.title, newPat: true }); }; m.append(nw);
     });
   }
@@ -419,7 +508,7 @@
     if (!cur.bars.length) return;
     let prevTs = null;
     const bars = cur.bars.map((b, i) => {
-      const p = patOf(b.pat) || REST_PAT, ch = chordOf(b.chord) || EMPTY_CH;
+      const p = b.free ? freePat(b) : (patOf(b.pat) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const showTS = i === 0 || p.ts !== prevTs; prevTs = p.ts;
       return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, label: b.label || '', ly: lyFix(b, p), showTS };
     });

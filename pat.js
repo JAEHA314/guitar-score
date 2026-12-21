@@ -47,6 +47,7 @@
   const EXAMPLE = { name: 'Am (예시)', frets: ['x', 0, 2, 2, 1, 0], base: 1, barre: null };
   function sounding(f) { const o = []; f.frets.forEach((_, i) => { if (typeof G.effFret(f, i) === 'number') o.push(i); }); return o; }
   function stepNotes(s, f) {
+    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t }));   // 직접 입력한 마디
     const snd = sounding(f);
     if (s.k === 'r' || !snd.length) return [];
     const fr = (i) => G.effFret(f, i);
@@ -125,6 +126,39 @@
       if (!notab) for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
         svg.append(el('text', { class: 'fn', x: it.x, y: sy(nt.str) + 4, 'text-anchor': 'middle', 'font-size': 11 }, String(nt.fret)));
+      }
+      if (!notab) {   // 해머온·풀오프·슬라이드·벤딩·비브라토 / 팜뮤트 표기
+        items.forEach((it, ii) => it.notes.forEach((nt) => {
+          if (!nt.t) return;
+          const y = sy(nt.str), nx = items.slice(ii + 1).find((o) => o.notes.some((m) => m.str === nt.str)), x2 = nx ? nx.x : it.x + 26;
+          if (nt.t === 'h' || nt.t === 'p') {
+            const xa = it.x + 6, xb = x2 - 6;
+            svg.append(el('path', { class: 'ln', d: `M${xa} ${y - 7} Q${(xa + xb) / 2} ${y - 15} ${xb} ${y - 7}`, fill: 'none', 'stroke-width': 1 }));
+            svg.append(el('text', { x: (xa + xb) / 2, y: y - 12, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700 }, nt.t));
+          } else if (nt.t === '/' || nt.t === '\\') {
+            const xa = it.x + 7, xb = nx ? x2 - 7 : it.x + 20;
+            svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + 4 : y - 4, y2: nt.t === '/' ? y - 4 : y + 4, 'stroke-width': 1.3 }));
+          } else if (nt.t === 'b') {
+            const x = it.x + 7;
+            svg.append(el('path', { class: 'ln', d: `M${x} ${y + 3} q9 0 9 -10`, fill: 'none', 'stroke-width': 1.3 }));
+            svg.append(el('path', { class: 'dot', d: `M${x + 9} ${y - 11} l-3 5 l6 0 z` }));
+          } else if (nt.t === '~') {
+            let d = `M${it.x + 7} ${y}`; for (let q = 0; q < 4; q++) d += ` q2.5 ${q % 2 ? 3 : -3} 5 0`;
+            svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));
+          }
+        }));
+        const pmi = items.filter((it) => it.s.pm);
+        if (pmi.length) {
+          let k = 0;
+          while (k < items.length) {
+            if (!items[k].s.pm) { k++; continue; }
+            let j = k; while (j + 1 < items.length && items[j + 1].s.pm) j++;
+            const xa = Math.max(items[k].x - 6, bx + 16), xb = items[j].x + 6;
+            svg.append(el('text', { x: xa, y: TOP - 6, 'font-size': 10, 'font-style': 'italic', 'font-weight': 700 }, 'P.M.'));
+            svg.append(el('path', { class: 'ln', d: `M${xa + 26} ${TOP - 9} H${xb} v5`, fill: 'none', 'stroke-width': 1, 'stroke-dasharray': '3 2' }));
+            k = j + 1;
+          }
+        }
       }
       const BY = notab ? LY - 17 : S0 + 30, YH = LY + 11;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
@@ -347,7 +381,7 @@
   };
   G.startNewPat = () => { cur = blank(); sel = 0; $('#pname').value = ''; draw(); };
   G.editPat = (id) => { const q = G.getPat && G.getPat(id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
-  window.GS.tabSVG = tabSVG; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.durIcon = durIcon; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
+  window.GS.tabSVG = tabSVG; window.GS.stepNotes = stepNotes; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.durIcon = durIcon; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
   show(['songs', 'slist', 'sview'].includes(t0) ? 'slist' : 'chords');
 })();

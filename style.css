@@ -295,3 +295,23 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .slgrp .grow{display:flex;gap:6px}
 .slgrp .slmini{border:0;padding:2px 4px;background:transparent}
 .slgrp .slmini b{font:700 15px Georgia,serif}
+
+.fed{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 10px}
+.fedbox{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px;width:min(920px,100%);box-sizing:border-box}
+.fedhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.fedwrap{overflow-x:auto;margin:10px 0}
+.fedtab{min-width:620px}
+.fedrow{display:grid;grid-template-columns:34px repeat(var(--n),1fr);align-items:stretch}
+.fedrow .fl{font:700 12px/30px Georgia,serif;text-align:center;color:var(--ink)}
+.fc{height:30px;line-height:30px;text-align:center;font:600 13px system-ui;cursor:pointer;position:relative;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat;user-select:none}
+.fc.bt{border-left:1px dashed var(--line)}
+.fc.has{background-color:var(--card);background-image:none;font-weight:800}
+.fc.has::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line);z-index:0}
+.fc.sel{outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px}
+.fc sup{font-size:9px;font-style:italic;margin-left:1px}
+.fedpm .fc{height:20px;line-height:20px;font-size:10px;background:none}
+.fedpm .fc.on{color:var(--accent)}
+.fedtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fedtools button,.fedtools select{min-width:40px}
+.fedpad{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.fedpad button{min-width:40px;padding:8px 6px}
