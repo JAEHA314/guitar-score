@@ -389,8 +389,8 @@
       add('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, n) => !s.has(n)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger');
     });
   }
-  let vnotab = 0; try { vnotab = Number(localStorage.getItem('gs.vnotab')) || 0; } catch (e) { /* noop */ }
-  const syncVtab = () => { const b = $('#vtab'); if (b) { b.textContent = '간략하게 보기'; b.classList.toggle('on', vnotab === 1); } const c = $('#vlyr'); if (c) c.classList.toggle('on', vnotab === 2); };
+  let vnotab = 0; try { vnotab = Number(localStorage.getItem('gs.vnotab')) === 1 ? 1 : 0; } catch (e) { /* noop */ }
+  const syncVtab = () => { const b = $('#vtab'); if (b) { b.textContent = '간략하게 보기'; b.classList.toggle('on', vnotab === 1); } };
   let vdia = false; try { vdia = localStorage.getItem('gs.vdia') === '1'; } catch (e) { /* noop */ }
   function lyFix(b, p) {
     if (b.lyv === 2) { delete b.lyric; return b.ly || null; }
@@ -527,7 +527,7 @@
     box.append(t, grid);
   }
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
-  $('#vtab').onclick = () => setVm(1); $('#vlyr').onclick = () => setVm(2);
+  $('#vtab').onclick = () => setVm(1);
   $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
   let lastW = window.innerWidth;
