@@ -390,3 +390,6 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 
 .vfind{display:inline-flex;align-items:center;gap:6px;margin-left:auto}.vfind input{width:150px;padding:6px 10px;border-radius:8px;border:1px solid var(--line,#444);background:transparent;color:inherit}.vfind .hint{min-width:48px;font-size:12px}
 .vfind .vfgo{padding:6px 10px;min-width:40px}
+
+.volpop{position:fixed;z-index:60;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--card,#1c1c1e);border:1px solid var(--line,#444);box-shadow:0 8px 28px rgba(0,0,0,.45);width:260px;font-size:13px}
+.volpop input[type=range]{flex:1;min-width:90px}.volpop .vv{min-width:40px;text-align:right}

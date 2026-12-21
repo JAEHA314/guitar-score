@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   const G = (window.GS = window.GS || {});
-  let ctx = null, master = null, silent = null, st = null, timer = null;
+  let lastEnded = false, ctx = null, master = null, silent = null, st = null, timer = null, distCurve = null;
+  const vols = {};   // 파트별 볼륨 { 파트id: 0~2 } — 재생 중에 바꿔도 바로 반영
+  G.tone = G.tone || 'ac';   // 기타 소리: 'ac' 어쿠스틱 / 'dist' 거친(디스토션)
 
   function silentAudio() {   // 아이폰·아이패드: 무음 스위치가 켜져 있어도 소리가 나게 하는 요령
     if (silent) return silent;
@@ -26,14 +28,21 @@
     return ctx;
   }
   function pluck(ev, when, lvl) {
-    const f = 440 * Math.pow(2, (ev.m - 69) / 12);
+    const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = G.tone === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    o1.type = 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = f; g2.gain.value = ev.x ? 0.05 : 0.22; lp.type = 'lowpass';
-    o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(master);
-    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1);
-    const ring = ev.x ? 0.07 : ev.pm ? 0.24 : ev.strum ? Math.min(2.2, ev.d + 0.3) : Math.min(3.6, Math.max(ev.d, 0.9));
-    lp.frequency.setValueAtTime(Math.min(9000, f * (ev.soft ? 4 : ev.x ? 1.2 : 8)), when);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.4), when + 0.45);
+    o1.type = dist ? 'sawtooth' : 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = dist ? f * 1.006 : f; g2.gain.value = ev.x ? 0.05 : dist ? 0.5 : bass ? 0.45 : 0.22; lp.type = 'lowpass';
+    if (dist) {   // 디스토션: 톱니파를 크게 키워서 찌그러뜨린 뒤 스피커처럼 고음을 깎음
+      if (!distCurve) { distCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; distCurve[i] = Math.tanh(x * 5); } }
+      const pre = ctx.createGain(), ws = ctx.createWaveShaper(); pre.gain.value = 3.2; ws.curve = distCurve; ws.oversample = '2x';
+      o1.connect(pre); o2.connect(g2); g2.connect(pre); pre.connect(ws); ws.connect(lp);
+    } else { o1.connect(lp); o2.connect(g2); g2.connect(lp); }
+    lp.connect(g); g.connect(master);
+    const pv = ev.p !== undefined && vols[ev.p] !== undefined ? vols[ev.p] : 1;
+    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * pv * (dist ? 0.5 : bass ? 1.5 : 1);
+    const ring = ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(2.2, ev.d + 0.3) : Math.min(3.6, Math.max(ev.d, 0.9));
+    if (dist) { lp.frequency.setValueAtTime(3200, when); lp.frequency.exponentialRampToValueAtTime(1500, when + 0.4); }
+    else if (bass) { lp.frequency.setValueAtTime(Math.max(900, f * 9), when); lp.frequency.exponentialRampToValueAtTime(Math.max(420, f * 3), when + 0.35); }   // 베이스: 작은 스피커에서도 들리게 배음을 살림
+    else { lp.frequency.setValueAtTime(Math.min(9000, f * (ev.soft ? 4 : ev.x ? 1.2 : 8)), when); lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.4), when + 0.45); }
     g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vel * 0.32, when + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0008, when + ring);
     if (ev.slide) { o1.detune.setValueAtTime(ev.slide * 100, when); o1.detune.linearRampToValueAtTime(0, when + 0.11); o2.detune.setValueAtTime(ev.slide * 100, when); o2.detune.linearRampToValueAtTime(0, when + 0.11); }
@@ -54,7 +63,7 @@
   }
   function stop() {
     if (timer) { clearInterval(timer); timer = null; }
-    const s = st; st = null;
+    const s = st; st = null; lastEnded = !!(s && s.ended);
     if (silent && silent.pause) { try { silent.pause(); } catch (e) { /* noop */ } }
     if (ctx && master) { const old = master; master = ctx.createGain(); master.gain.value = 0.9; const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
     if (s && s.onEnd) s.onEnd();
@@ -62,9 +71,9 @@
   // data = { evs:[{t,m,d,...}], bars:[초], beats:[{t,acc}], total } / o = { from: 시작 마디, rate, metro, onBar, onEnd }
   function play(data, o) {
     stop(); ensure();
-    const rate = o.rate || 1, off = data.bars[o.from || 0] || 0, lead = (o.count || 0) * (o.beatSec || 0.5) / rate, t0 = ctx.currentTime + 0.15 + lead;
+    const rate = o.rate || 1, off = o.fromT !== undefined ? o.fromT : (data.bars[o.from || 0] || 0), lead = (o.count || 0) * (o.beatSec || 0.5) / rate, t0 = ctx.currentTime + 0.15 + lead;
     for (let i = 0; i < (o.count || 0); i++) click(ctx.currentTime + 0.15 + i * (o.beatSec || 0.5) / rate, i === 0 || (o.accEvery && i % o.accEvery === 0));
-    st = { data, o, off, rate, t0, ie: 0, ib: 0, ibar: 0, onEnd: o.onEnd };
+    st = { data, o, off, rate, t0, ie: 0, ib: 0, ibar: 0, onEnd: o.onEnd, ended: false };
     while (st.ie < data.evs.length && data.evs[st.ie].t < off - 0.001) st.ie++;
     while (st.ib < data.beats.length && data.beats[st.ib].t < off - 0.001) st.ib++;
     st.ibar = o.from || 0;
@@ -75,9 +84,10 @@
       while (s.ie < data.evs.length && T(data.evs[s.ie].t) < now + 0.3) { const e = data.evs[s.ie++]; pluck(e, Math.max(now, T(e.t)), 1); }
       if (o.metro) while (s.ib < data.beats.length && T(data.beats[s.ib].t) < now + 0.3) { const b = data.beats[s.ib++]; click(Math.max(now, T(b.t)), b.acc); } else while (s.ib < data.beats.length && T(data.beats[s.ib].t) < now + 0.3) s.ib++;
       while (s.ibar < data.bars.length && T(data.bars[s.ibar]) <= now + 0.02) { if (o.onBar) o.onBar(s.ibar); s.ibar++; }
-      if (now > T(data.total) + 0.6) stop();
+      if (now > T(data.total) + 0.6) { s.ended = true; stop(); }
     };
     timer = setInterval(tick, 40); tick();
   }
-  G.player = { play, stop, isPlaying: () => !!st };
+  const pos = () => (st && ctx ? Math.max(st.off, st.off + (ctx.currentTime - st.t0) * st.rate) : null);   // 지금 재생 위치(악보 속 초)
+  G.player = { play, stop, isPlaying: () => !!st, endedNaturally: () => lastEnded, pos, setVol: (id, v) => { vols[id] = v; }, getVol: (id) => vols[id] };
 })();

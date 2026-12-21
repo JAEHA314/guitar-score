@@ -445,7 +445,7 @@
     if (!$('#p-sview').hidden && G.onView) G.onView();   // 악보 보기에서 눌렀다면 보기 화면도 갱신
   }, true);
   /* ---------- 재생 ---------- */
-  let playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1, countBars = 1;
+  let lastPlay = null, playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1, countBars = 1;
   const TUN_OFF = { '하프': [-1, -1, -1, -1, -1, -1], '풀 스텝': [-2, -2, -2, -2, -2, -2], 'Drop D': [-2, 0, 0, 0, 0, 0], 'DADGAD': [-2, 0, 0, 0, -2, -2], 'Open G': [-2, -2, 0, 0, 0, -2], 'Open D': [-2, 0, 0, 1, -2, -2] };
   const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
   function buildPlay() {
@@ -454,7 +454,7 @@
     rs.slice(1).forEach((r) => { base.evs.push(...r.evs); base.total = Math.max(base.total, r.total); }); base.evs.sort((p, q) => p.t - q.t); return base;
   }
   function buildPlay1() {
-    const isBass = NSTR() === 4, sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
+    const pid = (curPart() || {}).id, isBass = NSTR() === 4, sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
     cur.bars.forEach((b) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
@@ -467,10 +467,10 @@
         const stag = s.k === 'l' ? 0.05 : strum ? 0.014 : 0;
         ns.forEach((n, j) => {
           const at = t + tp * sp + j * stag, base = (isBass ? [28, 33, 38, 43][n.str] : G.OPEN[n.str]) + tun[n.str] + capo;
-          if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true }); return; }
+          if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true, p: pid, k: isBass ? 'b' : 'g' }); return; }
           const m = base + n.fret;
           if (n.t === 't' && last[n.str]) { const l = last[n.str]; l.d = at + s.u * sp - l.t; l.strum = false; return; }
-          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum, vib: !!s.vib };
+          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum, vib: !!s.vib, p: pid, k: isBass ? 'b' : 'g' };
           const pd = pend[n.str]; if (pd) { ev.soft = true; if (pd.from !== undefined) ev.slide = pd.from - m; delete pend[n.str]; }
           if (n.t === 'h' || n.t === 'p') pend[n.str] = { soft: true }; else if (n.t === '/' || n.t === '\\') pend[n.str] = { soft: true, from: m };
           else if (n.t === 'b') ev.bend = { c: ({ '1/4': 50, '1/2': 100, '1': 200, '1 1/2': 300, '2': 400 }[n.bn || '1/2'] || 100), rel: !!n.br, bp: n.bf ? 0.08 : (n.bp === undefined ? 0.5 : n.bp), fast: !!n.bf }; else if (n.t === '~') ev.vib = true;
@@ -478,7 +478,7 @@
         });
         tp += s.u;
       });
-      if (playMelOn) (b.mel || []).slice().sort((x, y) => x.c - y.c).forEach((n) => { if (n.r) { melPrev = null; return; } const m = G.mel.pitchOf(n); if (melPrev && melPrev.tie && melPrev.m === m && melPrev.end === t + n.c * sp) { melPrev.ev.d += n.d * sp; melPrev.end += n.d * sp; melPrev.tie = n.tie; return; } const ev = { t: t + n.c * sp, m, d: n.d * sp, lead: true }; evs.push(ev); melPrev = { tie: n.tie, m, ev, end: ev.t + ev.d }; });
+      if (playMelOn) (b.mel || []).slice().sort((x, y) => x.c - y.c).forEach((n) => { if (n.r) { melPrev = null; return; } const m = G.mel.pitchOf(n); if (melPrev && melPrev.tie && melPrev.m === m && melPrev.end === t + n.c * sp) { melPrev.ev.d += n.d * sp; melPrev.end += n.d * sp; melPrev.tie = n.tie; return; } const ev = { t: t + n.c * sp, m, d: n.d * sp, lead: true, p: pid }; evs.push(ev); melPrev = { tie: n.tie, m, ev, end: ev.t + ev.d }; });
       t += Math.max(T.len, tp) * sp;
     });
     evs.sort((a, c) => a.t - c.t);
@@ -495,16 +495,51 @@
     });
     if (hit) { const r = hit.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) hit.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
+  // ---- 파트별 볼륨 / 기타 소리 / 정지한 자리에서 이어서 재생 ----
+  const volOf = (p) => (typeof p.vol === 'number' ? p.vol : 1);
+  function syncVols() { (cur.parts || []).forEach((p) => G.player.setVol(p.id, volOf(p))); }
+  let volPop = null;
+  function closeVol() { if (volPop) { volPop.remove(); volPop = null; document.removeEventListener('pointerdown', volOutside, true); } }
+  function volOutside(e) { if (volPop && !volPop.contains(e.target)) closeVol(); }
+  function openVol(p, anchor) {
+    closeVol();
+    const pop = mk('div', 'volpop noprint'), r = document.createElement('input'), val = mk('span', 'vv', ''), upd = () => { val.textContent = r.value + '%'; };
+    r.type = 'range'; r.min = 0; r.max = 200; r.step = 5; r.value = Math.round(volOf(p) * 100); upd();
+    r.oninput = () => { p.vol = Number(r.value) / 100; upd(); G.player.setVol(p.id, p.vol); };
+    r.onchange = () => persist();
+    pop.append(mk('b', '', p.name + ' 볼륨'), r, val); document.body.append(pop); volPop = pop;
+    const a = anchor.getBoundingClientRect(), w = pop.offsetWidth || 260;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.left + a.width / 2 - w / 2)) + 'px'; pop.style.top = (a.bottom + 8) + 'px';
+    setTimeout(() => document.addEventListener('pointerdown', volOutside, true), 0);
+  }
+  function longPress(btn, fn) {   // 길게 누르면 fn, 그때는 원래 클릭이 일어나지 않게 막음
+    let tm = null, fired = false, sx = 0, sy = 0;
+    btn.addEventListener('pointerdown', (e) => { fired = false; sx = e.clientX; sy = e.clientY; clearTimeout(tm); tm = setTimeout(() => { fired = true; fn(); }, 450); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => btn.addEventListener(n, () => clearTimeout(tm)));
+    btn.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(tm); });
+    btn.addEventListener('click', (e) => { if (fired) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
+    btn.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(tm); fired = false; fn(); });
+  }
+  let toneV = 'ac'; try { toneV = localStorage.getItem('gs.tone') === 'dist' ? 'dist' : 'ac'; } catch (e) { /* noop */ } G.tone = toneV;
+  document.querySelectorAll('select[data-count]').forEach((c) => {
+    const t = document.createElement('select'); t.setAttribute('data-tone', ''); t.title = '기타 소리 고르기';
+    [['ac', '어쿠스틱 기타'], ['dist', '거친 기타 (디스토션)']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; t.append(o); });
+    t.value = G.tone; t.onchange = () => { G.tone = t.value; try { localStorage.setItem('gs.tone', t.value); } catch (e) { /* noop */ } document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); };
+    c.insertAdjacentElement('afterend', t);
+  });
+  let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
+  const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
   function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
   function stopPlay() { if (G.player) G.player.stop(); }
   function startPlay(target, from) {
     if (!cur || !cur.bars.length) return G.toast('재생할 마디가 없어요');
-    if (G.player.isPlaying()) { stopPlay(); return; }
-    playTarget = target; const d = buildPlay();
+    if (G.player.isPlaying()) { const t = G.player.pos(); if (t !== null && lastPlay) { const bi = barAtT(lastPlay, t); resume = { t, bar: bi, target }; stopPlay(); if (target === '#vprev') { startBar = bi; markBar(bi, 'start'); } else if (!tabMode) seekTo(bi, 'edit'); } else stopPlay(); return; }
+    syncVols(); playTarget = target; const d = buildPlay(); lastPlay = d;
     if (!d.evs.length) return G.toast('소리를 낼 음이 없어요 (주법과 코드를 넣어 주세요)');
     syncPlayBtns(true);
     const fb = Math.min(from || 0, cur.bars.length - 1), tsn = G.TS[barTs(cur.bars[fb])] || G.TS['4/4'], per = Math.max(1, Math.round((G.TS[/^pk/.test(barTs(cur.bars[fb])) ? barTs(cur.bars[Math.min(fb + 1, cur.bars.length - 1)]) : barTs(cur.bars[fb])] || tsn).len / 4));
-    G.player.play(d, { count: countBars * per, accEvery: per, beatSec: 60 / (cur.tempo > 0 ? cur.tempo : 100), from: fb, rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
+    const rz = resume && resume.target === target && resume.bar === fb ? resume : null; resume = null;
+    G.player.play(d, { fromT: rz ? rz.t : undefined, count: rz ? 0 : countBars * per, accEvery: per, beatSec: 60 / (cur.tempo > 0 ? cur.tempo : 100), from: fb, rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { if (G.player.endedNaturally()) resume = null; syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
   }
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
@@ -515,7 +550,7 @@
   $('#vprev').addEventListener('click', (e) => {   // 악보 보기에서 마디를 누르면 거기서부터 재생
     const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w) return; const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
     const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
-    startBar = r.no - 1; playTarget = '#vprev';
+    startBar = r.no - 1; playTarget = '#vprev'; resume = null;
     if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start'); G.toast(`${dnoOf(r.no - 1)}번 마디부터 재생해요 (▶ 재생)`); }
   });
   /* ---------- 주법 넣기 (주법을 골라 마디를 누르면 그 마디에 들어감) ---------- */
@@ -539,7 +574,7 @@
   let leftT = 0, leftDone = false;
   function playPlace() { const v = !$('#p-sview').hidden, e = !$('#p-songs').hidden && stab === 'b'; return v ? 'view' : e ? 'edit' : null; }
   function seekTo(i, where) {
-    const n = Math.max(0, Math.min(cur.bars.length - 1, i)); if (!cur.bars.length) return;
+    const n = Math.max(0, Math.min(cur.bars.length - 1, i)); if (!cur.bars.length) return; if (!(resume && resume.bar === n)) resume = null;
     const was = G.player.isPlaying(); if (!was) playTarget = where === 'view' ? '#vprev' : '#bprev';
     if (where === 'view') { startBar = n; if (was) { stopPlay(); startPlay('#vprev', n); } else markBar(n, 'start'); }
     else { msel = new Set(); sel = n; anc = n; if (was) { stopPlay(); render(false); startPlay('#bprev', n); } else { render(false); markBar(n, 'start'); } }
@@ -1227,7 +1262,7 @@
         box.append(mk('span', 'tdl', '볼 악보 · ♪ 재생'));
         ps.forEach((p) => {
           const g = mk('span', 'pgrp'), v = mk('button', 'pchip' + (vs.includes(p.id) ? ' on' : ''), p.name); v.title = '눌러서 보이기/숨기기 (여러 개 겹쳐 볼 수 있어요)'; v.onclick = () => setVisP('v', p.id);
-          const pl = mk('button', 'pchip pl' + (pls.includes(p.id) ? ' on' : ''), '♪'); pl.title = '재생할 때 이 악보도 같이 연주'; pl.onclick = () => setVisP('p', p.id); g.append(v, pl); box.append(g);
+          const pl = mk('button', 'pchip pl' + (pls.includes(p.id) ? ' on' : ''), '♪'); pl.title = '재생할 때 이 악보도 같이 연주'; pl.onclick = () => setVisP('p', p.id); pl.title = '눌러서 재생에 넣기/빼기 · 길게 누르면 볼륨 조절'; pl.style.cssText += ';-webkit-touch-callout:none;user-select:none;-webkit-user-select:none'; longPress(pl, () => openVol(p, pl)); g.append(v, pl); box.append(g);
         });
         return;
       }
