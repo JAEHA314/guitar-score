@@ -1096,7 +1096,30 @@
     };
     rd.readAsArrayBuffer(file);
   }
-  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else G.toast('지금은 MIDI(.mid) 파일만 불러올 수 있어요'); }; } }
+  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else if (/pdf$|^image\//i.test(f.type) || /\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) importRef(f); else G.toast('MIDI, PDF, 사진 파일을 골라 주세요'); }; } }
+  /* 참고 악보(PDF·사진): 이 기기의 IndexedDB에 보관 */
+  const refDB = () => new Promise((ok, no) => { const r = indexedDB.open('gs-refs', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const refPut = async (id, blob) => { const d = await refDB(); return new Promise((ok, no) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(blob, id); t.oncomplete = ok; t.onerror = () => no(t.error); }); };
+  const refGet = async (id) => { const d = await refDB(); return new Promise((ok, no) => { const q = d.transaction('f').objectStore('f').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); };
+  async function importRef(file) {
+    try {
+      const s = newSong(); s.title = file.name.replace(/\.[^.]+$/, ''); const id = uid(); await refPut(id, file);
+      s.refs = [{ id, name: file.name, type: file.type || (/pdf$/i.test(file.name) ? 'application/pdf' : 'image/jpeg') }]; addImported(s); showRef();
+    } catch (e) { G.toast('파일을 저장하지 못했어요'); }
+  }
+  async function showRef() {
+    if (!cur || !cur.refs || !cur.refs.length) return G.toast('이 곡에는 참고 악보가 없어요');
+    const bg = mk('div', 'refbg'), bar = mk('div', 'refbar'), body = mk('div', 'refbody'), urls = [];
+    const x = mk('button', 'primary', '닫기'); x.onclick = () => { urls.forEach((u) => URL.revokeObjectURL(u)); bg.remove(); }; bar.append(x);
+    bg.append(bar, body); document.body.append(bg);
+    for (const r of cur.refs) {
+      const blob = await refGet(r.id); if (!blob) { body.append(mk('p', 'hint', r.name + ' — 이 기기에는 파일이 없어요 (불러온 기기에서만 볼 수 있어요)')); continue; }
+      const u = URL.createObjectURL(blob); urls.push(u);
+      if (/pdf/i.test(r.type)) { const f = mk('iframe', 'refpdf'); f.src = u; body.append(f); const a = mk('a', 'hint', 'PDF가 안 보이면 새 탭에서 열기'); a.href = u; a.target = '_blank'; body.append(a); }
+      else { const im = mk('img', 'refimg'); im.src = u; body.append(im); }
+    }
+  }
+  $('#vref').onclick = showRef;
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
@@ -1128,7 +1151,7 @@
   }
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
-  const syncVmel = () => { const m = hasMel(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
+  const syncVmel = () => { $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
   const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#vtabon').onclick = () => setVis('tab', !vtabOn); $('#vmelon').onclick = () => setVis('mel', !vmelOn);
   $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
