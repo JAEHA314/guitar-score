@@ -456,7 +456,9 @@
   function buildPlay1() {
     const pid = (curPart() || {}).id, isBass = NSTR() === 4, sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
+    let toneNow = (curPart() || {}).tone || G.tone;
     cur.bars.forEach((b) => {
+      if (b.tn) toneNow = b.tn;   // 이 마디부터 소리가 바뀜 (거친 ↔ 어쿠스틱)
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
       bars.push(t); for (let q = 0; q < T.len; q += T.beat) beats.push({ t: t + q * sp, acc: q === 0 });
       let tp = 0;
@@ -467,10 +469,10 @@
         const stag = s.k === 'l' ? 0.05 : strum ? 0.014 : 0;
         ns.forEach((n, j) => {
           const at = t + tp * sp + j * stag, base = (isBass ? [28, 33, 38, 43][n.str] : G.OPEN[n.str]) + tun[n.str] + capo;
-          if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true, p: pid, k: isBass ? 'b' : 'g' }); return; }
+          if (typeof n.fret !== 'number') { evs.push({ t: at, m: base, d: 0.08, x: true, p: pid, k: isBass ? 'b' : 'g', tn: toneNow }); return; }
           const m = base + n.fret;
           if (n.t === 't' && last[n.str]) { const l = last[n.str]; l.d = at + s.u * sp - l.t; l.strum = false; return; }
-          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum, vib: !!s.vib, p: pid, k: isBass ? 'b' : 'g' };
+          const ev = { t: at, m, d: s.u * sp, pm: !!s.pm, strum, vib: !!s.vib, p: pid, k: isBass ? 'b' : 'g', tn: toneNow };
           const pd = pend[n.str]; if (pd) { ev.soft = true; if (pd.from !== undefined) ev.slide = pd.from - m; delete pend[n.str]; }
           if (n.t === 'h' || n.t === 'p') pend[n.str] = { soft: true }; else if (n.t === '/' || n.t === '\\') pend[n.str] = { soft: true, from: m };
           else if (n.t === 'b') ev.bend = { c: ({ '1/4': 50, '1/2': 100, '1': 200, '1 1/2': 300, '2': 400 }[n.bn || '1/2'] || 100), rel: !!n.br, bp: n.bf ? 0.08 : (n.bp === undefined ? 0.5 : n.bp), fast: !!n.bf }; else if (n.t === '~') ev.vib = true;
@@ -525,7 +527,10 @@
     if (c.closest('#vstk')) return;   // 악보 보기 화면에는 넣지 않음 (곡 수정 화면에서만 고름)
     const t = document.createElement('select'); t.setAttribute('data-tone', ''); t.title = '기타 소리 고르기';
     [['ac', '어쿠스틱 기타'], ['dist', '거친 기타 (디스토션)']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; t.append(o); });
-    t.value = G.tone; t.onchange = () => { G.tone = t.value; try { localStorage.setItem('gs.tone', t.value); } catch (e) { /* noop */ } document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); };
+    t.value = G.tone; t.onchange = () => {
+      const pt = curPart(); if (pt) { pt.tone = t.value; persist(); } else { G.tone = t.value; try { localStorage.setItem('gs.tone', t.value); } catch (e) { /* noop */ } }
+      document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); drawPrev('#bprev', true);
+    };
     c.insertAdjacentElement('afterend', t);
   });
   // ---- 코드 강조(노란 형광) / 마디 표시(형광펜·빨간펜) ----
@@ -557,6 +562,7 @@
       persist(); drawPrev('#vprev');
     }, true);
   })();
+  const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || G.tone; document.querySelectorAll('[data-tone]').forEach((x) => { x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
   let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
   const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
   function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
@@ -897,6 +903,11 @@
       m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개` : `${dnoOf(i)}번 마디`));
       const add = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = () => { closeMenu(); fn(); }; m.append(e); };
       if (pk.length === 1) add('구절 이름…', () => { const v = prompt('구절 이름 (예: Verse, 후렴) — 비우면 지워요', cur.bars[i].label || ''); if (v !== null) { cur.bars[i].label = v.trim().slice(0, 12); render(false); } });
+      if (NSTR() === 6) {
+        add('여기부터 거친 소리 (디스토션)', () => { cur.bars[pk[0]].tn = 'dist'; persist(); render(false); });
+        add('여기부터 어쿠스틱 소리', () => { cur.bars[pk[0]].tn = 'ac'; persist(); render(false); });
+        if (cur.bars[pk[0]].tn) add('소리 전환 지우기', () => { delete cur.bars[pk[0]].tn; persist(); render(false); });
+      }
       add('못갖춘마디로…', () => pickupMenu(pk));
       add('복제', () => { const cl = pk.map((k) => clone(cur.bars[k])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, n) => at + n)); sel = at; anc = at; render(); });
       add('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, n) => !s.has(n)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger');
@@ -1095,7 +1106,7 @@
     const bars = cur.bars.map((b, i) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const sameSig = (a, c) => a === c || (G.TS[a].n === G.TS[c].n && G.TS[a].d === G.TS[c].d), showTS = i === 0 || !sameSig(p.ts, prevTs); prevTs = p.ts;
-      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS, mk: b.mk };
+      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS, mk: b.mk, tn: b.tn };
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = (box.clientWidth || (window.innerWidth - 36)) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
@@ -1222,7 +1233,7 @@
 
   /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
   const PKINDS = [['guitar', 'Guitar'], ['vocal', 'Vocal'], ['bass', 'Bass'], ['drum', 'Drum'], ['keys', 'Keyboard']];
-  const PF = ['free', 'pat', 'pc', 'mel'];     // 파트마다 따로 가지는 마디 내용 (코드·가사·마디 구성은 모든 파트가 공유)
+  const PF = ['free', 'pat', 'pc', 'mel', 'tn'];     // 파트마다 따로 가지는 마디 내용 (코드·가사·마디 구성은 모든 파트가 공유)
   const NSTR = () => { const p = curPart(); return p && p.kind === 'bass' ? 4 : 6; };   // 베이스 파트는 4줄 TAB
   const curPart = () => (cur && cur.parts && cur.parts.find((p) => p.id === cur.ap)) || null;
   const tabless = () => { const p = curPart(); return !!p && ['vocal', 'keys', 'drum'].includes(p.kind); };
@@ -1296,7 +1307,7 @@
         });
         return;
       }
-      if (edit) box.append(mk('span', 'tdl', '악보 파트'));
+      if (edit) { box.append(mk('span', 'tdl', '악보 파트')); syncToneSel(); }
       let dragged = false;
       ps.forEach((p) => {
         const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.dataset.pid = p.id; b.title = '눌러서 선택 · 끌어서 순서 바꾸기'; b.style.touchAction = 'none';

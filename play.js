@@ -45,7 +45,7 @@
   function pluck(ev, when, lvl) {
     if (!isFinite(ev.m) || !isFinite(when)) return;   // 잘못된 음 하나 때문에 재생이 끊기지 않게
     if (act > 70 && !ev.lead) return;   // 소리가 너무 많이 겹치면 새 음을 건너뜀 (지지직거림 방지)
-    const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = G.tone === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
+    const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = (ev.tn || G.tone) === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o1.type = dist ? 'sawtooth' : 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = dist ? f * 1.006 : f; g2.gain.value = ev.x ? 0.05 : dist ? 0.5 : bass ? 0.45 : 0.22; lp.type = 'lowpass';
     o1.connect(lp); o2.connect(g2); g2.connect(lp);
