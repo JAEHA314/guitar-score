@@ -389,3 +389,4 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .stk .zbar{margin:4px 0 6px}.vctl .zbar{margin:0}
 
 .vfind{display:inline-flex;align-items:center;gap:6px;margin-left:auto}.vfind input{width:150px;padding:6px 10px;border-radius:8px;border:1px solid var(--line,#444);background:transparent;color:inherit}.vfind .hint{min-width:48px;font-size:12px}
+.vfind .vfgo{padding:6px 10px;min-width:40px}

@@ -1007,7 +1007,8 @@
     inp.type = 'search'; inp.placeholder = '마디 번호·가사 검색'; inp.enterKeyHint = 'search';
     inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); goBar(box, inp.value, msg); } });
     inp.addEventListener('input', () => { msg.textContent = ''; findLast = { q: '', i: -1 }; });
-    d.append(inp, msg); return d;
+    const go = mk('button', 'vfgo', '🔍'); go.type = 'button'; go.title = '검색'; go.onclick = () => goBar(box, inp.value, msg);
+    d.append(inp, go, msg); return d;
   }
   (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#stk'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
   function drawPrev(target, mini) {
