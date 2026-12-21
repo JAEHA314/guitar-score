@@ -59,12 +59,19 @@
         if (flagged) { const last = run[run.length - 1]; if (last && last.c + last.d === n.c && Math.floor(last.c / 4) === Math.floor(n.c / 4)) run.push(n); else { flush(); run = [n]; } } else flush();
       });
       flush();
-      // 붙임줄
+      // 붙임줄 (마디 선을 넘어가는 것도 이어서 그림)
+      const arc = (x1, x2, y, up) => { if (x2 - x1 < 6) return; const yy = y + (up ? -5 : 5), dy = up ? -9 : 9; svg.append(el('path', { class: 'ln', d: `M${x1} ${yy} Q${(x1 + x2) / 2} ${y + dy * 1.8} ${x2} ${yy}`, fill: 'none', 'stroke-width': 1.3 })); };
+      const firstNote = (bb) => ((bb && bb.mel) || []).slice().sort((p, q) => p.c - q.c).find((q) => !q.r);
       notes.forEach((n, k) => {
-        if (!n.tie || n.r) return; const nx = notes.slice(k + 1).find((q) => !q.r), x1 = X(n.c) + 6, y = Y(n.dia), up = !ONE && n.dia >= 34, dy = up ? -9 : 9;
-        const x2 = nx && nx.dia === n.dia ? X(nx.c) - 6 : g.x0 + g.w0 - 4; if (x2 - x1 < 6) return;
-        svg.append(el('path', { class: 'ln', d: `M${x1} ${y + (up ? -5 : 5)} Q${(x1 + x2) / 2} ${y + dy * 1.8} ${x2} ${y + (up ? -5 : 5)}`, fill: 'none', 'stroke-width': 1.3 }));
+        if (!n.tie || n.r) return; const nx = notes.slice(k + 1).find((q) => !q.r), x1 = X(n.c) + 6, y = Y(n.dia), up = !ONE && n.dia >= 34;
+        if (nx) { if (nx.dia === n.dia) arc(x1, X(nx.c) - 6, y, up); return; }
+        const nb = bars[bi + 1], f = nb && firstNote(nb.bar);
+        if (nb && f && f.dia === n.dia) arc(x1, nb.g.tx0 + f.c * nb.g.tw - 6, y, up); else arc(x1, g.x0 + g.w0 - 4, y, up);
       });
+      if (bi === 0 && B.prevBar) {   // 줄이 바뀌어 앞 줄에서 이어져 온 붙임줄
+        const pn = (B.prevBar.mel || []).slice().sort((p, q) => p.c - q.c).filter((q) => !q.r).pop(), f = firstNote(bar);
+        if (pn && pn.tie && f && f.dia === pn.dia) arc(g.x0 + 2, X(f.c) - 6, Y(f.dia), !ONE && f.dia >= 34);
+      }
       // 이어진 8분·16분음표는 빔으로 묶고, 혼자인 건 꼬리표
       const beamed = new Set(); beams.forEach((r) => r.forEach((n) => beamed.add(n)));
       notes.forEach((n) => {
