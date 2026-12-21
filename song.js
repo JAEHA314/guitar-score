@@ -842,7 +842,7 @@
   function render0(redrawTop) {
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cur.bars.length}마디` : ''; drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { histInit0(s); lyMode = false; tabMode = false; patMode = false; pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; $('#tabhint').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; $('#tabhint').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
@@ -923,6 +923,7 @@
   $('#cadd').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) doAdd(); });
   let stab = 'c';
   function applyTab() {
+    try { localStorage.setItem('gs.stab', stab); } catch (e) { /* noop */ }
     document.querySelectorAll('#p-songs [data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== stab; });
     document.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === stab));
   }
@@ -969,5 +970,11 @@
       cur.bars = cur.bars.filter((_, i) => !s.has(i)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); G.toast(`마디 ${pk.length}개를 지웠어요`);
     }
   });
+  G.restoreSong = (id, page, st) => {   // 새로고침하면 켜 두었던 곡·화면으로 돌아오기
+    const s = songs.find((x) => x.id === id); if (!s) return false;
+    openSong(s);
+    if (page === 'songs') { if (['c', 'r', 'b'].includes(st)) stab = st; G.go('songs'); }
+    return true;
+  };
   G.onSongs = () => { if (!cur) return G.go('slist'); render(); };
 })();

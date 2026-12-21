@@ -391,5 +391,7 @@
   G.editPat = (id) => { const q = G.getPat && G.getPat(id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
   window.GS.tabSVG = tabSVG; window.GS.stepNotes = stepNotes; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.durIcon = durIcon; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
-  show(['songs', 'slist', 'sview'].includes(t0) ? 'slist' : 'chords');
+  let sid = null, sst = null; try { sid = localStorage.getItem('gs.song'); sst = localStorage.getItem('gs.stab'); } catch (e) {}
+  if (['songs', 'sview'].includes(t0) && sid && G.restoreSong && G.restoreSong(sid, t0, sst)) { /* 켜 두었던 곡 화면으로 복원 */ }
+  else show(['songs', 'slist', 'sview'].includes(t0) ? 'slist' : t0 === 'pats' ? 'pats' : 'chords');
 })();
