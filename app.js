@@ -12,6 +12,11 @@
   const $ = (s) => document.querySelector(s);
   const NS = 'http://www.w3.org/2000/svg';
   const STR = ['E', 'A', 'D', 'G', 'B', 'e'];          // 왼쪽부터 6번줄 → 1번줄
+  // 코드 이름: 소문자 b는 플랫(♭)으로 자동 변환 (맨 앞·슬래시 뒤의 b는 B 음이름이므로 대문자로)
+  window.fixChordName = (s) => {
+    let t = String(s || '').replace(/b/g, (m, i, str) => (i === 0 || str[i - 1] === '/' ? m : '♭'));
+    return t.replace(/^[a-g]/, (c) => c.toUpperCase()).replace(/\/([a-g])/g, (m, c) => '/' + c.toUpperCase());
+  };
   const KEY = 'gs.chords';
   const el = (tag, attrs = {}, text) => {
     const e = document.createElementNS(NS, tag);
@@ -24,14 +29,14 @@
   /* 코드폼 데이터: frets[i] = null(비움) | 'x'(뮤트) | 0(개방) | 프렛 번호(절대값) */
   const blank = () => ({ id: null, name: '', group: '', frets: Array(6).fill(null), fingers: Array(6).fill(null), base: 1, barre: null });
   const norm = (f) => { const c = JSON.parse(JSON.stringify(f)); if (!Array.isArray(c.fingers)) c.fingers = Array(6).fill(null); if (typeof c.group !== 'string') c.group = ''; return c; };
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)) || []; v.forEach((f) => { if (f && f.name) f.name = window.fixChordName(f.name); }); return v; } catch (e) { return []; } };
   const persist = (a) => localStorage.setItem(KEY, JSON.stringify(a));
   let lib = load();
   let cur = blank();
 
   /* ---------- 음 이름 ---------- */
   const OPEN = [40, 45, 50, 55, 59, 64];                 // E2 A2 D3 G3 B3 E4 (MIDI)
-  const NAMES = { sharp: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], flat: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] };
+  const NAMES = { sharp: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], flat: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] };
   const KOR = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
   const np = (() => { try { return { label: 'note', acc: 'sharp', lang: 'en', ...JSON.parse(localStorage.getItem('gs.notes')) }; } catch (e) { return { label: 'note', acc: 'sharp', lang: 'en' }; } })();
   const noteName = (p) => {
@@ -114,7 +119,7 @@
 
   // ---- 구성음으로 코드 이름 찾기 ----
   const TPL = [['', [0,4,7]], ['m', [0,3,7]], ['7', [0,4,7,10]], ['maj7', [0,4,7,11]], ['m7', [0,3,7,10]], ['sus4', [0,5,7]], ['sus2', [0,2,7]], ['add9', [0,2,4,7]], ['6', [0,4,7,9]], ['m6', [0,3,7,9]], ['madd9', [0,2,3,7]], ['7sus4', [0,5,7,10]], ['dim', [0,3,6]], ['m7b5', [0,3,6,10]], ['dim7', [0,3,6,9]], ['aug', [0,4,8]], ['9', [0,2,4,7,10]], ['maj9', [0,2,4,7,11]], ['m9', [0,2,3,7,10]], ['5', [0,7]], ['7', [0,4,10]], ['maj7', [0,4,11]], ['m7', [0,3,10]]];
-  const SH = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FL = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const SH = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FL = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
   function suggest(f) {
     const ps = pitches(f).filter((v) => v !== null);
     if (ps.length < 2) return [];
@@ -167,7 +172,7 @@
     drawList();
   }
   let cq = '';
-  const matchQ = (q, hay) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.toLowerCase().includes(t));
+  const matchQ = (q, hay) => window.fixChordName(q).toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.toLowerCase().includes(t));
   // 코드 종류(마이너, 7 …)로 묶기
   const QS = ['메이저', '마이너', '7', 'maj7', 'm7', 'sus', 'dim', 'aug', 'add·6', '슬래시', '기타'];
   function quality(name) {
@@ -267,7 +272,7 @@
     if (typeof cur.frets[i] !== 'number' || cur.frets[i] === 0) cur.fingers[i] = null;
     sync();
   });
-  $('#name').addEventListener('input', (e) => { cur.name = e.target.value; drawList(); });
+  $('#name').addEventListener('input', (e) => { const el = e.target, v = window.fixChordName(el.value); if (v !== el.value) { const c = el.selectionStart; el.value = v; try { el.setSelectionRange(c, c); } catch (x) { /* noop */ } } cur.name = v; drawList(); });
   const setBase = (e) => {
     e.target.value = e.target.value.replace(/\D/g, '');
     const n = Math.round(Number(e.target.value));
@@ -297,7 +302,7 @@
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   function save(asNew) {
-    const name = cur.name.trim();
+    const name = window.fixChordName(cur.name.trim());
     if (!name) return toast('코드 이름을 먼저 입력해 주세요');
     if (!cur.frets.some((v) => v !== null)) return toast('손가락 위치나 ×/○를 하나 이상 찍어 주세요');
     const rec = JSON.parse(JSON.stringify({ ...cur, name }));

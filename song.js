@@ -40,7 +40,7 @@
     });
     return s;
   };
-  let songs = load().map(migrate).map(migChg), cur = null, sel = 0, msel = new Set(), anc = 0;
+  let songs = load().map(migrate).map(migChg).map((s) => { (s.cset || []).forEach((sl) => { if (sl.name) sl.name = window.fixChordName(sl.name); }); return s; }), cur = null, sel = 0, msel = new Set(), anc = 0;
   try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) {}
   const persist = () => { if (cur) cur.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { G.toast('저장 공간이 부족해요'); } };
   G.songTitle = (id) => ((songs.find((s) => s.id === id) || {}).title || '');
@@ -73,7 +73,7 @@
     $('#rdefrow').hidden = cur.pats.length < 2;
   }
   let pickFor = null, pickQ = '';
-  const parseNames = (t) => t.split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, 14));
+  const parseNames = (t) => t.split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean).map((x) => window.fixChordName(x).slice(0, 14));
   function addSlots(text) {
     const names = parseNames(text); let n = 0, auto = 0;
     names.forEach((nm) => {
@@ -129,7 +129,7 @@
     }));
     if (f) act.append(btn('폼 수정', () => G.go('chords', { id: cur.id, title: cur.title, formId: f.id })), btn('연결 해제', () => { sl.form = null; render(false); }));
     act.append(
-      btn('이름 변경', () => { const v = (prompt('코드 이름', sl.name) || '').trim(); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
+      btn('이름 변경', () => { const v = window.fixChordName((prompt('코드 이름', sl.name) || '').trim()); if (v && !cur.cset.some((x) => x !== sl && x.name === v)) { sl.name = v.slice(0, 14); render(false); } }),
       btn('삭제', () => { const n = cur.bars.filter((b) => b.chord === sl.id || (b.chg || []).some((x) => x.c === sl.id)).length; if (n) return G.toast(`마디 ${n}개에서 쓰고 있어요. 먼저 그 마디를 지우거나 다른 코드로 바꿔 주세요`); cur.cset = cur.cset.filter((x) => x !== sl); selSlot = null; render(false); }, 'danger'));
     panel.append(act);
     if (pickFor === sl.id) panel.append(drawPicker(sl));
