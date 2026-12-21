@@ -80,8 +80,9 @@
               else if (techPend[sk]) { const k = techPend[sk]; tt = k === 's' ? (note.fret >= (prevFret[sk] || 0) ? '/' : '\\') : k; }
               delete techPend[sk];
               if (has('technical hammer-on', 'start')) techPend[sk] = 'h'; else if (has('technical pull-off', 'start')) techPend[sk] = 'p'; else if (has(sl, 'start')) techPend[sk] = 's';
-              const bd = q(ch, 'technical bend');
-              if (bd) { const al = Math.abs(num(bd, 'bend-alter', 1)), BN = { 0.5: '1/4', 1: '1/2', 2: '1', 3: '1 1/2', 4: '2' }; tt = 'b'; note.bn = BN[al] || (al <= 0.5 ? '1/4' : al <= 1 ? '1/2' : al <= 2 ? '1' : al <= 3 ? '1 1/2' : '2'); if (q(bd, 'release')) note.br = 1; }
+              let bd = q(ch, 'technical bend'); const ot = qa(ch, 'technical other-technical').map((e) => e.textContent.trim()).find((s) => /^(full|1\/4|1\/2|3\/4|1 1\/2|2)\b/i.test(s));
+              if (!bd && ot) { const M = { full: 2, '1/4': 0.5, '1/2': 1, '3/4': 1.5, '1 1/2': 3, '2': 4 }, k = ot.toLowerCase().match(/^(full|1\/4|1\/2|3\/4|1 1\/2|2)/)[1]; bd = { _fake: M[k] }; }
+              if (bd) { const al = bd._fake !== undefined ? bd._fake : Math.abs(num(bd, 'bend-alter', 2)), BN = { 0.5: '1/4', 1: '1/2', 2: '1', 3: '1 1/2', 4: '2' }; tt = 'b'; note.bn = BN[al] || (al <= 0.5 ? '1/4' : al <= 1 ? '1/2' : al <= 2 ? '1' : al <= 3 ? '1 1/2' : '2'); if (bd._fake === undefined && q(bd, 'release')) note.br = 1; }
               else if (!tt && q(ch, 'technical vibrato, notations wavy-line')) tt = '~';
               if (note.cont && !tt) tt = 't';
               note.t = tt; prevFret[sk] = note.fret;
