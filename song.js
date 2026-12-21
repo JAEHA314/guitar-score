@@ -59,7 +59,7 @@
   const pats = () => (cur ? cur.pats : []);
   const slotOf = (id) => cur && cur.cset.find((x) => x.id === id);
   const formOf = (sl) => sl && sl.form ? chords().find((c) => c.id === sl.form) : null;
-  const chordOf = (id) => { const sl = slotOf(id); if (!sl) return undefined; const f = formOf(sl); return f ? { ...f, name: slLabel(sl) } : { ...EMPTY_CH, name: slLabel(sl) }; };
+  const chordOf = (id) => { const sl = slotOf(id); if (!sl) return id ? undefined : { ...EMPTY_CH, name: '' }; const f = formOf(sl); return f ? { ...f, name: slLabel(sl) } : { ...EMPTY_CH, name: slLabel(sl) }; };
   const patOf = (id) => pats().find((p) => p.id === id);
   G.getPat = (id) => patOf(id);
   const bpat = (b) => patOf(b.pat) || b.pc || null;   // 주법이 삭제돼 연결이 끊긴 마디는 자기 복사본(pc)으로 그대로 표시
@@ -312,12 +312,13 @@
   }
   function drawPalette() {
     const pbox = $('#ppal'); pbox.replaceChildren();
-    if (!cur.cset.length) { pbox.append(mk('span', 'hint', '① 코드 탭에서 이 곡의 코드를 먼저 등록해 주세요.')); return; }
+    if (!cur.cset.length) { pbox.append(mk('span', 'hint', '위의 “코드” 버튼에서 이 곡의 코드를 먼저 등록해 주세요.')); }
     cur.cset.forEach((sl) => {
       const b = mk('button', 'palchip' + (formOf(sl) ? '' : ' nolink'), slLabel(sl));
-      b.onclick = () => { cur.bars.push({ chord: sl.id, pat: cur.defPat || null, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
+      b.onclick = () => { cur.bars.push({ chord: sl.id, pat: null, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); };
       pbox.append(b);
     });
+    const pe = mk('button', 'palchip nolink paladd', '＋'); pe.title = '코드 정보가 없는 빈 마디 추가'; pe.setAttribute('aria-label', '빈 마디 추가'); pe.onclick = () => { cur.bars.push({ chord: null, pat: null, label: '' }); sel = cur.bars.length - 1; msel.clear(); anc = sel; render(false); }; pbox.append(pe);
   }
   let labOpen = false, dragIdx = null, lbOpen = false, lyDrag = false, lyStart = null, lyR = null;
   let lyPending = false, lyMode = false;
@@ -531,7 +532,7 @@
       if (cur) { ensureParts(); const pt = curPart(); if (pt) { pt.tone = t.value; persist(); } }
       document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); drawPrev('#bprev', true);
     };
-    c.insertAdjacentElement('afterend', t);
+    const th = document.querySelector('#tonehold'); if (th) th.append(t); else c.insertAdjacentElement('afterend', t);
   });
   // ---- 코드 강조(노란 형광) / 마디 표시(형광펜·빨간펜) ----
   const LSG = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } }, LSS = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* noop */ } };
@@ -815,7 +816,7 @@
   }
   function setTabMode(v, at) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && melMode) setMel(false);
-    tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v);
+    tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v); { const em = $('#emode'); if (em) em.classList.toggle('on', tabMode || melMode); }
     if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: NSTR() - 1 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: NSTR() - 1 };
     if (v) { buildTools(); if (autoFit()) persist(); }
     $('#tabtools').hidden = !v; syncTools(); drawPrev('#bprev', true);
@@ -823,22 +824,28 @@
   let toolsBuilt = false;
   function buildTools() {
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
-    const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['rest', '𝄽 쉼표', '현재 칸에 선택한 길이의 쉼표 (단축키 R)'], ['pm', 'P.M.', '팜뮤트 — 시작 칸을 누른 채 끝 칸까지 끌면 팜뮤트 영역이 돼요'], ['vib', '〰 비브라토', '비브라토 구간 — 시작 칸을 누른 채 끝 칸까지 끌면 음 위에 구불구불한 선이 그려져요'], ['del', '지우기', '칸 지우기']];
-    T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
+    const rows = toolRows(box, 'tab');
+    const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { ttool = k; syncTools(); }; row.append(e); return e; };
+    tb(rows.r1a, 'n', [G.cursorIcon()], '선택·입력 — 칸을 눌러 고르고 숫자 입력');
+    tb(rows.r1a, 'del', '지우기', '칸 지우기');
+    tb(rows.r1a, '_s', '♯ 샵', '샵 — 보컬·건반 오선 편집에서 쓰는 도구예요', true);
+    tb(rows.r1a, '_f', '♭ 플랫', '플랫 — 보컬·건반 오선 편집에서 쓰는 도구예요', true);
+    tb(rows.r1a, 't', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요');
+    tb(rows.r1b, 'rest', '쉼표 (R)', '현재 칸에 선택한 길이의 쉼표 (단축키 R)');
+    { const e = mk('button', '', '음표'); e.dataset.tool2 = 'n'; e.title = '음표 입력 — 칸을 눌러 숫자(프렛)를 넣어요'; e.onclick = () => { ttool = 'n'; syncTools(); }; rows.r1b.append(e); }
     const setDur = tSetDur;
-    const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => {
-      const e = mk('button', 'durb'); e.append(G.durIcon(v), mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v;
-      e.title = `음표 길이 ${t} — 단축키 ${kk} (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)`; e.onclick = () => setDur(v); box.append(e); });
-    const dd = mk('button', 'durb'); dd.append(mk('span', 'dl', '점음표'), mk('kbd', '', '.')); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => setDur(undefined, !tdot); box.append(dd);
-    box.append(mk('span', 'tdl', '벤딩 폭'));
-    [['1/4', '1/4'], ['1/2', '1/2'], ['1', '1 (full)'], ['1 1/2', '1½'], ['2', '2']].forEach(([v, t]) => { const e = mk('button', 'durb', t); e.dataset.bn = v; e.title = `벤딩 ${t}음 — 고른 음이 벤딩이면 바로 바뀌고, 아니면 다음에 벤딩을 넣을 때 이 폭으로 들어가요`; e.onclick = () => bendOpt(v); box.append(e); });
-    const rl = mk('button', 'durb', '↩ 릴리즈'); rl.dataset.brel = '1'; rl.title = '올렸다가 다음 음으로 내려오는 화살표(벤드 앤 릴리즈)'; rl.onclick = () => bendOpt(undefined, !bnRel); box.append(rl);
-    const fs = mk('button', 'durb', '⬆ 일직선'); fs.dataset.bfast = '1'; fs.title = '켜면 벤딩이 음 바로 위로 곧게 빠르게 올라가요. 끄면 곡선으로 천천히 올라가요 (화살표를 끌어 길이 조절)'; fs.onclick = () => bendOpt(undefined, undefined, !bnFast); box.append(fs);
+      const e = mk('button', 'durb'); e.append(mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v;
+      e.title = `음표 길이 ${t} — 단축키 ${kk} (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)`; e.onclick = () => setDur(v); rows.r1b.append(e); });
+    const dd = mk('button', 'durb', '·'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배) — 단축키 .'; dd.onclick = () => setDur(undefined, !tdot); rows.r1b.append(dd);
+    rows.r2.append(mk('span', 'tdl', '일렉기타'));
+    [['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['pm', 'P.M.', '팜뮤트 — 시작 칸을 누른 채 끝 칸까지 끌면 팜뮤트 영역이 돼요'], ['vib', '〰 비브라토', '비브라토 구간 — 시작 칸을 누른 채 끝 칸까지 끌면 음 위에 구불구불한 선이 그려져요']].forEach(([k, t, ti]) => tb(rows.r2, k, t, ti));
+    rows.r3.append(mk('span', 'tdl', '벤딩 폭'));
+    [['1/4', '1/4'], ['1/2', '1/2'], ['1', '1 (full)'], ['1 1/2', '1½'], ['2', '2']].forEach(([v, t]) => { const e = mk('button', 'durb', t); e.dataset.bn = v; e.title = `벤딩 ${t}음 — 고른 음이 벤딩이면 바로 바뀌고, 아니면 다음에 벤딩을 넣을 때 이 폭으로 들어가요`; e.onclick = () => bendOpt(v); rows.r3.append(e); });
+    const rl = mk('button', 'durb', '↘'); rl.dataset.brel = '1'; rl.title = '올렸다가 다음 음으로 내려오는 화살표(벤드 앤 릴리즈)'; rl.onclick = () => bendOpt(undefined, !bnRel); rows.r3.append(rl);
+    const fs = mk('button', 'durb', '↑'); fs.dataset.bfast = '1'; fs.title = '켜면 벤딩이 음 바로 위로 곧게 빠르게 올라가요. 끄면 곡선으로 천천히 올라가요 (화살표를 끌어 길이 조절)'; fs.onclick = () => bendOpt(undefined, undefined, !bnFast); rows.r3.append(fs);
     const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tDurEff(), 0); }; pad.append(e); } box.append(pad);
-    const pl = mk('button', '', '▶ 재생'); pl.dataset.play = 'tab'; pl.title = '선택한 칸의 마디부터 재생'; pl.onclick = () => startPlay('#bprev', tcur.i); box.append(pl);
     const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
-    const dn = mk('button', 'primary', '편집 끝'); dn.onclick = () => setTabMode(false); box.append(dn);
   }
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
     tcur = { i, c, s };
@@ -929,6 +936,10 @@
   const lyText = (b) => (b.ly || []).filter(Boolean).join(' ');
 
   /* ---------- 보컬 멜로디 오선 ---------- */
+  G.cursorIcon = () => { const sp = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sp.setAttribute('viewBox', '0 0 16 16'); sp.setAttribute('width', '16'); sp.setAttribute('height', '16'); sp.innerHTML = '<path d="M3 2l9 4-3.8 1.4L6.6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'; return sp; };
+  function toolRows(box, kind) {
+    const r1 = mk('div', 'trow'), r1a = mk('span', 'tgrp'), r1b = mk('span', 'tgrp'), r2 = mk('div', 'trow'), r3 = mk('div', 'trow'); r1.append(r1a, r1b); box.append(r1, r2, r3); return { r1a, r1b, r2, r3 };
+  }
   let melMode = false, mcur = { i: 0, c: 0 }, mtool = 'n', macc = 0, melBuilt = false, melHost = null;
   const LS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } };
   let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon3', false), mel1On = false;   // 1선 보기 기능 삭제
@@ -982,18 +993,24 @@
   }
   function buildMelTools() {
     const box = $('#meltools'); if (!box || melBuilt) return; melBuilt = true;
-    [['n', '♪ 음표', '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)'], ['rest', '𝄽 쉼표', '누른 칸에 쉼표 (단축키 R)'], ['del', '지우기', '누른 칸의 음표 지우기 (Backspace)']].forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.mt = k; e.title = ti; e.onclick = () => { mtool = k; syncMel(); }; box.append(e); });
-    [[1, '♯', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [9, '♮', '제자리표 — 조표·앞선 임시표를 취소']].forEach(([a, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a; e.title = ti; e.onclick = () => melAcc(a); box.append(e); });
-    { const e = mk('button', '', '⌒ 이음줄'); e.dataset.tie = '1'; e.title = '고른 음을 다음 같은 높이 음과 이어요 (단축키 T)'; e.onclick = () => melTie(); box.append(e); }
-    box.append(mk('span', 'tdl', '음표 길이'));
-    [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(G.durIcon(v), mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); box.append(e); });
-    const dd = mk('button', 'durb'); dd.append(mk('span', 'dl', '점음표'), mk('kbd', '', '.')); dd.dataset.dot = '1'; dd.onclick = () => melSetDur(undefined, !tdot); box.append(dd);
-    const pl = mk('button', '', '▶ 재생'); pl.dataset.play = 'tab'; pl.onclick = () => startPlay('#bprev', mcur.i); box.append(pl);
-    const dn = mk('button', 'primary', '편집 끝'); dn.onclick = () => setMel(false); box.append(dn);
+    const rows = toolRows(box, 'mel');
+    const mb = (row, k, t, ti, key) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset[key || 'mt'] = k; e.title = ti; e.onclick = () => { mtool = k; syncMel(); }; row.append(e); return e; };
+    mb(rows.r1a, 'n', [G.cursorIcon()], '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)');
+    mb(rows.r1a, 'del', '지우기', '누른 칸의 음표 지우기 (Backspace)');
+    [[1, '♯ 샵', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭ 플랫', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에']].forEach(([a2, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a2; e.title = ti; e.onclick = () => melAcc(a2); rows.r1a.append(e); });
+    { const e = mk('button', '', '⌒ 이음줄'); e.dataset.tie = '1'; e.title = '고른 음을 다음 같은 높이 음과 이어요 (단축키 T)'; e.onclick = () => melTie(); rows.r1a.append(e); }
+    mb(rows.r1b, 'rest', '쉼표 (R)', '누른 칸에 쉼표 (단축키 R)');
+    mb(rows.r1b, 'n', '음표', '오선을 눌러 음 입력', 'mt2');
+    [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); rows.r1b.append(e); });
+    const dd = mk('button', 'durb', '·'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => melSetDur(undefined, !tdot); rows.r1b.append(dd);
+    rows.r2.append(mk('span', 'tdl', '일렉기타'));
+    ['h', 'p', '/', '\\', 'b ⤴', '~', 'x', 'P.M.', '〰 비브라토'].forEach((t) => { const e = mk('button', '', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r2.append(e); });
+    rows.r3.append(mk('span', 'tdl', '벤딩 폭'));
+    ['1/4', '1/2', '1 (full)', '1½', '2', '↘', '↑'].forEach((t) => { const e = mk('button', 'durb', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r3.append(e); });
   }
   function setMel(v) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && tabMode) setTabMode(false);
-    melMode = v; melKeyUntil = 0; const b = $('#melmode'); if (b) b.classList.toggle('on', v);
+    melMode = v; melKeyUntil = 0; const b = $('#melmode'); if (b) b.classList.toggle('on', v); { const em = $('#emode'); if (em) em.classList.toggle('on', tabMode || melMode); }
     if (v) { buildMelTools(); if (mcur.i >= cur.bars.length) mcur = { i: 0, c: 0 }; }
     $('#meltools').hidden = !v; syncMel(); drawPrev('#bprev', true);
   }
@@ -1101,8 +1118,8 @@
     if (!tgt) return;
     msg.textContent = ''; playTarget = box === 'v' ? '#vprev' : '#bprev'; if (box === 'v') startBar = i; markBar(i, 'start', true);
     const r = tgt.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
-    const vs = box === 'v' ? vsc() : null;
-    if (vs) vs.scrollTo({ top: vs.scrollTop + r.top - vs.getBoundingClientRect().top - 60, behavior: 'smooth' }); else window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
+    const vs = box === 'v' ? vsc() : (matchMedia('(min-width:760px)').matches ? $('#bprev') : null);
+    if (vs) { const sr = vs.getBoundingClientRect(); vs.scrollTo({ top: vs.scrollTop + r.top - sr.top - 60, behavior: 'smooth' }); } else window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
     const w = root.querySelector('.zwrap, .zwrap2') ; if (w && w.scrollLeft) w.scrollLeft = 0;
   }
   function mkFind(box) {
@@ -1113,7 +1130,7 @@
     const go = mk('button', 'vfgo', '⌕'); go.type = 'button'; go.title = '검색'; go.onclick = () => goBar(box, inp.value, msg);
     d.append(inp, go, msg); return d;
   }
-  (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#stk'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
+  (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#sctl'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
   const vsc = () => { const e = $('#vprev'); return matchMedia('(min-width:760px)').matches && e ? (e.parentElement.classList.contains('zwrap') ? e.parentElement : e) : null; };
   function drawPrev(target, mini) {
     const sc = target === '#vprev' ? vsc() : null, gy = () => (sc ? sc.scrollTop : window.scrollY), sy_ = (y) => { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); };
@@ -1258,7 +1275,7 @@
   function render0(redrawTop) {
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cntBars()}마디` : ''; drawParts(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
+  const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); { const em = $('#emode'); if (em) em.classList.remove('on'); } cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = 'b'; G.go('sview'); };
 
   /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
   const PKINDS = [['guitar', 'Guitar'], ['vocal', 'Vocal'], ['bass', 'Bass'], ['drum', 'Drum'], ['keys', 'Keyboard']];
@@ -1279,6 +1296,7 @@
     const t = cur.parts.find((p) => p.id === id); if (!t) return;
     if (curPart()) curPart().data = grab(); putPart(t); mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
   }
+  function pickPartFile() { let fi = $('#pfile'); if (!fi) { fi = document.createElement('input'); fi.type = 'file'; fi.id = 'pfile'; fi.accept = '.musicxml,.xml,.mxl,.mid,.midi'; fi.hidden = true; document.body.append(fi); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (f) importPartFile(f); }; } fi.click(); }
   function addPart(kind, name, copy) {
     ensureParts(); leaveModes(); ensureIds();
     const act = curPart(), data = copy && act ? grab() : (() => { const d = {}; cur.bars.forEach((b) => { d[b.id] = { free: { ts: barTs(b), cells: [], pm: [] } }; }); return d; })();
@@ -1359,10 +1377,9 @@
         box.append(b);
       });
       if (!edit) return;
-      const add = mk('button', 'pchip add', '＋ 파트'); add.onclick = () => pickModal('어떤 파트를 추가할까요?', PKINDS.map(([k, l]) => ({ label: l, val: k })), (k) => addPart(k, partName(k), false)); box.append(add);
+      const add = mk('button', 'pchip add', '＋'); add.title = '파트 추가'; add.setAttribute('aria-label', '파트 추가'); add.onclick = () => pickModal('어떤 파트를 추가할까요?', PKINDS.map(([k, l]) => ({ label: l, val: k })).concat([{ label: '파일에서 불러오기', val: '_file' }]), (k) => { if (k === '_file') pickPartFile(); else addPart(k, partName(k), false); }); box.append(add);
       const rn = mk('button', 'pchip', '이름'); rn.onclick = () => { ensureParts(); const p = curPart(), v = window.prompt('파트 이름', p.name); if (v && v.trim()) { p.name = v.trim(); persist(); drawParts(); } }; box.append(rn);
       const cp = mk('button', 'pchip', '복제'); cp.title = '이 파트를 그대로 복사해 새 파트로 (기타 2 만들 때)'; cp.onclick = () => { ensureParts(); const p = curPart(); addPart(p.kind, p.name + ' 복사', true); }; box.append(cp);
-      const im = mk('button', 'pchip', '파일에서 불러오기'); im.title = 'MusicXML·MIDI 파일의 파트를 이 곡에 넣기'; im.onclick = () => { let fi = $('#pfile'); if (!fi) { fi = document.createElement('input'); fi.type = 'file'; fi.id = 'pfile'; fi.accept = '.musicxml,.xml,.mxl,.mid,.midi'; fi.hidden = true; document.body.append(fi); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (f) importPartFile(f); }; } fi.click(); }; box.append(im);
       if (!ps.length) box.append(mk('span', 'tdl', '파트가 없어요 — ＋ 파트로 새로 만드세요'));
       else { const dl = mk('button', 'pchip del', '삭제'); dl.onclick = delPart; box.append(dl); }
     });
@@ -1427,7 +1444,7 @@
     }
   }
   $('#vref').onclick = showRef;
-  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'c'; G.go('songs'); };
+  $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'b'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
   $('#vback').onclick = () => G.go('slist');
   $('#vedit').onclick = () => G.go('songs');
@@ -1560,13 +1577,14 @@
   }
   $('#lymode').onclick = () => setLy(!lyMode);
   $('#tabmode').onclick = () => setTabMode(!tabMode);
+  $('#emode').onclick = () => { if (tabMode) setTabMode(false); else if (melMode) setMel(false); else if (tabless()) setMel(true); else setTabMode(true); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lyMode && !lyR && !$('#p-songs').hidden) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setLy(false); } });
   document.addEventListener('keydown', (e) => { // T: 가사 입력 켜기/끄기 (⌘T는 브라우저가 새 탭으로 쓰는 키라 Safari에서는 막을 수 없어요)
     if (tabMode || keyOf(e) !== 't' || e.altKey || e.shiftKey || !cur || $('#p-songs').hidden || stab !== 'b') return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     e.preventDefault(); setLy(!lyMode);
   });
-  const goTab = (t) => { stab = t; if (lyMode) setLy(false); if (patMode) setPatMode(false); if (tabMode) setTabMode(false); if (melMode) setMel(false); applyTab(); window.scrollTo(0, 0); };
+  const goTab = (t) => { if (t === stab && t !== 'b') t = 'b'; stab = t; if (lyMode) setLy(false); if (patMode) setPatMode(false); if (tabMode) setTabMode(false); if (melMode) setMel(false); applyTab(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => goTab(b.dataset.s)));
   // ---- 마디 목록 단축키: ⌘/Ctrl+C 복사, ⌘/Ctrl+V 붙여넣기, Backspace/Delete 삭제 ----
   let barClip = null;

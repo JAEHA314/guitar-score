@@ -504,3 +504,65 @@ details.notation summary{cursor:pointer}
 }
 
 .vfind .hint{display:none}
+
+/* ===== 곡 편집 화면 (Figma: 곡 편집 메인 / 코드 / 악보 편집 / 파트 추가) ===== */
+#p-songs{max-width:none;padding:20px 32px}
+@media(max-width:760px){#p-songs{padding:12px}}
+#p-songs>section{background:var(--sub);padding:24px}
+@media(max-width:760px){#p-songs>section{padding:16px}}
+#p-songs .sehead,#p-songs .sesub{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#p-songs .sehead{margin-bottom:10px}
+#p-songs .sehead input{height:44px;border-radius:12px;padding:0 14px}
+#stitle{width:230px}#sartist{width:190px}
+#p-songs .sright{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#p-songs .sehead button,#p-songs .sesub button{border-radius:999px;min-height:44px;padding:0 18px;font-weight:600}
+#p-songs .sesub{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:6px}
+#p-songs .sesub label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+#p-songs .sesub label input{height:44px;width:60px;text-align:center;border-radius:12px;padding:0 8px;font-size:15px;color:var(--ink)}
+#p-songs .sesub label select{height:44px;border-radius:12px;font-size:15px;color:var(--ink)}
+#p-songs #sctl .iconbtn{padding:0}
+#p-songs #sctl .vfind input{width:150px}
+#p-songs [data-s].on{background:var(--ink);color:var(--bg)}
+#p-songs .sh2{margin:16px 0 12px;font-size:20px}
+#p-songs .sec,#p-songs .sbox,#p-songs .tabtools,#p-songs .miniprev{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:none}
+#p-songs .sbox{position:static;max-height:none;overflow:visible;border-bottom:1px solid var(--line)}
+#p-songs .tabtools{position:static}
+.srow1{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.srow1 .parts{margin:0;flex:1 1 auto}
+.sbtns{display:flex;gap:8px;flex-wrap:wrap}
+.sbtns .tbtn{border-radius:12px;min-height:42px;padding:0 14px}
+.sbtns .tbtn .tico{width:18px;height:18px;border-radius:4px;font-size:11px}
+.srow2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.srow2 .pal{margin:0;gap:8px}
+.srow2 .palchip{font-size:17px;padding:6px 14px;min-width:0;border-radius:12px;border:1px dashed var(--accent);background:transparent}
+.srow2 .palchip.paladd{width:34px;min-width:34px;height:34px;padding:0;border-radius:50%;font:400 16px/1 system-ui}
+.srow3{display:flex;align-items:center;gap:8px;margin-top:10px}
+.srow3 select{height:44px;border-radius:12px;padding:0 14px}
+.parts .pchip{border-radius:999px}
+.parts .pchip.add{width:30px;height:30px;padding:0;border-style:dashed;border-color:var(--accent);display:inline-grid;place-items:center}
+.parts .pchip.on{background:var(--ink);color:var(--bg)}
+.tabtools .trow{display:flex;flex-basis:100%;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
+.tabtools .trow:first-child{justify-content:flex-start}
+.tabtools .tgrp{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-right:18px}
+.tabtools .trow>.tdl{margin:0 6px 0 0;min-width:44px}
+.tabtools button{border-radius:999px;min-height:36px;padding:0 14px}
+.tabtools button.durb{padding:0 12px;gap:6px}
+.tabtools button.durb .dl{font-weight:700}
+.tabtools button[data-tool="n"] svg{display:block}
+.tabtools button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabtools .tpad button{border-radius:8px;min-height:30px;min-width:34px;padding:0 4px}
+/* 파트 추가 창 */
+.modalbox{max-width:420px;padding:22px}
+.modalbox h3{text-align:center;margin:0 0 14px}
+.modalbox{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.modalbox h3{flex-basis:100%}
+.modalbox button{border-radius:999px;padding:0 20px;min-height:44px}
+@media (min-width:760px){
+  #p-songs{height:calc(100dvh - 64px);box-sizing:border-box;overflow:hidden;grid-template-rows:minmax(0,1fr)}
+  #p-songs>section{height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  #p-songs>section>*{flex:none}
+  #p-songs>section>[data-pane]:not([hidden]){flex:1 1 auto;min-height:0;overflow-y:auto}
+  #p-songs>section>[data-pane="b"]:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+  #p-songs>section>[data-pane="b"]>*{flex:none}
+  #p-songs #bprev{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-bottom:0}
+}
