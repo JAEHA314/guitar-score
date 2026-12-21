@@ -209,7 +209,7 @@
     document.querySelectorAll('#p-songs .rpanel').forEach((x) => x.remove());
     $('#rdbtn').classList.toggle('on', rdOpen);
     const list = cur.pats;
-    if (!list.length) box.append(mk('span', 'hint', '아직 이 곡의 주법이 없어요. 새로 만들거나 기본 주법을 가져와 주세요.'));
+    if (!list.length) box.append(mk('span', 'hint', '아직 이 곡의 주법이 없어요'));
     if (!list.some((p) => p.id === selPat)) selPat = null;
     list.forEach((p) => {
       const c = patCard(p); if (p.id === selPat) c.classList.add('sel');
