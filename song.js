@@ -855,7 +855,7 @@
   /* ---------- 보컬 멜로디 오선 ---------- */
   let melMode = false, mcur = { i: 0, c: 0 }, mtool = 'n', macc = 0, melBuilt = false, melHost = null;
   const LS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } };
-  let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon3', false), mel1On = LS('gs.mel1', false);
+  let vtabOn = LS('gs.vtabon', true), vmelOn = LS('gs.vmelon3', false), mel1On = false;   // 1선 보기 기능 삭제
   const hasMel = () => !!cur && cur.bars.some((b) => b.mel && b.mel.length);
   const melRedraw = () => { persist(); drawPrev('#bprev', true); syncMel(); };
   const melOn = (bar, t) => (bar.mel || []).some((n) => n.c === t && !n.r);
@@ -1387,7 +1387,6 @@
   $('#vtab').onclick = () => setVm(1);
   const syncVmel = () => { { const b1 = $('#v1line'); if (b1) { b1.hidden = !(tabless() || (vmelOn && hasMel())); b1.classList.toggle('on', mel1On); } } $('#vref').hidden = !(cur && cur.refs && cur.refs.length); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = true; }); vmelOn = false; vtabOn = true; $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
   const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon3', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
-  $('#v1line').onclick = () => { mel1On = !mel1On; try { localStorage.setItem('gs.mel1', mel1On ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#vtabon').onclick = () => setVis('tab', !vtabOn); $('#vmelon').onclick = () => setVis('mel', !vmelOn);
   $('#vdia').onclick = () => { vdia = !vdia; try { localStorage.setItem('gs.vdia', vdia ? '1' : '0'); } catch (e) { /* noop */ } $('#vdia').classList.toggle('on', vdia); drawPrev('#vprev'); };
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
