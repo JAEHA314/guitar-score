@@ -543,6 +543,12 @@
     if (!z) return G.toast('먼저 숫자를 넣어 주세요');
     const F = tfree(i); z = tcell(i, c, s); z.t = z.t === t ? '' : t; tredraw();
   }
+  function tSetDur(d, dot) {
+      if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
+      const z = tcell(tcur.i, tcur.c, tcur.s); if (!z) return syncTools();
+      const F = tfree(tcur.i), c = tcur.c, nd = tDurEff();   // 길이는 고른 그대로만 저장 (자동 보정 없음)
+      F.cells.forEach((q) => { if (q.c === c) q.d = nd; }); tredraw();
+    }
   function tMove(dc, ds) {
     let { i, c, s } = tcur;
     if (dc) { c += dc; while (c < 0 && i > 0) { i--; c += barLen(cur.bars[i]); } while (i < cur.bars.length - 1 && c >= barLen(cur.bars[i])) { c -= barLen(cur.bars[i]); i++; } c = Math.max(0, Math.min(barLen(cur.bars[i]) - 1, c)); }
@@ -564,15 +570,10 @@
     const box = $('#tabtools'); if (!box) return;
     const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['pm', 'P.M.', '팜뮤트'], ['del', '지우기', '칸 지우기']];
     T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
-    const setDur = (d, dot) => {
-      if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
-      const z = tcell(tcur.i, tcur.c, tcur.s); if (!z) return syncTools();
-      const F = tfree(tcur.i), c = tcur.c, nd = tDurEff();   // 길이는 고른 그대로만 저장 (자동 보정 없음)
-      F.cells.forEach((q) => { if (q.c === c) q.d = nd; }); tredraw();
-    };
+    const setDur = tSetDur;
     const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
-    [[1, '𝅘𝅥𝅯 1/16'], [2, '♪ 1/8'], [4, '♩ 1/4'], [8, '𝅗𝅥 1/2'], [16, '𝅝 온']].forEach(([v, t]) => { const e = mk('button', '', t); e.dataset.dur = v; e.title = '음표 길이 (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)'; e.onclick = () => setDur(v); box.append(e); });
-    const dd = mk('button', '', '점'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => setDur(undefined, !tdot); box.append(dd);
+    [[1, '𝅘𝅥𝅯 1/16', 'S'], [2, '♪ 1/8', 'E'], [4, '♩ 1/4', 'Q'], [8, '𝅗𝅥 1/2', 'F'], [16, '𝅝 온', 'W']].forEach(([v, t, kk]) => { const e = mk('button', '', t + ' '); e.append(mk('kbd', '', kk)); e.dataset.dur = v; e.title = `음표 길이 — 단축키 ${kk} 또는 Option+${[1, 2, 4, 8, 16].indexOf(v) + 1} (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)`; e.onclick = () => setDur(v); box.append(e); });
+    const dd = mk('button', '', '점 '); dd.append(mk('kbd', '', '.')); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => setDur(undefined, !tdot); box.append(dd);
     const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tDurEff(), 0); }; pad.append(e); } box.append(pad);
     const pl = mk('button', '', '▶ 재생'); pl.dataset.play = 'tab'; pl.title = '선택한 칸의 마디부터 재생'; pl.onclick = () => startPlay('#bprev', tcur.i); box.append(pl);
     const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
@@ -580,13 +581,18 @@
   })();
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
     tcur = { i, c, s };
-    if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'pm') tPM(); else tTech(ttool); } else drawPrev('#bprev', true);
+    if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'pm') tPM(); else tTech(ttool); } else tsel(i, c, s);
   }
   document.addEventListener('keydown', (e) => {
     if (!tabMode || !cur || $('#p-songs').hidden || stab !== 'b' || e.metaKey || e.ctrlKey) return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     const k = e.key; let used = true;
-    if (/^[0-9]$/.test(k)) { const z = tcell(tcur.i, tcur.c, tcur.s), now = Date.now(), d = Number(k), comb = z && typeof z.f === 'number' && now - tlastKey < 900 ? z.f * 10 + d : d; tlastKey = now; tSetFret(comb <= 24 ? comb : d); }
+    const DK = { s: 1, e: 2, q: 4, f: 8, w: 16 }, ad = /^Digit([1-5])$/.exec(e.code || '');
+    if (e.altKey && ad) tSetDur([1, 2, 4, 8, 16][Number(ad[1]) - 1], false);
+    else if (e.altKey) return;
+    else if (DK[k.toLowerCase()] && !e.shiftKey) tSetDur(DK[k.toLowerCase()], false);
+    else if (k === '.') tSetDur(undefined, !tdot);
+    else if (/^[0-9]$/.test(k)) { const z = tcell(tcur.i, tcur.c, tcur.s), now = Date.now(), d = Number(k), comb = z && typeof z.f === 'number' && now - tlastKey < 900 ? z.f * 10 + d : d; tlastKey = now; tSetFret(comb <= 24 ? comb : d); }
     else if (k === 'ArrowLeft') tMove(-1, 0); else if (k === 'ArrowRight') tMove(1, 0); else if (k === 'ArrowUp') tMove(0, 1); else if (k === 'ArrowDown') tMove(0, -1);
     else if (k === 'Enter' || k === 'Tab') tMove(tDurEff(), 0);
     else if (k === '[') { const L = [1, 2, 4, 8, 16], x = L.indexOf(tdur); if (x > 0) { tdur = L[x - 1]; tdot = false; syncTools(); } }
