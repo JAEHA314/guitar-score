@@ -456,7 +456,7 @@
   function buildPlay1() {
     const pid = (curPart() || {}).id, isBass = NSTR() === 4, sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
-    let toneNow = (curPart() || {}).tone || G.tone;
+    let toneNow = (curPart() || {}).tone || 'ac';
     cur.bars.forEach((b) => {
       if (b.tn) toneNow = b.tn;   // 이 마디부터 소리가 바뀜 (거친 ↔ 어쿠스틱)
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
@@ -522,13 +522,13 @@
     btn.addEventListener('click', (e) => { if (fired) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
     btn.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(tm); fired = false; fn(); });
   }
-  let toneV = 'ac'; try { toneV = localStorage.getItem('gs.tone') === 'dist' ? 'dist' : 'ac'; } catch (e) { /* noop */ } G.tone = toneV;
+  G.tone = 'ac';   // 기타 소리는 곡의 파트마다 따로 저장 (다른 곡에 영향 없음)
   document.querySelectorAll('select[data-count]').forEach((c) => {
     if (c.closest('#vstk')) return;   // 악보 보기 화면에는 넣지 않음 (곡 수정 화면에서만 고름)
     const t = document.createElement('select'); t.setAttribute('data-tone', ''); t.title = '기타 소리 고르기';
     [['ac', '어쿠스틱 기타'], ['dist', '거친 기타 (디스토션)']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; t.append(o); });
     t.value = G.tone; t.onchange = () => {
-      const pt = curPart(); if (pt) { pt.tone = t.value; persist(); } else { G.tone = t.value; try { localStorage.setItem('gs.tone', t.value); } catch (e) { /* noop */ } }
+      if (cur) { ensureParts(); const pt = curPart(); if (pt) { pt.tone = t.value; persist(); } }
       document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); drawPrev('#bprev', true);
     };
     c.insertAdjacentElement('afterend', t);
@@ -562,7 +562,7 @@
       persist(); drawPrev('#vprev');
     }, true);
   })();
-  const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || G.tone; document.querySelectorAll('[data-tone]').forEach((x) => { x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
+  const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || 'ac'; document.querySelectorAll('[data-tone]').forEach((x) => { x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
   let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
   const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
   function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
@@ -863,7 +863,7 @@
     else if (k === 'm' || k === 'M') tPM();
     else if (k === 'r' || k === 'R') tRest();
     else if (k === 'Escape') setTabMode(false); else used = false;
-    if (used) { e.preventDefault(); e.stopPropagation(); }
+    if (used) { melKeyOn(); e.preventDefault(); e.stopPropagation(); }
   }, true);
   const chgOf = (b) => (b.chg || []).slice().sort((a, c) => a.k - c.k);
   const setChg = (b, k, c) => { const a = (b.chg || []).filter((x) => x.k !== k); a.push({ k, c }); b.chg = a.sort((p, q) => p.k - q.k); };
@@ -990,14 +990,18 @@
   }
   function setMel(v) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && tabMode) setTabMode(false);
-    melMode = v; const b = $('#melmode'); if (b) b.classList.toggle('on', v);
+    melMode = v; melKeyUntil = 0; const b = $('#melmode'); if (b) b.classList.toggle('on', v);
     if (v) { buildMelTools(); if (mcur.i >= cur.bars.length) mcur = { i: 0, c: 0 }; }
     $('#meltools').hidden = !v; syncMel(); drawPrev('#bprev', true);
   }
   $('#melmode').onclick = () => setMel(!melMode);
+  // 멜로디 편집 키보드(↑↓ 음 높이 등)는 악보나 도구를 직접 만진 뒤 20초 동안만 작동 → 화살표로 화면을 스크롤하다가 음이 바뀌는 사고 방지
+  let melKeyUntil = 0; const melKeyOn = () => { melKeyUntil = Date.now() + 20000; };
+  document.addEventListener('pointerdown', (e) => { if (melMode && e.target.closest && e.target.closest('#bprev, #meltools')) melKeyOn(); }, true);
   document.addEventListener('keydown', (e) => {
     if (!melMode || !cur || $('#p-songs').hidden || stab !== 'b' || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    if (Date.now() > melKeyUntil) return;   // 한동안 악보를 만진 적이 없으면 키는 평소처럼 (스크롤 등) 동작
     const k = /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : e.key, DK = { a: 1, s: 2, d: 4, f: 8, g: 16 }; let used = true;
     if (DK[k] && !e.shiftKey) melSetDur(DK[k], false);
     else if (k === '.') melSetDur(undefined, !tdot);
