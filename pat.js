@@ -47,7 +47,7 @@
   const EXAMPLE = { name: 'Am (예시)', frets: ['x', 0, 2, 2, 1, 0], base: 1, barre: null };
   function sounding(f) { const o = []; f.frets.forEach((_, i) => { if (typeof G.effFret(f, i) === 'number') o.push(i); }); return o; }
   function stepNotes(s, f) {
-    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t }));   // 직접 입력한 마디
+    if (s.fr) return s.fr.map((x) => ({ str: x.str, fret: x.fret, t: x.t, bn: x.bn, br: x.br }));   // 직접 입력한 마디
     const snd = sounding(f);
     if (s.k === 'r' || !snd.length) return [];
     const fr = (i) => G.effFret(f, i);
@@ -146,9 +146,15 @@
             const xa = it.x + 7, xb = nx ? x2 - 7 : it.x + 20;
             svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + 4 : y - 4, y2: nt.t === '/' ? y - 4 : y + 4, 'stroke-width': 1.3 }));
           } else if (nt.t === 'b') {
-            const x = it.x + 7;
+            const x = it.x + 7, lab = { '1': 'full', '1 1/2': '1 1/2' }[nt.bn || '1/2'] || nt.bn;
             svg.append(el('path', { class: 'ln', d: `M${x} ${y + 3} q9 0 9 -10`, fill: 'none', 'stroke-width': 1.3 }));
             svg.append(el('path', { class: 'dot', d: `M${x + 9} ${y - 11} l-3 5 l6 0 z` }));
+            svg.append(el('text', { x: x + 9, y: y - 15, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700 }, lab));
+            if (nt.br) {   // 릴리즈: 올린 자리에서 다음 음으로 내려오는 화살표
+              const xe = nx ? x2 - 6 : x + 24;
+              svg.append(el('path', { class: 'ln', d: `M${x + 11} ${y - 12} C${x + 11 + (xe - x) * 0.45} ${y - 19} ${xe} ${y - 22} ${xe} ${y - 5}`, fill: 'none', 'stroke-width': 1.3 }));
+              svg.append(el('path', { class: 'dot', d: `M${xe} ${y - 2} l-3 -5 l6 0 z` }));
+            }
           } else if (nt.t === '~') {
             let d = `M${it.x + 7} ${y}`; for (let q = 0; q < 4; q++) d += ` q2.5 ${q % 2 ? 3 : -3} 5 0`;
             svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 }));

@@ -409,7 +409,7 @@
       const nx = i + 1 < cols.length ? cols[i + 1] : len, gap = Math.max(1, nx - c); let cs = F.cells.filter((z) => z.c === c), dm = Math.max(...cs.map((z) => z.d || 0)), d = dm ? Math.min(dm, gap) : gap;
       if (cs.every((z) => z.f === 'r')) { steps.push({ u: d, du: dm || undefined, k: 'r', rows: [] }); if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true }); return; }   // 쉼표 칸
       cs = cs.filter((z) => z.f !== 'r');
-      steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '' })), pm: (F.pm || []).includes(c) });
+      steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '', bn: z.bn, br: z.br })), pm: (F.pm || []).includes(c) });
       if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [], hide: true });   // 빈 자리는 쉼표로 그리지 않음 (박 위치만 유지)
     });
     return { id: 'free', name: '직접 입력', ts, steps };
@@ -632,7 +632,15 @@
       return tredraw();
     }
     if (!z) return G.toast('먼저 숫자를 넣어 주세요');
-    const F = tfree(i); z = tcell(i, c, s); z.t = z.t === t ? '' : t; tredraw();
+    const F = tfree(i); z = tcell(i, c, s);
+    if (t === 'b') { if (z.t === 'b' && (z.bn || '1') === bnAmt && !!z.br === bnRel) { z.t = ''; delete z.bn; delete z.br; } else { z.t = 'b'; z.bn = bnAmt; if (bnRel) z.br = 1; else delete z.br; } return tredraw(); }
+    z.t = z.t === t ? '' : t; delete z.bn; delete z.br; tredraw();
+  }
+  function bendOpt(amt, rel) {   // 벤딩 폭·릴리즈 선택: 고른 음이 벤딩이면 바로 바꿔요
+    if (amt !== undefined) bnAmt = amt; if (rel !== undefined) bnRel = rel; ttool = 'b';
+    const z = tcur && tcell(tcur.i, tcur.c, tcur.s);
+    if (z && z.t === 'b') { z.bn = bnAmt; if (bnRel) z.br = 1; else delete z.br; return tredraw(); }
+    syncTools();
   }
   function tSetDur(d, dot) {
       if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
@@ -653,7 +661,10 @@
     if (dc) { c += dc; while (c < 0 && i > 0) { i--; c += barLen(cur.bars[i]); } while (i < cur.bars.length - 1 && c >= barLen(cur.bars[i])) { c -= barLen(cur.bars[i]); i++; } c = Math.max(0, Math.min(barLen(cur.bars[i]) - 1, c)); }
     s = Math.max(0, Math.min(5, s + ds)); tsel(i, c, s);
   }
+  let bnAmt = '1/2', bnRel = false;
   function syncTools() {
+    document.querySelectorAll('#tabtools [data-bn]').forEach((b) => b.classList.toggle('on', b.dataset.bn === bnAmt));
+    const br = document.querySelector('#tabtools [data-brel]'); if (br) br.classList.toggle('on', bnRel);
     document.querySelectorAll('#tabtools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === ttool));
     updateWarn();
     document.querySelectorAll('#tabtools [data-dur]').forEach((b) => b.classList.toggle('on', Number(b.dataset.dur) === tdur));
@@ -677,6 +688,9 @@
       const e = mk('button', 'durb'); e.append(G.durIcon(v), mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v;
       e.title = `음표 길이 ${t} — 단축키 ${kk} (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)`; e.onclick = () => setDur(v); box.append(e); });
     const dd = mk('button', 'durb'); dd.append(mk('span', 'dl', '점음표'), mk('kbd', '', '.')); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => setDur(undefined, !tdot); box.append(dd);
+    box.append(mk('span', 'tdl', '벤딩 폭'));
+    [['1/4', '1/4'], ['1/2', '1/2'], ['1', '1 (full)'], ['1 1/2', '1½'], ['2', '2']].forEach(([v, t]) => { const e = mk('button', 'durb', t); e.dataset.bn = v; e.title = `벤딩 ${t}음 — 고른 음이 벤딩이면 바로 바뀌고, 아니면 다음에 벤딩을 넣을 때 이 폭으로 들어가요`; e.onclick = () => bendOpt(v); box.append(e); });
+    const rl = mk('button', 'durb', '↩ 릴리즈'); rl.dataset.brel = '1'; rl.title = '올렸다가 다음 음으로 내려오는 화살표(벤드 앤 릴리즈)'; rl.onclick = () => bendOpt(undefined, !bnRel); box.append(rl);
     const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tDurEff(), 0); }; pad.append(e); } box.append(pad);
     const pl = mk('button', '', '▶ 재생'); pl.dataset.play = 'tab'; pl.title = '선택한 칸의 마디부터 재생'; pl.onclick = () => startPlay('#bprev', tcur.i); box.append(pl);
     const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
