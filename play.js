@@ -17,11 +17,18 @@
     } catch (e) { silent = { play() { return Promise.resolve(); }, pause() {} }; }
     return silent;
   }
+  let softClip = null, act = 0;   // act: 지금 울리고 있는 음(소리 발생기) 수
+  function buildMaster() {   // 마스터: 볼륨 → 컴프레서(겹침 눌러줌) → 소프트 클리퍼(마지막 안전장치, 찢어지는 소리 방지) → 스피커
+    master = ctx.createGain(); master.gain.value = 0.6;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.2;
+    if (!softClip) { softClip = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = (i / 512 - 1) * 1.2; softClip[i] = Math.tanh(x) / 1.2; } }
+    const ws = ctx.createWaveShaper(); ws.curve = softClip;
+    master.connect(comp); comp.connect(ws); ws.connect(ctx.destination);
+  }
   function ensure() {
     if (!ctx) {
       const C = window.AudioContext || window.webkitAudioContext; ctx = new C();
-      master = ctx.createGain(); master.gain.value = 0.9;
-      const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+      buildMaster();
     }
     if (ctx.state !== 'running') ctx.resume();
     try { const p = silentAudio().play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
@@ -36,6 +43,8 @@
     pre.connect(ws); ws.connect(cab); cab.connect(out); out.connect(master); bus = pre; return bus;
   }
   function pluck(ev, when, lvl) {
+    if (!isFinite(ev.m) || !isFinite(when)) return;   // 잘못된 음 하나 때문에 재생이 끊기지 않게
+    if (act > 70 && !ev.lead) return;   // 소리가 너무 많이 겹치면 새 음을 건너뜀 (지지직거림 방지)
     const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = G.tone === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o1.type = dist ? 'sawtooth' : 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = dist ? f * 1.006 : f; g2.gain.value = ev.x ? 0.05 : dist ? 0.5 : bass ? 0.45 : 0.22; lp.type = 'lowpass';
@@ -43,7 +52,7 @@
     lp.connect(g); g.connect(dist ? getBus() : master);   // 디스토션은 모든 음을 하나의 앰프(공용 왜곡 장치)로 모아서 찌그러뜨림 → 소리가 겹쳐도 찢어지지 않음
     const pv = ev.p !== undefined && vols[ev.p] !== undefined ? vols[ev.p] : 1;
     const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * pv * (bass ? 1.5 : 1);
-    const ring = ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(dist ? 1.8 : 2.2, ev.d + 0.3) : Math.min(dist ? 2 : 3.6, Math.max(ev.d, 0.9));
+    const ring = (ev.x || ev.pm ? 1 : 0.65) * (ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(dist ? 1.8 : 2.2, ev.d + 0.3) : Math.min(dist ? 2 : 3.6, Math.max(ev.d, 0.9)));   // 울림은 안 들리게 되는 지점에서 끝냄 (동시에 울리는 음 수 줄임)
     if (dist) { lp.frequency.setValueAtTime(Math.min(6000, f * 10), when); lp.frequency.exponentialRampToValueAtTime(Math.max(700, f * 2), when + 0.5); }
     else if (bass) { lp.frequency.setValueAtTime(Math.max(900, f * 9), when); lp.frequency.exponentialRampToValueAtTime(Math.max(420, f * 3), when + 0.35); }   // 베이스: 작은 스피커에서도 들리게 배음을 살림
     else { lp.frequency.setValueAtTime(Math.min(9000, f * (ev.soft ? 4 : ev.x ? 1.2 : 8)), when); lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.4), when + 0.45); }
@@ -58,6 +67,7 @@
       const l = ctx.createOscillator(), lg = ctx.createGain(), ts = when + Math.min(0.1, ev.d * 0.25); l.frequency.value = 5.8; lg.gain.setValueAtTime(0, when); lg.gain.setValueAtTime(0, ts); lg.gain.linearRampToValueAtTime(55, ts + 0.18); l.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);   // 비브라토: 약 ±55센트, 서서히 커짐
       l.start(when); l.stop(when + ring + 0.05);
     }
+    act += 2; o1.onended = () => { act = Math.max(0, act - 2); };
     o1.start(when); o2.start(when); o1.stop(when + ring + 0.05); o2.stop(when + ring + 0.05);
   }
   function click(when, acc) {
@@ -69,7 +79,7 @@
     if (timer) { clearInterval(timer); timer = null; }
     const s = st; st = null; lastEnded = !!(s && s.ended);
     if (silent && silent.pause) { try { silent.pause(); } catch (e) { /* noop */ } }
-    bus = null; if (ctx && master) { const old = master; master = ctx.createGain(); master.gain.value = 0.9; const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
+    bus = null; if (ctx && master) { const old = master; buildMaster(); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
     if (s && s.onEnd) s.onEnd();
   }
   // data = { evs:[{t,m,d,...}], bars:[초], beats:[{t,acc}], total } / o = { from: 시작 마디, rate, metro, onBar, onEnd }
