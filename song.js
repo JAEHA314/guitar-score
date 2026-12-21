@@ -576,7 +576,7 @@
     syncPlayBtns(true);
     const fb = Math.min(from || 0, cur.bars.length - 1), tsn = G.TS[barTs(cur.bars[fb])] || G.TS['4/4'], per = Math.max(1, Math.round((G.TS[/^pk/.test(barTs(cur.bars[fb])) ? barTs(cur.bars[Math.min(fb + 1, cur.bars.length - 1)]) : barTs(cur.bars[fb])] || tsn).len / 4));
     const rz = resume && resume.target === target && resume.bar === fb ? resume : null; resume = null;
-    G.player.play(d, { fromT: rz ? rz.t : undefined, count: rz ? 0 : countBars * per, accEvery: per, beatSec: 60 / (cur.tempo > 0 ? cur.tempo : 100), from: fb, rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { if (G.player.endedNaturally()) resume = null; syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
+    G.player.play(d, { fromT: rz ? rz.t : undefined, count: (rz || target === '#bprev') ? 0 : countBars * per, accEvery: per, beatSec: 60 / (cur.tempo > 0 ? cur.tempo : 100), from: fb, rate: playRate, metro: target === '#bprev' ? false : metroOn, onBar: (i) => markBar(i), onEnd: () => { if (G.player.endedNaturally()) resume = null; syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
   }
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
