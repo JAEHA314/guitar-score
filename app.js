@@ -220,7 +220,7 @@
     $('#name').style.top = (12 / H) * 100 + '%';
     const b = $('#base'); b.style.left = ((X0 - 8) / VBW) * 100 + '%'; b.style.top = ((Y0 + DY / 2) / H) * 100 + '%';
   }
-  function openEd() { const sb = $('#srcbar'); $('#msrc').textContent = sb && !sb.hidden ? $('#srctxt').textContent : ''; $('#cmodal').hidden = false; $('#cmodal').scrollTop = 0; document.body.style.overflow = 'hidden'; }
+  function openEd() { const sb = $('#srcbar'); $('#msrc').textContent = sb && !sb.hidden ? $('#srctxt').textContent : ''; $('#cmodal').hidden = false; $('#cmodal').scrollTop = 0; if (!matchMedia('(min-width:1000px)').matches) document.body.style.overflow = 'hidden'; }
   function closeEd() { $('#cmodal').hidden = true; document.body.style.overflow = ''; }
   $('#cnew').onclick = () => { cur = blank(); sync(); openEd(); };
   $('#mclose').onclick = closeEd;
@@ -284,7 +284,7 @@
     const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
     $('#count').textContent = lib.length ? `(${names.length}개 코드 · 폼 ${items.length}개)` : '';
     const box = $('#list'), panel = $('#lpanel'); panel.replaceChildren();
-    if (!items.length) { box.innerHTML = `<span class="empty">${lib.length ? '검색 결과가 없어요.' : '아직 없어요. 오른쪽 위 “＋ 만들기”로 만들어 보세요.'}</span>`; return; }
+    if (!items.length) { box.innerHTML = `<span class="empty">${lib.length ? '검색 결과가 없어요.' : '아직 없어요. 오른쪽 위 “＋”로 만들어 보세요.'}</span>`; return; }
     if (!byName.has(openName)) openName = null;
     const sorted = (k) => byName.get(k).map((f, i) => [f, rank(f, lib.indexOf(f))]).sort((p, q) => p[1] - q[1]).map((p) => p[0]);
     const cards = names.map((k) => {
@@ -392,7 +392,7 @@
     lib = lib.filter((f) => f.id !== cur.id); persist(lib); cur = blank(); sync(); closeEd(); toast('삭제했습니다');
   };
   const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches);
-  const themeBtn = () => { $('#theme').textContent = isDark() ? '☀︎ 흰색으로' : '☾ 검은색으로'; };
+  const themeBtn = () => { const d = isDark(); $('#theme').textContent = d ? '☀︎' : '☾'; $('#theme').title = d ? '흰색 화면으로 바꾸기' : '검은색 화면으로 바꾸기'; $('#theme').setAttribute('aria-label', $('#theme').title); };
   $('#theme').onclick = () => {
     const t = isDark() ? 'light' : 'dark';
     document.documentElement.dataset.theme = t;

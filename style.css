@@ -407,3 +407,64 @@ body.chhl svg .chn{fill:#111!important}
 .pbd{font-style:normal;font-weight:800;font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;border:1px solid var(--line,#555);color:var(--mut)}
 
 .melhit{-webkit-user-select:none;user-select:none}
+
+/* ===== Figma 디자인 반영: 헤더 · 코드 · 코드 만들기 · 동기화 · 곡 목록 · 곡 보기 ===== */
+header{align-items:center;gap:12px;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px;padding-left:calc(32px + env(safe-area-inset-left));padding-right:calc(32px + env(safe-area-inset-right))}
+h1{font-size:22px;line-height:1.2}
+#tabs{padding:4px;border:1px solid var(--line)}
+#tabs button{padding:6px 16px;font-size:14px;font-weight:500}
+.syncbtn,#theme{height:36px;padding:0 15px;border-radius:999px;font-size:14px;line-height:1}
+#theme{width:46px;padding:0;margin-left:0;font-size:17px}
+@media (max-width:520px){header{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right));gap:8px}.syncbtn{padding:0 14px!important}#theme{padding:0!important}}
+
+#p-chords,#p-slist,#p-sview{max-width:none;padding:20px 32px}
+@media(max-width:760px){#p-chords,#p-slist,#p-sview{padding:12px}}
+#p-chords .lib,#p-slist section,#p-sview section{background:var(--sub);padding:24px}
+@media(max-width:760px){#p-chords .lib,#p-slist section,#p-sview section{padding:16px}}
+#p-chords .lib{max-width:none}
+#p-chords h2,#p-slist h2{font-size:20px;line-height:1.2}
+#count{display:none}
+#p-chords .lib>.row:first-child,#p-slist section>.row:first-child{margin-bottom:16px}
+#p-chords .search,#p-slist .search{border-radius:12px;padding:12px 14px;margin-bottom:12px}
+#p-chords .cardc,#p-slist .songcard{background:var(--bg)}
+.songlist{grid-template-columns:repeat(auto-fill,minmax(170px,210px))}
+.songcard b{font-size:18px}
+
+/* 둥근 버튼 */
+#p-chords .lib>.row>button,#p-slist section>.row>button,#p-sview .vtop>button,#cmodal .mhead button,#cmodal .btns button,.syncbox button,#vmet,#vrate,#p-sview [data-count]{border-radius:999px;padding:10px 16px;min-height:44px}
+#vrate,#p-sview [data-count]{padding:0 14px;height:44px}
+.iconbtn{width:44px;height:44px;min-height:44px!important;padding:0!important;border-radius:50%!important;display:inline-grid;place-items:center;font-size:20px;line-height:1;flex:none}
+.vtop{gap:8px}.vtop #vprint{margin-left:auto}
+.mkbar{display:contents}
+.mkchip{height:30px;padding:0 12px}
+.mkchip.on{outline:2px solid var(--ink)}
+.mkbar .mkchip:last-child{border-color:var(--danger);color:var(--danger)}
+#vstk{background:var(--sub)}
+.vstk .vctl{gap:8px}
+.vfind{margin-left:0}.vfind input{height:44px;width:170px;padding:0 14px;border-radius:999px}
+.vfind .vfgo{width:44px;height:44px;padding:0;border-radius:50%;font-size:22px;line-height:1}
+.pchip.pl{width:30px;height:30px;padding:0;border-radius:50%;font-size:15px;display:inline-grid;place-items:center}
+@media print{#p-sview section{background:none;padding:0}}
+
+/* 코드 만들기: 넓은 화면에서는 오른쪽 패널로 */
+@media (min-width:1000px){
+  #p-chords:has(#cmodal:not([hidden])){grid-template-columns:minmax(0,1fr) 430px;align-items:start}
+  #cmodal.mdl{position:static;z-index:auto;overflow:visible;background:var(--sub);border:1px solid var(--line);border-radius:14px;padding:24px}
+  #cmodal .mdl-in{max-width:none;padding-bottom:0}
+}
+#cmodal .mhead{margin-bottom:12px}#cmodal .mhead h2{font-size:20px}
+#cmodal .opts{justify-content:center}
+#cmodal .btns{justify-content:center}
+details.notation{margin:0 0 8px;font-size:13px;color:var(--mut);text-align:center}
+details.notation summary{cursor:pointer}
+
+/* 동기화 창 */
+.syncm{background:rgba(0,0,0,.6)}
+.syncbox{background:var(--sub);max-width:480px;padding:20px;gap:12px}
+.syncbox>b{font-size:20px}
+.syncbox label{color:var(--ink)}
+.syncbox input{height:44px;padding:0 14px;border-radius:12px;background:var(--sub)}
+.syncfoot{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.syncfoot .hint{margin:8px 0 0;flex:1;min-width:120px}
+.syncact{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.synchelp summary{cursor:pointer;color:var(--mut);font-size:13px}

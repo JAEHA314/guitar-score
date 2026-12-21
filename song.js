@@ -539,18 +539,18 @@
   const applyHl = () => { document.body.classList.toggle('chhl', chhl); const b = $('#vchl'); if (b) b.classList.toggle('on', chhl); };
   applyHl();
   (function () {
-    const row = $('#vtab') && $('#vtab').parentElement; if (!row) return;
+    const row = $('#vprint') && $('#vprint').parentElement; if (!row) return;
     const hb = mk('button', '', '코드 강조'); hb.id = 'vchl'; hb.title = '코드 이름을 노란 형광으로 강조 (껐다 켰다)'; hb.onclick = () => { chhl = !chhl; LSS('gs.chhl', chhl); applyHl(); }; 
-    const mb = mk('button', '', '✏ 표시'); mb.id = 'vmk'; mb.title = '자주 틀리는 마디에 형광펜·빨간펜 표시'; 
-    $('#vtab').before(hb, mb); applyHl();
-    const bar = mk('div', 'mkbar noprint'); bar.hidden = true; bar.append(mk('span', 'tdl', '표시할 마디를 눌러요'));
-    const tools = [['y', '노랑', 'mk-y'], ['g', '초록', 'mk-g'], ['p', '분홍', 'mk-p'], ['r', '빨간펜', 'mk-r'], ['x', '지우개', 'mk-x']], chips = {};
+    const mb = mk('button', '', '하이라이트'); mb.id = 'vmk'; mb.title = '자주 틀리는 마디에 형광펜 표시'; 
+    $('#vprint').before(hb, mb); applyHl();
+    const bar = mk('div', 'mkbar noprint'); bar.hidden = true;
+    const tools = [['y', '노랑', 'mk-y'], ['p', '분홍', 'mk-p'], ['x', '지우개', 'mk-x']], chips = {};
     const hl = () => Object.entries(chips).forEach(([k, c]) => c.classList.toggle('on', mkTool === k));
     tools.forEach(([k, l, cl]) => { const c = mk('button', 'mkchip ' + cl, l); c.onclick = () => { mkTool = mkTool === k ? null : k; hl(); }; chips[k] = c; bar.append(c); });
-    const sh = mk('button', 'mkchip', ''); const shT = () => { sh.textContent = G.hideMk ? '표시 보이기' : '표시 숨기기'; };
+    const sh = mk('button', 'mkchip', ''); const shT = () => { sh.textContent = G.hideMk ? '보이기' : '숨기기'; };
     sh.onclick = () => { G.hideMk = !G.hideMk; LSS('gs.mkshow', !G.hideMk); shT(); drawPrev('#vprev'); if (!$('#p-songs').hidden) drawPrev('#bprev', true); }; shT(); bar.append(sh);
     const cl = mk('button', 'mkchip', '모두 지우기'); cl.onclick = () => { if (!cur.bars.some((b) => b.mk)) return; if (!window.confirm('이 곡의 모든 표시를 지울까요?')) return; cur.bars.forEach((b) => { delete b.mk; }); persist(); drawPrev('#vprev'); }; bar.append(cl);
-    $('#vstk').prepend(bar);
+    mb.after(bar);
     mb.onclick = () => { mkOn = !mkOn; bar.hidden = !mkOn; mb.classList.toggle('on', mkOn); if (!mkOn) { mkTool = null; hl(); } else if (!mkTool) { mkTool = 'y'; hl(); } };
     $('#vprev').addEventListener('click', (e) => {   // 표시 모드: 마디를 누르면 표시가 칠해짐 (재생 시작 마디 선택보다 먼저 가로챔)
       if (!mkOn || !mkTool) return; const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w) return;
@@ -565,7 +565,7 @@
   const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || 'ac'; document.querySelectorAll('[data-tone]').forEach((x) => { x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
   let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
   const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
-  function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
+  function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = b.id === 'vplay' ? (on ? '■' : '▶') : (on ? '■ 정지' : '▶ 재생'); if (b.id === 'vplay') { b.title = on ? '정지' : '재생'; b.setAttribute('aria-label', b.title); } b.classList.toggle('on', on); }); }
   function stopPlay() { if (G.player) G.player.stop(); }
   function startPlay(target, from) {
     if (!cur || !cur.bars.length) return G.toast('재생할 마디가 없어요');
@@ -1106,10 +1106,10 @@
   }
   function mkFind(box) {
     const d = mk('div', 'vfind noprint'), inp = mk('input'), msg = mk('span', 'hint');
-    inp.type = 'search'; inp.placeholder = '마디 번호·가사 검색'; inp.enterKeyHint = 'search';
+    inp.type = 'search'; inp.placeholder = '마디·가사 검색'; inp.enterKeyHint = 'search';
     inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); goBar(box, inp.value, msg); } });
     inp.addEventListener('input', () => { msg.textContent = ''; findLast = { q: '', i: -1 }; });
-    const go = mk('button', 'vfgo', '🔍'); go.type = 'button'; go.title = '검색'; go.onclick = () => goBar(box, inp.value, msg);
+    const go = mk('button', 'vfgo', '⌕'); go.type = 'button'; go.title = '검색'; go.onclick = () => goBar(box, inp.value, msg);
     d.append(inp, go, msg); return d;
   }
   (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#stk'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
@@ -1326,7 +1326,7 @@
       if (!edit && ps.length < 2) { box.hidden = true; return; } box.hidden = false;
       if (!edit) {
         const vs = visIds(), pls = playIds();
-        box.append(mk('span', 'tdl', '볼 악보 · ♪ 재생'));
+        void 0;
         ps.forEach((p) => {
           const g = mk('span', 'pgrp'), v = mk('button', 'pchip' + (vs.includes(p.id) ? ' on' : ''), p.name); v.title = '눌러서 보이기/숨기기 (여러 개 겹쳐 볼 수 있어요)'; v.onclick = () => setVisP('v', p.id);
           const pl = mk('button', 'pchip pl' + (pls.includes(p.id) ? ' on' : ''), '♪'); pl.title = '재생할 때 이 악보도 같이 연주'; pl.onclick = () => setVisP('p', p.id); pl.title = '눌러서 재생에 넣기/빼기 · 길게 누르면 볼륨 조절'; pl.style.cssText += ';-webkit-touch-callout:none;user-select:none;-webkit-user-select:none'; longPress(pl, () => openVol(p, pl)); g.append(v, pl); box.append(g);
@@ -1499,7 +1499,7 @@
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
-    $('#slcount').textContent = songs.length ? `(${songs.length})` : '';
+    $('#slcount').textContent = `(${songs.length})`;
     const items = songs.filter((s) => G.matchQ(lq, `${s.title} ${s.artist}`)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const box = $('#sllist'); box.replaceChildren();
     if (!items.length) { box.append(mk('span', 'empty', songs.length ? '검색 결과가 없어요.' : '아직 곡이 없어요. “＋ 새 곡”으로 시작해 보세요.')); return; }
