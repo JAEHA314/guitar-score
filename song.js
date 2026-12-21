@@ -1166,7 +1166,7 @@
     }).catch((e) => G.toast('불러오지 못했어요: ' + e.message));
   }
   function applyPartSrc(sv, how) {
-    ensureParts(); leaveModes(); ensureIds();
+    ensureParts(); leaveModes(); ensureIds(); const blank = !cur.bars.length;
     while (cur.bars.length < sv.idx.length && cur.bars.length < 400) cur.bars.push({ id: uid() + Math.random().toString(36).slice(2, 5), chord: cur.bars.length ? cur.bars[cur.bars.length - 1].chord : null, pat: null });
     const empty = (b) => ({ free: { ts: barTs(b), cells: [], pm: [] } });
     if (how === 'new') {
@@ -1175,6 +1175,8 @@
     } else {
       cur.bars.forEach((b, i) => { PF.forEach((k) => { delete b[k]; }); Object.assign(b, clone(sv.idx[i] || empty(b))); delete b.ly; });
     }
+    if (sv.chords) cur.bars.forEach((b, i) => { const nm = sv.chords[i]; if (!nm || (b.chord && !blank)) return; if (!cur.cset) cur.cset = []; let s = cur.cset.find((c) => c.name === nm); if (!s) { s = { id: 'c' + (cur.cset.length + 1) + Math.random().toString(36).slice(2, 5), name: nm, form: null }; cur.cset.push(s); } b.chord = s.id; });
+    if (blank) { if (sv.key && !cur.key) cur.key = sv.key; if (sv.tempo > 0) cur.tempo = sv.tempo; }
     cur.bars.forEach((b, i) => { const o = sv.idx[i]; if (o && o.ly && !(b.ly && b.ly.some(Boolean))) b.ly = clone(o.ly); });
     mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel(); G.toast('파트를 불러왔어요');
   }
@@ -1294,7 +1296,7 @@
   }
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
-  const syncVmel = () => { { const b1 = $('#v1line'); if (b1) { b1.hidden = !(tabless() || (vmelOn && hasMel())); b1.classList.toggle('on', mel1On); } } $('#vref').hidden = !(cur && cur.refs && cur.refs.length); const m = hasMel() && !tabless(); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = !m; }); $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
+  const syncVmel = () => { { const b1 = $('#v1line'); if (b1) { b1.hidden = !(tabless() || (vmelOn && hasMel())); b1.classList.toggle('on', mel1On); } } $('#vref').hidden = !(cur && cur.refs && cur.refs.length); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = true; }); vmelOn = false; vtabOn = true; $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
   const setVis = (k, v) => { if (k === 'tab') vtabOn = v; else vmelOn = v; if (!vtabOn && !vmelOn) { if (k === 'tab') vmelOn = true; else vtabOn = true; } try { localStorage.setItem('gs.vtabon', vtabOn ? '1' : '0'); localStorage.setItem('gs.vmelon3', vmelOn ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#v1line').onclick = () => { mel1On = !mel1On; try { localStorage.setItem('gs.mel1', mel1On ? '1' : '0'); } catch (e) { /* noop */ } syncVmel(); drawPrev('#vprev'); };
   $('#vtabon').onclick = () => setVis('tab', !vtabOn); $('#vmelon').onclick = () => setVis('mel', !vmelOn);

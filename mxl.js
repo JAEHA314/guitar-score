@@ -143,7 +143,7 @@
       const info = G.midiInfo(await file.arrayBuffer()); if (!info.cand.length) throw new Error('악기 음표가 없는 파일이에요');
       return info.cand.map((c) => ({ name: c.t.name, kind: 'keys', idx: G.midiToSong(info, c.t, '').bars.map((b) => ({ free: b.free, mel: b.mel })) }));
     }
-    const s = convert(await readXml(file), ''); return s.parts.map((p) => ({ name: p.name, kind: p.kind, idx: p.idx }));
+    const s = convert(await readXml(file), ''), nm = (id) => { const c = s.cset.find((x) => x.id === id); return c ? c.name : null; }; return s.parts.map((p) => ({ name: p.name, kind: p.kind, idx: p.idx, chords: s.bars.map((b) => nm(b.chord)), key: s.key, tempo: s.tempo }));
   };
   G.importXml = async (file) => {
     try {
