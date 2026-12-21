@@ -108,17 +108,42 @@
     };
     let dragNm = null;
     const dragify = (el, nm) => {   // 끌어서 코드 순서 바꾸기 (이름이 같은 코드는 함께 이동)
-      el.draggable = true; el.classList.add('slitem');
+      el.draggable = true; el.classList.add('slitem'); el.dataset.nm = nm;
       el.ondragstart = (e) => { dragNm = nm; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', nm); } catch (x) { /* noop */ } setTimeout(() => el.classList.add('drag'), 0); };
       el.ondragend = () => { dragNm = null; grid.querySelectorAll('.slitem').forEach((x) => x.classList.remove('drag', 'drop-l', 'drop-r')); };
       el.ondragover = (e) => { if (dragNm === null || dragNm === nm) return; e.preventDefault(); const r = el.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; el.classList.toggle('drop-l', left); el.classList.toggle('drop-r', !left); };
       el.ondragleave = () => el.classList.remove('drop-l', 'drop-r');
-      el.ondrop = (e) => {
-        if (dragNm === null || dragNm === nm) return; e.preventDefault();
-        const r = el.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2, from = dragNm; dragNm = null;
-        const names = [...new Set(cur.cset.map((x) => x.name))].filter((x) => x !== from); names.splice(names.indexOf(nm) + (left ? 0 : 1), 0, from);
+      const moveTo = (from, left, tn) => {
+        const names = [...new Set(cur.cset.map((x) => x.name))].filter((x) => x !== from); names.splice(names.indexOf(tn || nm) + (left ? 0 : 1), 0, from);
         cur.cset = names.flatMap((n) => cur.cset.filter((x) => x.name === n)); render(false);
       };
+      el.ondrop = (e) => {
+        if (dragNm === null || dragNm === nm) return; e.preventDefault();
+        const r = el.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2, from = dragNm; dragNm = null; moveTo(from, left);
+      };
+      // 손가락(아이패드·아이폰): 길게 누른 뒤 끌기
+      let timer = null, on = false, sx = 0, sy = 0, tgt = null, tleft = true;
+      const clear = () => { grid.querySelectorAll('.slitem').forEach((x) => x.classList.remove('drag', 'drop-l', 'drop-r')); };
+      const finish = () => { clearTimeout(timer); timer = null; el.draggable = true; el.classList.remove('drag'); };
+      el.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return; el.draggable = false; on = false; tgt = null; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        timer = setTimeout(() => { on = true; el.classList.add('drag'); if (navigator.vibrate) navigator.vibrate(8); }, 280);
+      }, { passive: true });
+      el.addEventListener('touchmove', (e) => {
+        const t = e.touches[0];
+        if (!on) { if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) finish(); return; }
+        e.preventDefault();
+        const u = document.elementFromPoint(t.clientX, t.clientY), it = u && u.closest ? u.closest('.slitem') : null;
+        clear(); el.classList.add('drag'); tgt = null;
+        if (it && it !== el && grid.contains(it)) { const r = it.getBoundingClientRect(); tleft = t.clientX < r.left + r.width / 2; it.classList.add(tleft ? 'drop-l' : 'drop-r'); tgt = it; }
+      }, { passive: false });
+      const end = (e) => {
+        const was = on, to = tgt; on = false; tgt = null; finish(); clear();
+        if (was) { el._noClick = true; setTimeout(() => { el._noClick = false; }, 400); if (e.type === 'touchend' && to && to.dataset.nm) { moveTo(nm, tleft, to.dataset.nm); } }
+      };
+      el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+      el.addEventListener('click', (e) => { if (el._noClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+      el.addEventListener('contextmenu', (e) => { if (timer || on) e.preventDefault(); });
     };
     [...new Set(cur.cset.map((s) => s.name))].forEach((nm) => {   // 이름이 같은 코드는 한 카드로 묶어서 보여줌
       const grp = cur.cset.filter((s) => s.name === nm);

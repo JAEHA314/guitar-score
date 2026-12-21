@@ -340,3 +340,4 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .slitem.drag{opacity:.35}
 .slitem.drop-l{box-shadow:-4px 0 0 0 var(--accent)}
 .slitem.drop-r{box-shadow:4px 0 0 0 var(--accent)}
+.slitem{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
