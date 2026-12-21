@@ -341,11 +341,12 @@
   /* ---------- 화면: 탭 전환 ---------- */
   const show = (p) => {
     if (G.closeEd) G.closeEd();
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'songs' || p === 'sview' ? 'slist' : p)));
-    ['chords', 'pats', 'songs', 'slist', 'sview'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'sview' && G.fromSet && G.fromSet() ? 'setlist' : p === 'songs' || p === 'sview' ? 'slist' : p)));
+    ['chords', 'pats', 'songs', 'slist', 'setlist', 'sview'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
     if (p === 'pats') { fillChords(); draw(); }
     if (p === 'slist') { G.fromSong = null; if (G.onList) G.onList(); }
+    if (p === 'setlist') { G.fromSong = null; if (G.onSetlist) G.onSetlist(); }
     if (p === 'sview') { G.fromSong = null; if (G.onView) G.onView(); }
     if (p === 'songs') { G.fromSong = null; if (G.onSongs) G.onSongs(); }
     const sb = $('#srcbar');

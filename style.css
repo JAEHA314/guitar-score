@@ -589,3 +589,13 @@ body.vfull #p-sview>section{height:100%;box-sizing:border-box;display:flex;flex-
 body.vfull #p-sview>section>*{flex:none}
 body.vfull #p-sview>section>.zwrap,body.vfull #p-sview>section>#vprev{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 body.vfull #p-sview>section>#vfbar{position:fixed}
+
+/* 셋리스트 */
+.stlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.strow{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line,#2a2a2d);border-radius:14px;background:var(--card,#141415);color:inherit;text-align:left}
+.strow .stn{font-style:normal;width:24px;text-align:center;opacity:.7}
+.strow .stt{flex:1;display:flex;flex-direction:column;align-items:flex-start;background:none;border:0;padding:4px 0;color:inherit;min-width:0}
+.strow .stt .sa{font-size:12px;opacity:.65}
+.strow .sti{min-width:36px;height:36px;padding:0}
+.strow.stpick.on{background:var(--ink);color:var(--bg)}
+#stpick{margin-top:10px}

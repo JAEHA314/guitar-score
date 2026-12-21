@@ -1273,7 +1273,8 @@
   function render0(redrawTop) {
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cntBars()}마디` : ''; drawParts(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
-  const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); { const em = $('#emode'); if (em) em.classList.remove('on'); } cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = 'b'; G.go('sview'); };
+  let vfFromSet = false, openFromSet = false;
+  const openSong = (s) => { if (!vfKeep) vfFromSet = openFromSet; openFromSet = false; try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); { const em = $('#emode'); if (em) em.classList.remove('on'); } cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = 'b'; G.go('sview'); };
 
   /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
   const PKINDS = [['guitar', 'Guitar'], ['vocal', 'Vocal'], ['bass', 'Bass'], ['drum', 'Drum'], ['keys', 'Keyboard']];
@@ -1450,7 +1451,7 @@
   $('#vref').onclick = showRef;
   $('#snew').onclick = () => { const s = newSong(); s.title = '새 곡'; songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'b'; G.go('songs'); };
   $('#sback').onclick = () => G.go('sview');
-  $('#vback').onclick = () => G.go('slist');
+  $('#vback').onclick = () => G.go(vfFromSet ? 'setlist' : 'slist');
   $('#vedit').onclick = () => G.go('songs');
   $('#vprint').onclick = () => window.print();
   let vcOpen = false;
@@ -1524,8 +1525,8 @@
   const vfSys = () => { const sc = vsc(); if (!sc) return []; const base = sc.getBoundingClientRect().top - sc.scrollTop; return [...$('#vprev').querySelectorAll('.sys')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top - base, bot: r.bottom - base }; }); };
   const vfInfo = () => { const sc = vsc(), pg = $('#vfpg'); if (!sc || !pg) return; const H = sc.clientHeight, sh = sc.scrollHeight, n = Math.max(1, Math.ceil(sh / Math.max(1, H * 0.92))), c = sh - H <= 4 ? 1 : Math.min(n, Math.round(sc.scrollTop / (sh - H) * (n - 1)) + 1); pg.textContent = `${c} / ${n}`; };
   const vfNeighbor = (d) => { const i = vfOrder.indexOf(cur && cur.id), s = songs.find((x) => x.id === vfOrder[i + d]); return s || null; };
-  const vfSyncBtns = () => { const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤로 보기' : '페이지로 넘기기'; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage; document.body.classList.toggle('vpage', vfPage && vfOn()); };
-  const vfGoSong = (d) => { const s = vfNeighbor(d); if (!s) { G.toast(d > 0 ? '마지막 곡이에요' : '첫 곡이에요'); return; } vfKeep = true; stopPlay(); openSong(s); G.toast((d > 0 ? '다음 곡: ' : '이전 곡: ') + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) sc.scrollTop = 0; vfSyncBtns(); vfInfo(); }, 80); };
+  const vfSyncBtns = () => { const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤로 보기' : '페이지로 넘기기'; $('#vfprev').hidden = $('#vfnext').hidden = !vfOrder.length; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage; document.body.classList.toggle('vpage', vfPage && vfOn()); };
+  const vfGoSong = (d) => { const s = vfNeighbor(d); if (!s) { if (vfOrder.length) G.toast(d > 0 ? '셋리스트의 마지막 곡이에요' : '셋리스트의 첫 곡이에요'); return; } vfKeep = true; stopPlay(); openSong(s); G.toast((d > 0 ? '다음 곡: ' : '이전 곡: ') + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) sc.scrollTop = 0; vfSyncBtns(); vfInfo(); }, 80); };
   const vfStep = (d) => {
     const sc = vsc(); if (!sc) return; const H = sc.clientHeight, st = sc.scrollTop, sys = vfSys();
     if (d > 0) { if (st + H >= sc.scrollHeight - 4) return vfGoSong(1); const nx = sys.find((x) => x.bot > st + H + 1); let t = nx ? nx.top - 10 : st + H * 0.9; if (t <= st + 1) t = st + H * 0.9; sc.scrollTo({ top: t }); }
@@ -1534,7 +1535,7 @@
   };
   const setVFull = (v) => {
     document.body.classList.toggle('vfull', v); const b = $('#vfbar'); if (b) b.hidden = !v;
-    if (v) { vfOrder = songs.slice().sort((a, b2) => (b2.ts || 0) - (a.ts || 0)).map((x) => x.id); }
+    if (v) { vfOrder = vfFromSet ? stIds() : []; }
     vfSyncBtns(); setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } vfInfo(); }, 60);
   };
   $('#vfull').onclick = () => setVFull(true); $('#vfullx').onclick = () => setVFull(false);
@@ -1574,6 +1575,42 @@
     });
   }
   G.onList = drawList;
+  /* ---------- 셋리스트 ---------- */
+  const stLoad = () => { try { const a = JSON.parse(localStorage.getItem('gs.setlist') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const stSave = (a) => { try { localStorage.setItem('gs.setlist', JSON.stringify(a)); } catch (e) { G.toast('저장하지 못했어요'); } };
+  function stIds() { return stLoad().filter((id) => songs.some((x) => x.id === id)); }
+  G.fromSet = () => vfFromSet;
+  let stq = '';
+  function drawSet() {
+    const ids = stIds(); if (ids.length !== stLoad().length) stSave(ids);
+    $('#stcount').textContent = `(${ids.length})`; $('#stfull').disabled = !ids.length;
+    const box = $('#stlist'); box.replaceChildren();
+    if (!ids.length) box.append(mk('span', 'empty', '아직 담은 곡이 없어요. “＋ 곡 담기”로 곡 목록의 곡을 넣어 보세요.'));
+    ids.forEach((id, i) => {
+      const s = songs.find((x) => x.id === id), r = mk('div', 'strow');
+      const n = mk('i', 'stn', String(i + 1)), t = mk('button', 'stt'); t.append(mk('b', '', s.title || '(제목 없음)'), mk('span', 'sa', s.artist || ''));
+      t.onclick = () => { openFromSet = true; openSong(s); };
+      const mv = (d) => { const a = stIds(), j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; stSave(a); drawSet(); };
+      const up = mk('button', 'sti', '▲'), dn = mk('button', 'sti', '▼'), rm = mk('button', 'sti', '✕');
+      up.disabled = i === 0; dn.disabled = i === ids.length - 1; up.title = '위로'; dn.title = '아래로'; rm.title = '셋리스트에서 빼기';
+      up.onclick = () => mv(-1); dn.onclick = () => mv(1); rm.onclick = () => { stSave(stIds().filter((x) => x !== id)); drawSet(); drawPick(); };
+      r.append(n, t, up, dn, rm); box.append(r);
+    });
+  }
+  function drawPick() {
+    const have = new Set(stIds()), box = $('#stpl'); box.replaceChildren();
+    const items = songs.filter((s) => G.matchQ(stq, `${s.title} ${s.artist}`)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    if (!items.length) { box.append(mk('span', 'empty', '곡이 없어요.')); return; }
+    items.forEach((s) => {
+      const r = mk('button', 'strow stpick' + (have.has(s.id) ? ' on' : '')); r.append(mk('i', 'stn', have.has(s.id) ? '✓' : '＋'), (() => { const t = mk('span', 'stt'); t.append(mk('b', '', s.title || '(제목 없음)'), mk('span', 'sa', s.artist || '')); return t; })());
+      r.onclick = () => { const a = stIds(); if (have.has(s.id)) stSave(a.filter((x) => x !== s.id)); else { a.push(s.id); stSave(a); } drawSet(); drawPick(); };
+      box.append(r);
+    });
+  }
+  $('#stadd').onclick = () => { const p = $('#stpick'); p.hidden = !p.hidden; $('#stadd').textContent = p.hidden ? '＋ 곡 담기' : '담기 닫기'; if (!p.hidden) drawPick(); };
+  $('#stsearch').addEventListener('input', (e) => { stq = e.target.value; drawPick(); });
+  $('#stfull').onclick = () => { const a = stIds(); const s = songs.find((x) => x.id === a[0]); if (!s) return; openFromSet = true; openSong(s); setTimeout(() => setVFull(true), 120); };
+  G.onSetlist = () => { drawSet(); if (!$('#stpick').hidden) drawPick(); };
   $('#sdel').onclick = () => {
     if (!confirm(`“${cur.title || '이 곡'}”을 삭제할까요?`)) return;
     songs = songs.filter((s) => s.id !== cur.id); cur = null; sel = 0; persist(); G.go('slist'); G.toast('삭제했습니다');

@@ -15,10 +15,10 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261222i109">
+<link rel="stylesheet" href="style.css?v=20261222i110">
 </head>
 <body>
-<header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
+<header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button><button data-p="setlist">셋리스트</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
 <div id="srcbar" class="srcbar noprint" hidden><span id="srctxt"></span><button id="srcback" class="primary">곡으로 돌아가기</button></div>
 <main id="p-chords" class="one">
   <section class="lib">
@@ -75,6 +75,13 @@
     <div class="row"><h2 style="margin:0;flex:1">내 곡 <small id="slcount" class="hint"></small></h2><button id="simport" title="악보 파일 불러오기 (MIDI·MusicXML·PDF·사진)">불러오기</button><input id="sfile" type="file" accept=".mid,.midi,.musicxml,.xml,.mxl,.pdf,application/pdf,image/*,audio/midi" hidden><button id="snew" class="primary iconbtn" aria-label="새 곡" title="새 곡">＋</button></div>
     <input id="slsearch" class="search" placeholder="곡 검색 (제목·가수)" autocomplete="off">
     <div id="sllist" class="songlist"></div>
+  </section>
+</main>
+<main id="p-setlist" class="one" hidden>
+  <section class="edit">
+    <div class="row"><h2 style="margin:0;flex:1">셋리스트 <small id="stcount" class="hint"></small></h2><button id="stfull" class="primary" title="첫 곡부터 전체화면으로 보기">전체화면으로 보기</button><button id="stadd" title="곡 목록에서 곡 담기">＋ 곡 담기</button></div>
+    <div id="stpick" hidden><input id="stsearch" class="search" placeholder="담을 곡 검색 (제목·가수)" autocomplete="off"><div id="stpl" class="stlist"></div></div>
+    <div id="stlist" class="stlist"></div>
   </section>
 </main>
 <main id="p-sview" class="one" hidden>
@@ -140,14 +147,14 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261222i109"></script>
-<script src="play.js?v=20261222i109"></script>
-<script src="mel.js?v=20261222i109"></script>
-<script src="midi.js?v=20261222i109"></script>
-<script src="mxl.js?v=20261222i109"></script>
-<script src="song.js?v=20261222i109"></script>
-<script src="pat.js?v=20261222i109"></script>
-<script src="sync.js?v=20261222i109"></script>
+<script src="app.js?v=20261222i110"></script>
+<script src="play.js?v=20261222i110"></script>
+<script src="mel.js?v=20261222i110"></script>
+<script src="midi.js?v=20261222i110"></script>
+<script src="mxl.js?v=20261222i110"></script>
+<script src="song.js?v=20261222i110"></script>
+<script src="pat.js?v=20261222i110"></script>
+<script src="sync.js?v=20261222i110"></script>
 <script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>
