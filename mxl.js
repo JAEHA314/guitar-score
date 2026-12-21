@@ -89,7 +89,7 @@
               note.t = tt; prevFret[sk] = note.fret;
               const nh = q(ch, 'notehead'); if (nh && nh.textContent.trim() === 'x') note.dead = 1;
             }
-            if (qa(ch, 'technical *, articulations *, play mute').some((e) => /^(palm-mute|mute)$/i.test(e.nodeName) && /palm|^\s*$/i.test(e.textContent) || /\bp\.?\s?m\b|palm/i.test(e.textContent) && /other|text|mute/i.test(e.nodeName)) || pmOn || (note.str && q(ch, 'articulations staccato'))) note.pm = 1;   // 노션은 팜뮤트를 스타카토 기호로 내보냄
+            if (qa(ch, 'technical *, articulations *, play mute').some((e) => /^(palm-mute|mute)$/i.test(e.nodeName) && /palm|^\s*$/i.test(e.textContent) || /\bp\.?\s?m\b|palm/i.test(e.textContent) && /other|text|mute/i.test(e.nodeName)) || pmOn) note.pm = 1;
             const ly0 = qa(ch, 'lyric').find((e) => qa(e, 'text').some((t) => t.textContent.trim()));
             if (ly0 && c < len && !lyr[bi][c]) { const tx = qa(ly0, 'text').map((t) => t.textContent.trim()).filter(Boolean).join(' '), sy = (q(ly0, 'syllabic') || {}).textContent; lyr[bi][c] = tx + (sy === 'begin' || sy === 'middle' ? '-' : ''); lyrics++; }
             const m = mel[bi].get(c); if (!m || midi > m.midi) mel[bi].set(c, note);
