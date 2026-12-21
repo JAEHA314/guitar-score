@@ -1302,7 +1302,7 @@
     const act = curPart(), data = copy && act ? grab() : (() => { const d = {}; cur.bars.forEach((b) => { d[b.id] = { free: { ts: barTs(b), cells: [], pm: [] } }; }); return d; })();
     if (act) act.data = grab(); const np = { id: uid(), name, kind, data }; cur.parts.push(np); putPart(np); mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
   }
-  function partName(kind) { const base = (PKINDS.find((k) => k[0] === kind) || [0, '파트'])[1], n = (cur.parts || []).filter((p) => p.kind === kind).length; return n ? base + ' ' + (n + 1) : base; }
+  function partName(kind) { const base = (PKINDS.find((k) => k[0] === kind) || [0, '파트'])[1], names = (cur.parts || []).map((p) => p.name); if (!names.includes(base)) return base; let n = 2; while (names.includes(base + ' ' + n)) n++; return base + ' ' + n; }
   function delPart() {
     ensureParts(); const p = curPart(); if (!p) return;
     if (cur.parts.length < 2) {
