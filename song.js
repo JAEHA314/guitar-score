@@ -1327,6 +1327,23 @@
     const par = bx.parentElement; if (par && zoomK > 1) { const nr = bx.getBoundingClientRect(); par.scrollLeft += (nr.left + fx * nr.width) - e.clientX; }
     if (!$('#p-sview').hidden) drawPrev('#vprev');
   }, { passive: false });
+  /* 아이패드·아이폰: 악보 위에서 두 손가락으로 벌리거나 오므려 확대·축소 (페이지 전체는 확대되지 않음) */
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+  { let p = null;
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 2) return; const bx = e.target.closest && e.target.closest('#vprev, #bprev'); if (!bx) { p = null; return; }
+      p = { bx, d0: dist(e.touches), z0: zoomK, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 }; const r = bx.getBoundingClientRect(); p.fx = (p.cx - r.left) / r.width;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!p || e.touches.length !== 2) return; e.preventDefault();
+      zoomK = Math.max(0.5, Math.min(3, p.z0 * dist(e.touches) / p.d0)); applyZoom();
+      const par = p.bx.parentElement; if (par && zoomK > 1) { const nr = p.bx.getBoundingClientRect(); par.scrollLeft += (nr.left + p.fx * nr.width) - p.cx; }
+    }, { passive: false });
+    const end = () => { if (!p) return; p = null; if (Math.abs(zoomK - 1) < 0.05) { zoomK = 1; applyZoom(); } try { localStorage.setItem('gs.zoom', zoomK.toFixed(3)); } catch (er) { /* noop */ } if (!$('#p-sview').hidden) drawPrev('#vprev'); };
+    document.addEventListener('touchend', (e) => { if (e.touches.length < 2) end(); }, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
+  }
   const setVm = (m) => { vnotab = vnotab === m ? 0 : m; try { localStorage.setItem('gs.vnotab', String(vnotab)); } catch (e) { /* noop */ } syncVtab(); drawPrev('#vprev'); };
   $('#vtab').onclick = () => setVm(1);
   const syncVmel = () => { { const b1 = $('#v1line'); if (b1) { b1.hidden = !(tabless() || (vmelOn && hasMel())); b1.classList.toggle('on', mel1On); } } $('#vref').hidden = !(cur && cur.refs && cur.refs.length); ['#vtabon', '#vmelon'].forEach((q) => { const b = $(q); if (b) b.hidden = true; }); vmelOn = false; vtabOn = true; $('#vtabon').classList.toggle('on', vtabOn || !vmelOn); $('#vmelon').classList.toggle('on', vmelOn); };
