@@ -105,9 +105,19 @@
     };
     const realStep = (s) => !s.hide && s.k !== 'r', edgePm = (bar, last) => { const st = bar.p.steps.filter(realStep), s0 = last ? st[st.length - 1] : st[0]; return !!(s0 && s0.pm); };
     const endCh = (bar) => (bar.chs && bar.chs.length ? bar.chs.slice().sort((a, c) => a.k - c.k)[bar.chs.length - 1].ch : bar.ch);
+    const chordTxt = (x, name) => {   // 코드 이름 (코드 강조를 켜면 노란 형광 바탕이 깔림)
+      const g = el('g', { class: 'chg' }), fs = LO ? 18 : 16;
+      g.append(el('rect', { class: 'chbg', x: x - 4, y: TOP - 17 - fs + 2, width: [...name].length * 9.6 + 8, height: fs + 6, rx: 4 }));
+      g.append(el('text', { class: 'chn', x, y: TOP - 17, 'font-size': fs, 'font-weight': 700 }, name)); svg.append(g);
+    };
     let bx = LMs; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
+      if (bar.mk && !G.hideMk) {   // 자주 틀리는 마디 표시: 형광펜(y 노랑·g 초록·p 분홍) / 빨간펜(r)
+        const my1 = TOP - 28, my2 = (LO ? TOP + 30 : notab ? LY + 24 : bb + 38), mx = bx - 7, mw = barW - 2;
+        if (bar.mk === 'r') svg.append(el('rect', { class: 'mkr', x: mx + 1, y: my1, width: mw - 2, height: my2 - my1, rx: 7, fill: '#ff3b30', 'fill-opacity': .07, stroke: '#ff3b30', 'stroke-width': 2.8 }));
+        else svg.append(el('rect', { class: 'mkr', x: mx, y: my1, width: mw, height: my2 - my1, rx: 5, fill: { y: '#ffe14d', g: '#5be37d', p: '#ff7eb6' }[bar.mk] || '#ffe14d', 'fill-opacity': .38 }));
+      }
       const shift = (bar.showTS && b > 0 ? TSX : 0) + (b === 0 ? (G.leadX || 0) : 0);
       if (bar.showTS && !LO) drawTS(t, b === 0 ? 30 : bx + 12);
       const px = (u) => bx + shift + 8 + u * UX * scl[b] + 6;
@@ -118,7 +128,7 @@
         svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
       }
       const sameCh = b > 0 && endCh(bars[b - 1]).name === ch.name;   // 앞 마디와 같은 코드가 이어지면 이름은 첫 마디에만
-      if (!sameCh) svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
+      if (!sameCh) chordTxt(bx + shift, ch.name.replace(' (예시)', ''));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0, name: ch.name.replace(' (예시)', '') }];
       svg.append(el('text', { x: bx - 6, y: TOP - (notab ? 6 : 4), 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(bar.dno !== undefined ? bar.dno : bar.no)));   // 마디 시작 선에 붙여서 표시
@@ -127,7 +137,7 @@
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       chs.forEach((x) => {
         const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k, name: nm });
-        svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, nm));
+        chordTxt(f2.x - 6, nm);
       });
       const prevOn = Object.assign({}, lastOn); for (const it of items) for (const nt of it.notes) lastOn[nt.str] = it.x;
       if (!notab) for (const it of items) for (const nt of it.notes) {

@@ -527,6 +527,35 @@
     t.value = G.tone; t.onchange = () => { G.tone = t.value; try { localStorage.setItem('gs.tone', t.value); } catch (e) { /* noop */ } document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); };
     c.insertAdjacentElement('afterend', t);
   });
+  // ---- 코드 강조(노란 형광) / 마디 표시(형광펜·빨간펜) ----
+  const LSG = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } }, LSS = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* noop */ } };
+  let chhl = LSG('gs.chhl', false), mkOn = false, mkTool = null; G.hideMk = !LSG('gs.mkshow', true);
+  const applyHl = () => { document.body.classList.toggle('chhl', chhl); const b = $('#vchl'); if (b) b.classList.toggle('on', chhl); };
+  applyHl();
+  (function () {
+    const row = $('#vtab') && $('#vtab').parentElement; if (!row) return;
+    const hb = mk('button', '', '코드 강조'); hb.id = 'vchl'; hb.title = '코드 이름을 노란 형광으로 강조 (껐다 켰다)'; hb.onclick = () => { chhl = !chhl; LSS('gs.chhl', chhl); applyHl(); }; 
+    const mb = mk('button', '', '✏ 표시'); mb.id = 'vmk'; mb.title = '자주 틀리는 마디에 형광펜·빨간펜 표시'; 
+    $('#vtab').before(hb, mb); applyHl();
+    const bar = mk('div', 'mkbar noprint'); bar.hidden = true; bar.append(mk('span', 'tdl', '표시할 마디를 눌러요'));
+    const tools = [['y', '노랑', 'mk-y'], ['g', '초록', 'mk-g'], ['p', '분홍', 'mk-p'], ['r', '빨간펜', 'mk-r'], ['x', '지우개', 'mk-x']], chips = {};
+    const hl = () => Object.entries(chips).forEach(([k, c]) => c.classList.toggle('on', mkTool === k));
+    tools.forEach(([k, l, cl]) => { const c = mk('button', 'mkchip ' + cl, l); c.onclick = () => { mkTool = mkTool === k ? null : k; hl(); }; chips[k] = c; bar.append(c); });
+    const sh = mk('button', 'mkchip', ''); const shT = () => { sh.textContent = G.hideMk ? '표시 보이기' : '표시 숨기기'; };
+    sh.onclick = () => { G.hideMk = !G.hideMk; LSS('gs.mkshow', !G.hideMk); shT(); drawPrev('#vprev'); if (!$('#p-songs').hidden) drawPrev('#bprev', true); }; shT(); bar.append(sh);
+    const cl = mk('button', 'mkchip', '모두 지우기'); cl.onclick = () => { if (!cur.bars.some((b) => b.mk)) return; if (!window.confirm('이 곡의 모든 표시를 지울까요?')) return; cur.bars.forEach((b) => { delete b.mk; }); persist(); drawPrev('#vprev'); }; bar.append(cl);
+    $('#vstk').prepend(bar);
+    mb.onclick = () => { mkOn = !mkOn; bar.hidden = !mkOn; mb.classList.toggle('on', mkOn); if (!mkOn) { mkTool = null; hl(); } else if (!mkTool) { mkTool = 'y'; hl(); } };
+    $('#vprev').addEventListener('click', (e) => {   // 표시 모드: 마디를 누르면 표시가 칠해짐 (재생 시작 마디 선택보다 먼저 가로챔)
+      if (!mkOn || !mkTool) return; const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w) return;
+      const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
+      const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      const b = cur.bars[r.no - 1]; if (!b) return;
+      if (mkTool === 'x') delete b.mk; else if (b.mk === mkTool) delete b.mk; else b.mk = mkTool;
+      persist(); drawPrev('#vprev');
+    }, true);
+  })();
   let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
   const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
   function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
@@ -1065,7 +1094,7 @@
     const bars = cur.bars.map((b, i) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const sameSig = (a, c) => a === c || (G.TS[a].n === G.TS[c].n && G.TS[a].d === G.TS[c].d), showTS = i === 0 || !sameSig(p.ts, prevTs); prevTs = p.ts;
-      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS };
+      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS, mk: b.mk };
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = (box.clientWidth || (window.innerWidth - 36)) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
