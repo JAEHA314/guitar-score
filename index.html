@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script>try{var t=localStorage.getItem('gs.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>html[data-boot] main{visibility:hidden}</style>
+<script>try{var tb=localStorage.getItem('gs.tab');if(tb&&tb!=='chords')document.documentElement.setAttribute('data-boot','1')}catch(e){}setTimeout(function(){document.documentElement.removeAttribute('data-boot')},2500)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261221i70">
+<link rel="stylesheet" href="style.css?v=20261221i71">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -145,13 +147,14 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261221i70"></script>
-<script src="play.js?v=20261221i70"></script>
-<script src="mel.js?v=20261221i70"></script>
-<script src="midi.js?v=20261221i70"></script>
-<script src="mxl.js?v=20261221i70"></script>
-<script src="song.js?v=20261221i70"></script>
-<script src="pat.js?v=20261221i70"></script>
-<script src="sync.js?v=20261221i70"></script>
+<script src="app.js?v=20261221i71"></script>
+<script src="play.js?v=20261221i71"></script>
+<script src="mel.js?v=20261221i71"></script>
+<script src="midi.js?v=20261221i71"></script>
+<script src="mxl.js?v=20261221i71"></script>
+<script src="song.js?v=20261221i71"></script>
+<script src="pat.js?v=20261221i71"></script>
+<script src="sync.js?v=20261221i71"></script>
+<script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>
