@@ -523,7 +523,7 @@
     btn.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(tm); fired = false; fn(); });
   }
   G.tone = 'ac';   // 기타 소리는 곡의 파트마다 따로 저장 (다른 곡에 영향 없음)
-  document.querySelectorAll('select[data-count]').forEach((c) => {
+  document.querySelectorAll('[data-count]').forEach((c) => {
     if (c.closest('#vstk')) return;   // 악보 보기 화면에는 넣지 않음 (곡 수정 화면에서만 고름)
     const t = document.createElement('select'); t.setAttribute('data-tone', ''); t.title = '기타 소리 고르기';
     [['ac', '어쿠스틱 기타'], ['dist', '거친 기타 (디스토션)']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; t.append(o); });
@@ -579,7 +579,7 @@
   }
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
-  document.querySelectorAll('[data-count]').forEach((r) => (r.onchange = () => { countBars = Number(r.value); document.querySelectorAll('[data-count]').forEach((x) => { x.value = r.value; }); }));
+  document.querySelectorAll('[data-count]').forEach((r) => (r.onclick = () => { countBars = countBars ? 0 : 1; document.querySelectorAll('[data-count]').forEach((x) => { x.classList.toggle('on', !!countBars); }); }));
   document.querySelectorAll('[data-rate]').forEach((r) => (r.onchange = () => { playRate = Number(r.value); document.querySelectorAll('[data-rate]').forEach((x) => { x.value = r.value; }); }));
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#vback,#vedit,[data-s],#sdel')) stopPlay(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });

@@ -38,7 +38,7 @@
   const OPEN = [40, 45, 50, 55, 59, 64];                 // E2 A2 D3 G3 B3 E4 (MIDI)
   const NAMES = { sharp: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], flat: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] };
   const KOR = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
-  const np = (() => { try { return { label: 'note', acc: 'sharp', lang: 'en', ...JSON.parse(localStorage.getItem('gs.notes')) }; } catch (e) { return { label: 'note', acc: 'sharp', lang: 'en' }; } })();
+  const np = (() => { try { return { ...JSON.parse(localStorage.getItem('gs.notes')), label: (JSON.parse(localStorage.getItem('gs.notes')) || {}).label || 'note', acc: 'sharp', lang: 'en' }; } catch (e) { return { label: 'note', acc: 'sharp', lang: 'en' }; } })();
   const noteName = (p) => {
     const n = NAMES[np.acc][p % 12];
     return np.lang === 'ko' ? KOR[n[0]] + n.slice(1) : n;
@@ -404,10 +404,8 @@
   const saveNp = () => localStorage.setItem('gs.notes', JSON.stringify(np));
   $('#mdot').onclick = () => { fmode = false; sync(); };
   $('#mfin').onclick = () => { fmode = true; sync(); };
-  document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); })); $('#nacc').value = np.acc; $('#nlang').value = np.lang;
+  document.querySelectorAll('#lbl button').forEach((b) => (b.onclick = () => { np.label = b.dataset.l; saveNp(); sync(); }));
   $('#llbl').onclick = () => { np.label = NEXTL[np.label] || 'note'; saveNp(); sync(); };
-  $('#nacc').onchange = (e) => { np.acc = e.target.value; saveNp(); sync(); };
-  $('#nlang').onchange = (e) => { np.lang = e.target.value; saveNp(); sync(); };
   window.GS = {
     diagram: (f, t) => diagram(f, { title: t === undefined ? f.name || '' : t, label: np.label }),
     closeEd,

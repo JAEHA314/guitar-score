@@ -468,3 +468,4 @@ details.notation summary{cursor:pointer}
 .syncfoot .hint{margin:8px 0 0;flex:1;min-width:120px}
 .syncact{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .synchelp summary{cursor:pointer;color:var(--mut);font-size:13px}
+[data-count].on,[data-met].on{background:var(--ink);color:var(--bg)}
