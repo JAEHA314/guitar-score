@@ -63,7 +63,7 @@
   /* ---------- TAB + 음표 기둥 그리기 ---------- */
   const UX = 17, LM = 46, TOP = 44, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
   // 가사가 길면 그 마디의 음표 간격을 넓혀서 겹치지 않게
-  const lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.6 : 1.05), 0) * 14 + 10;
+  const LYF = 13, lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.52 : 1.0), 0) * LYF + 7;
   function barScale(bar) {
     if (!bar.ly || !bar.p) return 1;
     let f = 1, prev = null;
@@ -71,8 +71,8 @@
       if (!w) return; const cw = lyW(w);
       if (prev) f = Math.max(f, ((prev.w + cw) / 2) / ((t - prev.t) * UX)); prev = { t, w: cw };
     });
-    if (prev) f = Math.max(f, (prev.w / 2 + 6) / ((TS[bar.p.ts].len - prev.t) * UX + 6));
-    return Math.min(f, 3);
+    if (prev) f = Math.max(f, (prev.w / 2 + 2) / ((TS[bar.p.ts].len - prev.t) * UX + 6));
+    return Math.min(f, 2.2);
   }
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
@@ -169,7 +169,7 @@
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
         const w = bar.ly && bar.ly[tt];
-        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': 14, 'text-anchor': 'middle', class: 'lyr' }, w));
+        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': LYF, 'text-anchor': 'middle', class: 'lyr' }, w));
       }
       bx += barW;
     });

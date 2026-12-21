@@ -447,7 +447,7 @@
       if (edit) {
         w.classList.add('lyedit'); const gm = svg._geo, vw = parseFloat(svg.style.width) || 100;
         w.style.width = vw + '%'; svg.style.width = '100%';
-        const ro = () => w.style.setProperty('--fs', (w.clientWidth / gm.W * 15) + 'px');
+        const ro = () => w.style.setProperty('--fs', (w.clientWidth / gm.W * 13) + 'px');
         if (window.ResizeObserver) new ResizeObserver(ro).observe(w); setTimeout(ro, 0);
         gm.bars.forEach((r) => {
           const bar = cur.bars[r.no - 1];
