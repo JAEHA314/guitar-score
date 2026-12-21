@@ -579,6 +579,7 @@
     else { let filled = 0, at = 0; g.forEach((x) => { filled += Math.max(0, Math.min(x.c + x.d, len) - Math.max(x.c, at)); at = Math.max(at, Math.min(x.c + x.d, len)); }); if (filled < len) out.push({ c: g[0].c, fill: true, msg: `음표 길이가 모자라요 (16분음표 ${len - filled}칸 비어 있어요)` }); }
     return out;
   }
+  const tfree0 = (i) => cur.bars[i].free || materialize(cur.bars[i]);
   const colD = (F, len) => { const cols = [...new Set(F.cells.map((z) => z.c))].sort((x, y) => x - y); return cols.map((c, k) => { const nx = k + 1 < cols.length ? cols[k + 1] : len; return { c, nx, d: Math.max(...F.cells.filter((z) => z.c === c).map((z) => z.d || 0)) || (nx - c) }; }); };
   const hasOverlap = (F, len) => colD(F, len).some((x, k, a) => (k + 1 < a.length ? x.c + x.d > x.nx : x.c + x.d > len));
   function reflowBar(i) {   // 음표 길이는 그대로, 위치만 길이 순서대로 붙임. 마디에 안 들어가면 false
@@ -614,12 +615,38 @@
   }
   function tredraw() { autoFit(); persist(); drawPrev('#bprev', true); syncTools(); }
   function tsel(i, c, s) { tcur = { i, c, s }; const z = tcell(i, c, s); if (z && z.d) { const b0 = [1, 2, 4, 8, 16].includes(z.d) ? z.d : [3, 6, 12].includes(z.d) ? z.d / 1.5 : null; if (b0) { tdur = b0; tdot = ![1, 2, 4, 8, 16].includes(z.d); } } drawPrev('#bprev', true); syncTools(); }
-  function tSetFret(v) { const { i, c, s } = tcur, F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v, d: tDurEff() }; F.cells.push(z); } else z.f = v; tredraw(); }
+  let tins = false, tinsLast = null;
+  function shiftFrom(F, c0, delta, len) {   // c0 칸 이후의 음들을 delta칸 밀기/당기기. 마디를 넘으면 false
+    const g = colD(F, len).filter((x) => x.c >= c0); if (!g.length) return true;
+    if (delta > 0 && Math.max(...g.map((x) => x.c + x.d)) + delta > len) { G.toast('마디 끝을 넘어서 끼워 넣을 수 없어요. 뒤쪽 음 길이를 줄여 주세요'); return false; }
+    F.cells.forEach((z) => { if (z.c >= c0) z.c += delta; }); F.pm = (F.pm || []).map((x) => (x >= c0 ? x + delta : x)); return true;
+  }
+  function insGap(i, c, d, s) {   // 끼워넣기 모드: 이 칸에 이미 음이 있으면 뒤를 밀어서 자리를 만듦
+    const F = tfree(i); if (!tins || !F.cells.some((q) => q.c === c)) return true;
+    if (tinsLast && tinsLast.i === i && tinsLast.c === c && tinsLast.s === s && Date.now() - tinsLast.t < 900) return true;
+    if (!shiftFrom(F, c, d, barLen(cur.bars[i]))) return false; tinsLast = { i, c, s, t: Date.now() }; return true;
+  }
+  function tMoveGroup(i, a, b) {   // 드래그: a칸의 음(들)을 b칸 위치로 옮기고 나머지 순서를 다시 붙임 (길이·사이 간격은 유지)
+    const F = tfree(i), len = barLen(cur.bars[i]), g = colD(F, len); if (g.length < 2) return;
+    let fi = g.findIndex((x) => x.c === a); if (fi < 0) fi = g.findIndex((x) => x.c <= a && a < x.c + x.d); if (fi < 0) return;
+    const gaps = g.map((x, k) => (k + 1 < g.length ? Math.max(0, g[k + 1].c - (x.c + x.d)) : 0)), lead = g[0].c, from = g[fi], rest = g.filter((_, k) => k !== fi);
+    const idx = rest.filter((x) => x.c + x.d / 2 <= b).length;
+    const ord = rest.slice(); ord.splice(idx, 0, from);
+    if (ord.every((x, k) => x === g[k])) return;
+    let pos = lead; const map = new Map(); ord.forEach((x, k) => { map.set(x.c, pos); pos += x.d + gaps[k]; });
+    if (pos - gaps[ord.length - 1] > len) return G.toast('옮기면 마디를 넘어서 못 옮겨요');
+    const cells = F.cells.map((z) => ({ z, to: map.get(z.c) })); cells.forEach(({ z, to }) => { z.c = to; });
+    F.pm = (F.pm || []).map((x) => (map.has(x) ? map.get(x) : x)); 
+    tcur = { i, c: map.get(from.c), s: tcur.s }; tredraw();
+  }
+  function tSetFret(v) { const { i, c, s } = tcur; if (!insGap(i, c, tDurEff(), s)) return; const F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v, d: tDurEff() }; F.cells.push(z); } else z.f = v; tredraw(); }
   function tDel() {
     const { i, c, s } = tcur;
     if (!tcell(i, c, s) && !cur.bars[i].free) { tfree(i); G.toast('이 마디를 TAB 직접 편집 방식으로 바꿔서 쉼표를 없앴어요'); return tredraw(); }
-    const F = tfree(i); F.cells = F.cells.filter((z) => !(z.c === c && (z.s === s || z.f === 'r'))); tredraw(); }
-  function tRest() { const { i, c } = tcur, F = tfree(i), d = tDurEff(); F.cells = F.cells.filter((z) => z.c !== c); F.pm = (F.pm || []).filter((x) => x !== c); F.cells.push({ c, s: 0, f: 'r', d }); tredraw(); tMove(d, 0); }
+    const F = tfree(i);
+    if (tins && F.cells.some((z) => z.c === c)) { const g = colD(F, barLen(cur.bars[i])).find((x) => x.c === c); F.cells = F.cells.filter((z) => z.c !== c); if (g) shiftFrom(F, c + 1, -g.d, 1e9); return tredraw(); }   // 끼워넣기 모드: 지우고 뒤를 당김
+    F.cells = F.cells.filter((z) => !(z.c === c && (z.s === s || z.f === 'r'))); tredraw(); }
+  function tRest() { const { i, c } = tcur, d = tDurEff(); if (!insGap(i, c, d, -1)) return; const F = tfree(i); F.cells = F.cells.filter((z) => z.c !== c); F.pm = (F.pm || []).filter((x) => x !== c); F.cells.push({ c, s: 0, f: 'r', d }); tredraw(); tMove(d, 0); }
   function tPM() { const { i, c } = tcur, F = tfree(i), a = F.pm || (F.pm = []), k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); tredraw(); }
   function tTech(t) {
     const { i, c, s } = tcur; let z = tcell(i, c, s);
@@ -663,6 +690,7 @@
   }
   let bnAmt = '1/2', bnRel = false;
   function syncTools() {
+    const ib = document.querySelector('#tabtools [data-ins]'); if (ib) ib.classList.toggle('on', tins);
     document.querySelectorAll('#tabtools [data-bn]').forEach((b) => b.classList.toggle('on', b.dataset.bn === bnAmt));
     const br = document.querySelector('#tabtools [data-brel]'); if (br) br.classList.toggle('on', bnRel);
     document.querySelectorAll('#tabtools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === ttool));
@@ -682,6 +710,7 @@
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
     const T = [['n', '✎ 입력', '숫자 입력'], ['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['t', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요'], ['rest', '𝄽 쉼표', '현재 칸에 선택한 길이의 쉼표 (단축키 R)'], ['pm', 'P.M.', '팜뮤트'], ['del', '지우기', '칸 지우기']];
     T.forEach(([k, t, ti]) => { const e = mk('button', k === 'del' ? 'danger' : '', t); e.dataset.tool = k; e.title = ti; e.onclick = () => { ttool = k; syncTools(); }; box.append(e); });
+    const ib = mk('button', '', '⤵ 끼워넣기'); ib.dataset.ins = '1'; ib.title = '켜면 이미 음이 있는 칸에 입력할 때 덮어쓰지 않고 그 자리에 끼워 넣어요 (뒤쪽 음이 밀려요). 지우기도 뒤를 당겨요. 단축키 I'; ib.onclick = () => { tins = !tins; syncTools(); }; box.append(ib);
     const setDur = tSetDur;
     const dl = mk('span', 'tdl', '음표 길이'); box.append(dl);
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => {
@@ -718,6 +747,7 @@
     else if (['h', 'p', '/', '\\', 'b', '~', 'x', 't'].includes(k)) tTech(k);
     else if (k === 'm' || k === 'M') tPM();
     else if (k === 'r' || k === 'R') tRest();
+    else if (k === 'i' || k === 'I') { tins = !tins; syncTools(); }
     else if (k === 'Escape') setTabMode(false); else used = false;
     if (used) { e.preventDefault(); e.stopPropagation(); }
   }, true);
@@ -838,7 +868,18 @@
           const ghost = mk('div', 'tghost'); ghost.hidden = true; ghost.style.width = (100 / r.n) + '%'; ghost.style.height = (100 / 6) + '%'; h.append(ghost);
           h.onmousemove = (e) => { const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = ((5 - p.s) * 100 / 6) + '%'; };
           h.onmouseleave = () => { ghost.hidden = true; };
-          h.onclick = (e) => { e.stopPropagation(); const p = at(e); tabClick(i, p.c, p.s); };
+          let dg = null, noClick = false;
+          const gAt = (c) => { const g = colD(tfree0(i), r.n); return g.find((x) => x.c === c) || g.find((x) => x.c <= c && c < x.c + x.d); };
+          const dgStart = (e, touch) => { if (ttool !== 'n') return; const p = at(e), g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
+          const dgMove = (e) => { if (!dg) return; if (!dg.on && !dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 6) { dg.on = true; ghost.classList.add('drag'); } if (!dg.on) { if (dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 8) { clearTimeout(dg.timer); dg = null; } return; } const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = '0'; ghost.style.height = '100%'; ghost.style.width = (100 / r.n) + '%'; dg.b = p.c; };
+          const dgEnd = () => { if (!dg) return; clearTimeout(dg.timer); const d = dg; dg = null; ghost.classList.remove('drag'); ghost.style.height = (100 / 6) + '%'; if (d.on) { noClick = true; setTimeout(() => { noClick = false; }, 50); if (d.b !== undefined) tMoveGroup(i, d.a, d.b); } };
+          h.addEventListener('mousedown', (e) => { if (e.button === 0) dgStart(e, false); });
+          window.addEventListener('mousemove', (e) => { if (dg && !dg.touch) dgMove(e); });
+          window.addEventListener('mouseup', () => { if (dg && !dg.touch) dgEnd(); });
+          h.addEventListener('touchstart', (e) => { if (e.touches.length === 1) dgStart(e.touches[0], true); }, { passive: true });
+          h.addEventListener('touchmove', (e) => { if (dg && dg.touch) { if (dg.on) e.preventDefault(); dgMove(e.touches[0]); } }, { passive: false });
+          h.addEventListener('touchend', () => { if (dg && dg.touch) { const was = dg.on; dgEnd(); if (was) noClick = true; setTimeout(() => { noClick = false; }, 400); } });
+          h.onclick = (e) => { e.stopPropagation(); if (noClick) return; const p = at(e); tabClick(i, p.c, p.s); };
           if (tcur.i === i) { const m = mk('div', 'tcur'); m.style.width = (100 / r.n) + '%'; m.style.height = (100 / 6) + '%'; m.style.left = (tcur.c * 100 / r.n) + '%'; m.style.top = ((5 - tcur.s) * 100 / 6) + '%'; h.append(m); }
           w.append(h);
         });

@@ -349,3 +349,5 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .tabtools .durb kbd{font:600 11px/1 ui-monospace,Menlo,monospace;opacity:.6;border:1px solid currentColor;border-radius:4px;padding:2px 4px}
 .tabtools .twarn .twrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tabtools .twarn .twrow>button:last-child:not(.linkbtn){color:var(--ink);padding:3px 8px}
+
+.tabhit .tghost.drag{background:color-mix(in srgb,var(--accent) 30%,transparent);outline:1.5px dashed var(--accent)}

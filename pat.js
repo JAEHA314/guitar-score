@@ -190,8 +190,16 @@
         if (LO) continue;
         if (!it.notes.length) {
           if (it.s.hide) continue;
-          const x = it.x;
-          svg.append(el('path', { class: 'ln', d: notab ? `M${x + 2} ${LY - 9} L${x - 2} ${LY - 1} L${x + 2} ${LY + 1} L${x - 2} ${LY + 11}` : `M${x + 2} ${S0 + 4} L${x - 2} ${S0 + 12} L${x + 2} ${S0 + 14} L${x - 2} ${S0 + 24}`, fill: 'none', 'stroke-width': 1.6 }));
+          const x = it.x, cy = notab ? LY : S0 + 14;
+          if (u >= 16) { svg.append(el('line', { class: 'ln', x1: x - 7, x2: x + 7, y1: cy - 3, y2: cy - 3, 'stroke-width': 1.1 })); svg.append(el('rect', { class: 'dot', x: x - 5, y: cy - 3, width: 10, height: 4.5 })); }   // 온쉼표
+          else if (u >= 8) { svg.append(el('line', { class: 'ln', x1: x - 7, x2: x + 7, y1: cy + 3, y2: cy + 3, 'stroke-width': 1.1 })); svg.append(el('rect', { class: 'dot', x: x - 5, y: cy - 1.5, width: 10, height: 4.5 })); }   // 2분쉼표
+          else if (u >= 4) svg.append(el('path', { class: 'ln', d: `M${x + 2} ${cy - 10} L${x - 2} ${cy - 2} L${x + 2} ${cy} L${x - 2} ${cy + 10}`, fill: 'none', 'stroke-width': 1.7 }));   // 4분쉼표
+          else {   // 8분·16분쉼표
+            const n = u >= 2 ? 1 : 2;
+            svg.append(el('path', { class: 'ln', d: `M${x + 3} ${cy - 8} L${x - 2} ${cy + 9}`, fill: 'none', 'stroke-width': 1.5 }));
+            for (let q = 0; q < n; q++) svg.append(el('circle', { class: 'dot', cx: x - 1 - q * 1.6, cy: cy - 5 + q * 5, r: 2 }));
+          }
+          if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: x + 8, cy: cy - 2, r: 1.6 }));
           continue;
         }
         if (notab) {
