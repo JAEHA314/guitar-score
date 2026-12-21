@@ -482,7 +482,7 @@
       const wr = w.getBoundingClientRect(), sr = sv.getBoundingClientRect(), k = sr.width / gm.W, d = mk('div', 'pbar' + (cls ? ' ' + cls : ''));
       d.style.left = (sr.left - wr.left + r.x0 * k) + 'px'; d.style.width = (r.w0 * k) + 'px'; d.style.top = (sr.top - wr.top) + 'px'; d.style.height = sr.height + 'px'; w.append(d); hit = d;
     });
-    if (hit && !cls) { const r = hit.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) hit.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (hit) { const r = hit.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) hit.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
   function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = on ? '■ 정지' : '▶ 재생'; b.classList.toggle('on', on); }); }
   function stopPlay() { if (G.player) G.player.stop(); }
@@ -492,7 +492,7 @@
     playTarget = target; const d = buildPlay();
     if (!d.evs.length) return G.toast('소리를 낼 음이 없어요 (주법과 코드를 넣어 주세요)');
     syncPlayBtns(true);
-    G.player.play(d, { from: Math.min(from || 0, cur.bars.length - 1), rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { syncPlayBtns(false); markBar(-1); } });
+    G.player.play(d, { from: Math.min(from || 0, cur.bars.length - 1), rate: playRate, metro: metroOn, onBar: (i) => markBar(i), onEnd: () => { syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
   }
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
@@ -522,6 +522,33 @@
     $('#pattools').hidden = !v; if (v) drawPatTools(); $('#bhint').hidden = v || lyMode || tabMode; drawPrev('#bprev', true);
   }
   $('#patmode').onclick = () => setPatMode(!patMode);
+  // ---- 재생 키보드: Space 재생/멈춤 · ←→ 시작 마디 이동(재생 중이면 그 마디로 점프) · ← 길게 = 맨 첫 마디 ----
+  let leftT = 0, leftDone = false;
+  function playPlace() { const v = !$('#p-sview').hidden, e = !$('#p-songs').hidden && stab === 'b'; return v ? 'view' : e ? 'edit' : null; }
+  function seekTo(i, where) {
+    const n = Math.max(0, Math.min(cur.bars.length - 1, i)); if (!cur.bars.length) return;
+    const was = G.player.isPlaying(); if (!was) playTarget = where === 'view' ? '#vprev' : '#bprev';
+    if (where === 'view') { startBar = n; if (was) { stopPlay(); startPlay('#vprev', n); } else markBar(n, 'start'); }
+    else { msel = new Set(); sel = n; anc = n; if (was) { stopPlay(); render(false); startPlay('#bprev', n); } else { render(false); markBar(n, 'start'); } }
+  }
+  document.addEventListener('keydown', (e) => {
+    const where = playPlace(); if (!where || !cur || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    const tabEdit = where === 'edit' && tabMode;
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault(); e.stopPropagation(); if (tag === 'BUTTON' && t.blur) t.blur();
+      if (e.repeat) return;
+      if (where === 'view') startPlay('#vprev', startBar); else startPlay('#bprev', tabMode ? tcur.i : picked()[0]);
+      return;
+    }
+    if (tabEdit || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;   // TAB 편집 중에는 방향키가 음표 칸 이동
+    e.preventDefault(); e.stopPropagation();
+    const cur0 = where === 'view' ? startBar : picked()[0];
+    if (e.key === 'ArrowRight') { if (!e.repeat) seekTo(cur0 + 1, where); return; }
+    if (!e.repeat) { leftT = Date.now(); leftDone = false; seekTo(cur0 - 1, where); }
+    else if (!leftDone && Date.now() - leftT > 450) { leftDone = true; seekTo(0, where); }
+  }, true);
+  document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') { leftT = 0; leftDone = false; } if ((e.code === 'Space') && playPlace()) { const t = e.target; if (t && t.tagName === 'BUTTON') e.preventDefault(); } }, true);
   /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
   const tDurEff = () => (tdot && [2, 4, 8].includes(tdur) ? tdur * 1.5 : tdur);
@@ -880,7 +907,7 @@
   $('#vchords').onclick = () => { vcOpen = !vcOpen; drawVCodes(); };
   let lastW = window.innerWidth;
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) < 40) return; lastW = window.innerWidth; clearTimeout(window._rz); window._rz = setTimeout(() => { if (!cur) return; if (!$('#p-sview').hidden) drawPrev('#vprev'); else if (!$('#p-songs').hidden && stab === 'b') drawPrev('#bprev', true); }, 200); });
-  G.onView = () => { if (!cur) return G.go('slist'); ensure(); syncVtab(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
+  G.onView = () => { if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };
   let lq = '';
   $('#slsearch').addEventListener('input', (e) => { lq = e.target.value; drawList(); });
   function drawList() {
