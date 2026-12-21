@@ -27,20 +27,24 @@
     try { const p = silentAudio().play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
     return ctx;
   }
+  let bus = null;
+  function getBus() {
+    if (bus) return bus;
+    if (!distCurve) { distCurve = new Float32Array(2048); for (let i = 0; i < 2048; i++) { const x = i / 1024 - 1; distCurve[i] = Math.tanh(x * 3); } }
+    const pre = ctx.createGain(), ws = ctx.createWaveShaper(), cab = ctx.createBiquadFilter(), out = ctx.createGain();
+    pre.gain.value = 10; ws.curve = distCurve; ws.oversample = '2x'; cab.type = 'lowpass'; cab.frequency.value = 3400; out.gain.value = 0.3;
+    pre.connect(ws); ws.connect(cab); cab.connect(out); out.connect(master); bus = pre; return bus;
+  }
   function pluck(ev, when, lvl) {
     const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = G.tone === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o1.type = dist ? 'sawtooth' : 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = dist ? f * 1.006 : f; g2.gain.value = ev.x ? 0.05 : dist ? 0.5 : bass ? 0.45 : 0.22; lp.type = 'lowpass';
-    if (dist) {   // 디스토션: 톱니파를 크게 키워서 찌그러뜨린 뒤 스피커처럼 고음을 깎음
-      if (!distCurve) { distCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; distCurve[i] = Math.tanh(x * 5); } }
-      const pre = ctx.createGain(), ws = ctx.createWaveShaper(); pre.gain.value = 3.2; ws.curve = distCurve; ws.oversample = '2x';
-      o1.connect(pre); o2.connect(g2); g2.connect(pre); pre.connect(ws); ws.connect(lp);
-    } else { o1.connect(lp); o2.connect(g2); g2.connect(lp); }
-    lp.connect(g); g.connect(master);
+    o1.connect(lp); o2.connect(g2); g2.connect(lp);
+    lp.connect(g); g.connect(dist ? getBus() : master);   // 디스토션은 모든 음을 하나의 앰프(공용 왜곡 장치)로 모아서 찌그러뜨림 → 소리가 겹쳐도 찢어지지 않음
     const pv = ev.p !== undefined && vols[ev.p] !== undefined ? vols[ev.p] : 1;
-    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * pv * (dist ? 0.5 : bass ? 1.5 : 1);
-    const ring = ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(2.2, ev.d + 0.3) : Math.min(3.6, Math.max(ev.d, 0.9));
-    if (dist) { lp.frequency.setValueAtTime(3200, when); lp.frequency.exponentialRampToValueAtTime(1500, when + 0.4); }
+    const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * pv * (bass ? 1.5 : 1);
+    const ring = ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(dist ? 1.8 : 2.2, ev.d + 0.3) : Math.min(dist ? 2 : 3.6, Math.max(ev.d, 0.9));
+    if (dist) { lp.frequency.setValueAtTime(Math.min(6000, f * 10), when); lp.frequency.exponentialRampToValueAtTime(Math.max(700, f * 2), when + 0.5); }
     else if (bass) { lp.frequency.setValueAtTime(Math.max(900, f * 9), when); lp.frequency.exponentialRampToValueAtTime(Math.max(420, f * 3), when + 0.35); }   // 베이스: 작은 스피커에서도 들리게 배음을 살림
     else { lp.frequency.setValueAtTime(Math.min(9000, f * (ev.soft ? 4 : ev.x ? 1.2 : 8)), when); lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.4), when + 0.45); }
     g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vel * 0.32, when + 0.004);
@@ -65,7 +69,7 @@
     if (timer) { clearInterval(timer); timer = null; }
     const s = st; st = null; lastEnded = !!(s && s.ended);
     if (silent && silent.pause) { try { silent.pause(); } catch (e) { /* noop */ } }
-    if (ctx && master) { const old = master; master = ctx.createGain(); master.gain.value = 0.9; const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
+    bus = null; if (ctx && master) { const old = master; master = ctx.createGain(); master.gain.value = 0.9; const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination); try { old.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* noop */ } }
     if (s && s.onEnd) s.onEnd();
   }
   // data = { evs:[{t,m,d,...}], bars:[초], beats:[{t,acc}], total } / o = { from: 시작 마디, rate, metro, onBar, onEnd }
