@@ -601,7 +601,7 @@
   }
   function updateWarn() {
     const w = document.querySelector('#tabtools .twarn'); if (!w) return; w.replaceChildren();
-    cur.bars.forEach((b, i) => barIssues(b).forEach((it) => {
+    cur.bars.forEach((b, i) => (tcur && tcur.i === i ? [] : barIssues(b)).forEach((it) => {   // 지금 입력 중인 마디는 경고하지 않음
       const row = mk('div', 'twrow'), e = mk('button', 'linkbtn', `⚠ ${i + 1}번 마디 · ${it.msg}`);
       e.onclick = () => { if (it.c === undefined) return setTabMode(true, i); const z = (b.free ? b.free.cells : []).filter((q) => q.c === it.c).sort((x, y) => y.s - x.s)[0]; tsel(i, it.c, z ? z.s : tcur.s); };
       row.append(e);
