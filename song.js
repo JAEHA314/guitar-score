@@ -977,7 +977,7 @@
   }
   function drawPrev(target, mini) {
     if (target === '#vprev' && visIds().length > 1) { const sy0 = window.scrollY; drawMulti($('#vprev')); window.scrollTo(0, sy0); return; }
-    const sy = window.scrollY; drawPrev0(target, mini);
+    const sy = window.scrollY; { const v1 = target === '#vprev' ? visIds() : []; if (v1.length === 1 && v1[0] !== cur.ap) withPart(v1[0], () => drawPrev0(target, mini)); else drawPrev0(target, mini); }
     if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); requestAnimationFrame(() => { if (Math.abs(window.scrollY - sy) > 1) window.scrollTo(0, sy); });
   }
   function drawPrev0(target, mini) {
@@ -1195,7 +1195,27 @@
         return;
       }
       if (edit) box.append(mk('span', 'tdl', '악보 파트'));
-      ps.forEach((p) => { const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.onclick = () => switchPart(p.id); box.append(b); });
+      let dragged = false;
+      ps.forEach((p) => {
+        const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.dataset.pid = p.id; b.title = '눌러서 선택 · 끌어서 순서 바꾸기'; b.style.touchAction = 'none';
+        b.onclick = () => { if (dragged) { dragged = false; return; } switchPart(p.id); };
+        b.onpointerdown = (e) => {
+          if (ps.length < 2) return; const sx = e.clientX, sy = e.clientY; let on = false, over = null;
+          const mv = (ev) => {
+            if (!on && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) { on = true; b.classList.add('dragging'); }
+            if (!on) return; ev.preventDefault();
+            const t = document.elementFromPoint(ev.clientX, ev.clientY), c = t && t.closest ? t.closest('.pchip[data-pid]') : null;
+            box.querySelectorAll('.pchip.dropat').forEach((x) => x.classList.remove('dropat')); over = c && c !== b ? c : null; if (over) over.classList.add('dropat');
+          };
+          const up = () => {
+            document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); b.classList.remove('dragging');
+            box.querySelectorAll('.pchip.dropat').forEach((x) => x.classList.remove('dropat'));
+            if (on) { dragged = true; setTimeout(() => { dragged = false; }, 0); if (over) { const a = cur.parts.findIndex((q) => q.id === p.id), z = cur.parts.findIndex((q) => q.id === over.dataset.pid); if (a >= 0 && z >= 0) { const [m] = cur.parts.splice(a, 1); cur.parts.splice(z, 0, m); persist(); drawParts(); drawPrev('#vprev'); } } }
+          };
+          document.addEventListener('pointermove', mv, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+        };
+        box.append(b);
+      });
       if (!edit) return;
       const add = mk('button', 'pchip add', '＋ 파트'); add.onclick = () => pickModal('어떤 파트를 추가할까요?', PKINDS.map(([k, l]) => ({ label: l, val: k })), (k) => addPart(k, partName(k), false)); box.append(add);
       const rn = mk('button', 'pchip', '이름'); rn.onclick = () => { ensureParts(); const p = curPart(), v = window.prompt('파트 이름', p.name); if (v && v.trim()) { p.name = v.trim(); persist(); drawParts(); } }; box.append(rn);
