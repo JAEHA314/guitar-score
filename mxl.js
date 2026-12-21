@@ -72,7 +72,7 @@
           }
         });
       });
-      const name = names[pe.getAttribute('id')] || ('파트 ' + (pi + 1)), kind = guessKind(name, hasTab, strMax), data = {};
+      const name = names[pe.getAttribute('id')] || ('파트 ' + (pi + 1)), kind = guessKind(name, hasTab, strMax), data = {}, idx = [];
       bars.forEach((b, bi) => {
         const o = { free: { ts: TSD, cells: [], pm: [] } }, m = [...mel[bi].values()].filter((n) => n.c < len).sort((a, b2) => a.c - b2.c), arr = []; let p = 0;
         const rest = (f, t) => { let c = f; while (c < t) { const d = H.OK.find((x) => x <= t - c); arr.push({ c, d, r: 1 }); c += d; } };
@@ -83,9 +83,9 @@
           cells[bi].filter((n) => n.str && n.c < len).forEach((n) => { const nxt = ons.find((x) => x > n.c), d = H.OK.find((x) => x <= Math.max(1, Math.min(n.d, (nxt === undefined ? len : nxt) - n.c, len - n.c))) || 1; o.free.cells.push({ c: n.c, s: Math.max(0, ns - n.str), f: n.fret, d }); });
         }
         if (lyrics && Object.keys(lyr[bi]).length) { const ly = []; Object.entries(lyr[bi]).forEach(([c, w]) => { ly[c] = w; }); o.ly = ly; }
-        data[b.id] = o;
+        data[b.id] = o; idx[bi] = o;
       });
-      parts.push({ id: uid() + pi, name, kind, data });
+      parts.push({ id: uid() + pi, name, kind, data, idx });
     });
     // 코드: 하모니 표기 우선, 없으면 모든 파트 음에서 추정
     const cset = []; let last = null;
@@ -102,6 +102,15 @@
     return { id: uid(), title: title || '불러온 곡', artist: '', capo: 0, tempo: tempo > 0 ? tempo : 100, defPat: null, cset, pats: [], bars, parts, ap: act.id, ts: Date.now() };
   }
 
+  const readXml = async (file) => (/\.mxl$/i.test(file.name) ? unzipFirstXml(await file.arrayBuffer()) : file.text());
+  // 기존 곡에 넣을 수 있도록 파일 안의 파트 목록만 꺼내기: [{name, kind, idx:[마디별 {free,mel,ly}]}]
+  G.partSources = async (file) => {
+    if (/\.midi?$/i.test(file.name)) {
+      const info = G.midiInfo(await file.arrayBuffer()); if (!info.cand.length) throw new Error('악기 음표가 없는 파일이에요');
+      return info.cand.map((c) => ({ name: c.t.name, kind: 'keys', idx: G.midiToSong(info, c.t, '').bars.map((b) => ({ free: b.free, mel: b.mel })) }));
+    }
+    const s = convert(await readXml(file), ''); return s.parts.map((p) => ({ name: p.name, kind: p.kind, idx: p.idx }));
+  };
   G.importXml = async (file) => {
     try {
       let xml; if (/\.mxl$/i.test(file.name)) xml = await unzipFirstXml(await file.arrayBuffer()); else xml = await file.text();

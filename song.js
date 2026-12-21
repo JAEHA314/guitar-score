@@ -1108,6 +1108,28 @@
       leaveModes(); ensureIds(); const rest = cur.parts.filter((q) => q !== p), nx = rest[0]; cur.parts = rest; putPart(nx); mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel();
     });
   }
+  /* 파일에서 파트 하나를 골라 현재 곡에 넣기 (새 파트로 추가 / 지금 파트에 덮어쓰기) */
+  function importPartFile(file) {
+    G.partSources(file).then((src) => {
+      const go = (sv) => {
+        pickModal(`"${sv.name}" 을(를) 어디에 넣을까요?`, [{ label: '새 파트로 추가', val: 'new', rec: true }, { label: `지금 파트("${(curPart() || { name: '기타' }).name}")에 덮어쓰기`, val: 'over' }], (how) => applyPartSrc(sv, how));
+      };
+      if (src.length === 1) go(src[0]); else pickModal('어느 파트를 불러올까요?', src.map((s) => ({ label: s.name || '(이름 없음)', val: s })), go);
+    }).catch((e) => G.toast('불러오지 못했어요: ' + e.message));
+  }
+  function applyPartSrc(sv, how) {
+    ensureParts(); leaveModes(); ensureIds();
+    while (cur.bars.length < sv.idx.length && cur.bars.length < 400) cur.bars.push({ id: uid() + Math.random().toString(36).slice(2, 5), chord: cur.bars.length ? cur.bars[cur.bars.length - 1].chord : null, pat: null });
+    const empty = (b) => ({ free: { ts: barTs(b), cells: [], pm: [] } });
+    if (how === 'new') {
+      const act = curPart(), data = {}; cur.bars.forEach((b, i) => { data[b.id] = clone(sv.idx[i] || empty(b)); delete data[b.id].ly; });
+      act.data = grab(); const np = { id: uid(), name: sv.name || partName(sv.kind), kind: sv.kind, data }; cur.parts.push(np); putPart(np);
+    } else {
+      cur.bars.forEach((b, i) => { PF.forEach((k) => { delete b[k]; }); Object.assign(b, clone(sv.idx[i] || empty(b))); delete b.ly; });
+    }
+    cur.bars.forEach((b, i) => { const o = sv.idx[i]; if (o && o.ly && !(b.ly && b.ly.some(Boolean))) b.ly = clone(o.ly); });
+    mcur = { i: 0, c: 0 }; persist(); render(false); drawPrev('#vprev'); syncVmel(); G.toast('파트를 불러왔어요');
+  }
   function drawParts() {
     ['#parts', '#vparts'].forEach((q) => {
       const box = $(q); if (!box) return; box.innerHTML = ''; if (!cur) return;
@@ -1119,6 +1141,7 @@
       const add = mk('button', 'pchip add', '＋ 파트'); add.onclick = () => pickModal('어떤 파트를 추가할까요?', PKINDS.map(([k, l]) => ({ label: l, val: k })), (k) => addPart(k, partName(k), false)); box.append(add);
       const rn = mk('button', 'pchip', '이름'); rn.onclick = () => { ensureParts(); const p = curPart(), v = window.prompt('파트 이름', p.name); if (v && v.trim()) { p.name = v.trim(); persist(); drawParts(); } }; box.append(rn);
       const cp = mk('button', 'pchip', '복제'); cp.title = '이 파트를 그대로 복사해 새 파트로 (기타 2 만들 때)'; cp.onclick = () => { ensureParts(); const p = curPart(); addPart(p.kind, p.name + ' 복사', true); }; box.append(cp);
+      const im = mk('button', 'pchip', '파일에서 불러오기'); im.title = 'MusicXML·MIDI 파일의 파트를 이 곡에 넣기'; im.onclick = () => { let fi = $('#pfile'); if (!fi) { fi = document.createElement('input'); fi.type = 'file'; fi.id = 'pfile'; fi.accept = '.musicxml,.xml,.mxl,.mid,.midi'; fi.hidden = true; document.body.append(fi); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (f) importPartFile(f); }; } fi.click(); }; box.append(im);
       const dl = mk('button', 'pchip del', '삭제'); dl.onclick = delPart; box.append(dl);
     });
   }
