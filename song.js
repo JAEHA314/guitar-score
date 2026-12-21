@@ -532,7 +532,7 @@
       if (cur) { ensureParts(); const pt = curPart(); if (pt) { pt.tone = t.value; persist(); } }
       document.querySelectorAll('[data-tone]').forEach((x) => { x.value = t.value; }); drawPrev('#bprev', true);
     };
-    const th = document.querySelector('#tonehold'); if (th) th.append(t); else c.insertAdjacentElement('afterend', t);
+    const ly = document.querySelector('#lymode'); if (ly) ly.insertAdjacentElement('afterend', t); else c.insertAdjacentElement('afterend', t);
   });
   // ---- 코드 강조(노란 형광) / 마디 표시(형광펜·빨간펜) ----
   const LSG = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } }, LSS = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* noop */ } };
@@ -563,7 +563,7 @@
       persist(); drawPrev('#vprev');
     }, true);
   })();
-  const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || 'ac'; document.querySelectorAll('[data-tone]').forEach((x) => { x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
+  const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || 'ac'; document.querySelectorAll('[data-tone]').forEach((x) => { x.hidden = !(pt && pt.kind === 'guitar'); x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
   let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
   const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
   function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = b.id === 'vplay' ? (on ? '■' : '▶') : (on ? '■' : '▶'); if (b.id === 'vplay') { b.title = on ? '정지' : '재생'; b.setAttribute('aria-label', b.title); } b.classList.toggle('on', on); }); }

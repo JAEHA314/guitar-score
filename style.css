@@ -567,3 +567,6 @@ details.notation summary{cursor:pointer}
   #p-songs>section>[data-pane="b"]>.zwrap{flex:1 1 auto!important;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   #p-songs #bprev.miniprev{flex:none;min-height:0;max-height:none!important;margin-bottom:0!important}
 }
+
+.sbtns select[data-tone]{height:42px;border-radius:12px;padding:0 12px;font-weight:600}
+.sbtns select[data-tone][hidden]{display:none}
