@@ -63,7 +63,8 @@
   /* ---------- TAB + 음표 기둥 그리기 ---------- */
   const UX = 13, LM = 46, TOP = 50, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
   // 가사가 길면 그 마디의 음표 간격을 넓혀서 겹치지 않게
-  const LYF = 13, lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.52 : 1.0), 0) * LYF + 7;
+  const LYF = 13; let LYS = 1;   // LYS: '코드·가사만' 보기에서 가사 글자·여백을 줄이는 배율
+  const lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.52 : 1.0), 0) * LYF * LYS + (LYS < 1 ? 3 : 7);
   function barScale(bar) {
     if (!bar.ly || !bar.p) return 1;
     let f = 1, prev = null;
@@ -76,9 +77,15 @@
   }
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 16 + (showTS && !first ? TSX : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
-  function drawSystem(bars, isFirstSystem, edit, dia, notab) {
-    const LO = notab === 2, lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
-    const scl = bars.map(barScale), widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
+  function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW) {
+    const LO = notab === 2; LYS = LO ? 12 / 13 : 1;
+    const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 10;
+    const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
+    if (LO && fitW) {   // 줄 전체 길이를 맞추기 위해 마디 폭을 비례해서 늘림
+      const fixed = widths.reduce((a, w, i) => a + w - TS[bars[i].p.ts].len * UX * scl[i], 0), vary = widths.reduce((a, w, i) => a + TS[bars[i].p.ts].len * UX * scl[i], 0);
+      const k = (fitW - LM - fixed - 2) / vary;
+      if (k > 1) { for (let i = 0; i < scl.length; i++) scl[i] *= k; widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i])); }
+    }
     const total = LM + widths.reduce((a, w) => a + w, 0);
     const hasLy = LO || edit || bars.some((b) => b.ly && b.ly.some(Boolean)), W = total + 2, H = (LO ? TOP + 4 : notab ? LY + 22 : S0 + 62) + (hasLy ? 24 : 0);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
@@ -104,7 +111,7 @@
         svg.append(el('rect', { x: bx - 2, y: 3, width: w, height: 15, fill: 'none', class: 'ln', 'stroke-width': 1 }));
         svg.append(el('text', { x: bx + 3, y: 14.5, 'font-size': 10.5, 'font-weight': 700 }, bar.label));
       }
-      svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 19 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
+      svg.append(el('text', { x: bx + shift, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, ch.name.replace(' (예시)', '')));
       dpts.push({ f: ch, x: bx + shift });
       const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0 }];
       svg.append(el('text', { x: bx + 2, y: TOP - (notab ? 5 : 3), 'font-size': 11, 'font-weight': 700, opacity: .85 }, String(bar.no)));
@@ -113,7 +120,7 @@
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       chs.forEach((x) => {
         const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k });
-        svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 19 : 16, 'font-weight': 700 }, nm));
+        svg.append(el('text', { x: f2.x - 6, y: TOP - 17, 'font-size': LO ? 18 : 16, 'font-weight': 700 }, nm));
       });
       if (!notab) for (const it of items) for (const nt of it.notes) {
         svg.append(el('rect', { class: 'bg', x: it.x - 6.5, y: sy(nt.str) - 6, width: 13, height: 12 }));
@@ -183,7 +190,7 @@
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
         const w = bar.ly && bar.ly[tt];
-        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': LO ? 15 : LYF, 'text-anchor': 'middle', class: 'lyr' }, w));
+        if (w && !edit) svg.append(el('text', { x: px(tt), y: H - 9, 'font-size': LYF * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
       }
       bx += barW;
     });
@@ -205,6 +212,7 @@
   }
   // 곡 전체: 한 줄 폭을 넘으면 다음 줄로
   function systems(bars, maxW = 1180, perLine = 4, edit = false, dia = false, fit = 1.3, notab = false) {
+    LYS = notab === 2 ? 12 / 13 : 1;
     const out = []; let cur = [], w = LM;
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
@@ -213,7 +221,7 @@
       cur.push({ ...b }); w += bw;
     });
     if (cur.length) { cur[cur.length - 1].last = true; out.push(cur); }
-    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit, dia, notab); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
+    return out.map((sys, k) => { const svg = drawSystem(sys, k === 0, edit, dia, notab, notab === 2 ? maxW : 0); const vw = Number(svg.getAttribute('viewBox').split(' ')[2]); svg.style.width = notab === 2 ? '100%' : (sys.length >= perLine && vw >= maxW * 0.6 ? 100 : Math.min(100, (vw / maxW) * 100)) + '%'; return svg; });
   }
 
   /* ---------- 화면: 탭 전환 ---------- */
