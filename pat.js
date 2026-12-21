@@ -81,22 +81,23 @@
   const barWidth = (p, showTS, first, f = 1) => TS[p.ts].len * UX * f + 26 + (showTS && !first ? TSX : 0) + (first ? (G.leadX || 0) : 0);
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
+    const LMs = (!isFirstSystem && !notab) ? LM - 33 : LM;   // TAB 글자가 없는 둘째 줄부터는 TAB 자리만큼 왼쪽으로 넓힘
     const LO = notab === 2; LYS = fitW ? (fs || 12) / 13 : 1;
     const lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + 5 * lh + 7;
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
-      const wb = (fitW - LM - 2) / bars.length;
+      const wb = (fitW - LMs - 2) / bars.length;
       for (let i = 0; i < scl.length; i++) scl[i] = Math.max(1, (wb - 26 - (bars[i].showTS && i > 0 ? TSX : 0) - (i === 0 ? (G.leadX || 0) : 0)) / (TS[bars[i].p.ts].len * UX));
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
-    const total = LM + widths.reduce((a, w) => a + w, 0);
+    const total = LMs + widths.reduce((a, w) => a + w, 0);
     const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 58, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 52;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + OFF + (5 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(5), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
-    if (LO) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
-    else if (notab) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
-    else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LM - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
-    svg.append(el('line', { class: 'ln', x1: LM - 8, x2: LM - 8, y1: bt, y2: bb, 'stroke-width': 1.4 }));
+    if (LO) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
+    else if (notab) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: sy(2.5), y2: sy(2.5), 'stroke-width': 1 }));
+    else for (let i = 0; i < 6; i++) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: sy(i), y2: sy(i), 'stroke-width': 1 }));
+    svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: LMs - 8, y1: bt, y2: bb, 'stroke-width': 1.4 }));
     if (!notab && isFirstSystem) ['T', 'A', 'B'].forEach((c, i) => svg.append(el('text', { x: 12, y: TOP + 14 + i * 16, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }, c)));
     const drawTS = (t, x) => {
       svg.append(el('text', { x, y: notab ? LY - 2 : TOP + 20, 'text-anchor': 'middle', 'font-size': notab ? 11 : 17, 'font-weight': 700 }, String(t.n)));
@@ -104,7 +105,7 @@
     };
     const realStep = (s) => !s.hide && s.k !== 'r', edgePm = (bar, last) => { const st = bar.p.steps.filter(realStep), s0 = last ? st[st.length - 1] : st[0]; return !!(s0 && s0.pm); };
     const endCh = (bar) => (bar.chs && bar.chs.length ? bar.chs.slice().sort((a, c) => a.k - c.k)[bar.chs.length - 1].ch : bar.ch);
-    let bx = LM; const geo = [], dpts = [], lastOn = {};
+    let bx = LMs; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       const shift = (bar.showTS && b > 0 ? TSX : 0) + (b === 0 ? (G.leadX || 0) : 0);
