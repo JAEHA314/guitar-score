@@ -94,14 +94,21 @@
     if (!cur.cset.length) { box.append(mk('span', 'hint', '아직 등록한 코드가 없어요.')); return; }
     if (!cur.cset.some((s) => s.id === selSlot)) selSlot = null;
     const grid = mk('div', 'slgrid');
-    cur.cset.forEach((sl) => {
+    const mkCard = (sl, alt) => {
       const f = formOf(sl);
       const card = mk('button', 'slmini' + (f ? '' : ' no') + (sl.id === selSlot ? ' sel' : ''));
       const m = mk('div', 'mini');
       if (f) m.append(G.diagram(f, '')); else m.append(mk('span', 'nolinktxt', '폼 없음'));
-      card.append(mk('b', '', slLabel(sl)), m);
+      card.append(mk('b', '', alt ? slLabel(sl).slice(sl.name.length).trim() : slLabel(sl)), m);
       card.onclick = () => { selSlot = selSlot === sl.id ? null : sl.id; if (pickFor !== selSlot) pickFor = null; drawSlots(); };
-      grid.append(card);
+      return card;
+    };
+    [...new Set(cur.cset.map((s) => s.name))].forEach((nm) => {   // 이름이 같은 코드는 한 카드로 묶어서 보여줌
+      const grp = cur.cset.filter((s) => s.name === nm);
+      if (grp.length === 1) { grid.append(mkCard(grp[0], false)); return; }
+      const w = mk('div', 'slgrp'); w.style.gridColumn = 'span ' + Math.min(grp.length, 4);
+      const row = mk('div', 'grow'); grp.forEach((sl) => row.append(mkCard(sl, true)));
+      w.append(mk('b', '', nm), row); grid.append(w);
     });
     box.append(grid);
     const sl = cur.cset.find((s) => s.id === selSlot);
