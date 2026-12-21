@@ -1007,7 +1007,7 @@
       let mw = null;
       if (melShown) {
         const gm0 = svg._geo, vw0 = parseFloat(svg.style.width) || 100;
-        const msvg = G.melSVG({ one: one1, key: cur.key || 0, W: gm0.W, hasLy: cur.bars.some((b) => b.ly && b.ly.some(Boolean)) || lyMode, sel: melMode ? mcur : null, showTS: !tabShown, chords: !tabShown, lyEdit: edit,
+        const msvg = G.melSVG({ one: one1, ref: (() => { const a = []; cur.bars.forEach((b) => (b.mel || []).forEach((n) => { if (!n.r) a.push(n.dia); })); a.sort((p, q) => p - q); return a.length ? a[a.length >> 1] : 34; })(), key: cur.key || 0, W: gm0.W, hasLy: cur.bars.some((b) => b.ly && b.ly.some(Boolean)) || lyMode, sel: melMode ? mcur : null, showTS: !tabShown, chords: !tabShown, lyEdit: edit,
           bars: gm0.bars.map((g) => ({ g, bar: cur.bars[g.no - 1], prevBar: cur.bars[g.no - 2], no: g.no, dno: dnoOf(g.no - 1), ts: g.ts, showTS: g.showTS, last: g.no === cur.bars.length, chords: g.cz.map((c) => ({ x: c.x, name: c.name })) })) });
         mw = mk('div', 'melw'); mw.append(msvg); mw._geo = gm0; mw._sv = msvg; mw.style.width = vw0 + '%'; msvg.style.width = '100%'; w._mel = mw;
         if (melMode && mini) melOverlay(mw, msvg, gm0, bars);

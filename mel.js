@@ -18,8 +18,8 @@
   G.melSVG = function (opts) {
     const KS = opts.one ? 0 : (opts.key || 0), SH_L = [3, 0, 4, 1, 5, 2, 6], FL_L = [6, 2, 5, 1, 4, 0, 3], SH_D = [38, 35, 39, 36, 33, 37, 34], FL_D = [34, 37, 33, 36, 32, 35, 31];
     const kAlt = (dia) => { const L = ((dia % 7) + 7) % 7; return KS > 0 ? (SH_L.slice(0, KS).includes(L) ? 1 : 0) : KS < 0 ? (FL_L.slice(0, -KS).includes(L) ? -1 : 0) : 0; };
-    const ONE = !!opts.one, Y = (d) => (ONE ? TOPY + 2 * LG : diaToY(d));
-    const { W, bars } = opts, H = opts.hasLy ? G.mel.HLY : G.mel.H;
+    const ONE = !!opts.one, REF = opts.ref == null ? 34 : opts.ref, MID = TOPY + 2 * LG, Y = (d) => (ONE ? Math.max(8, Math.min(H0 - 12, MID - (d - REF) * HS)) : diaToY(d)), DN = (d) => (ONE ? d > REF : d >= 34);
+    const { W, bars } = opts, H = opts.hasLy ? G.mel.HLY : G.mel.H, H0 = G.mel.H;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'melsvg' });
     if (!bars.length) return svg;
     const x0 = bars[0].g.x0, x1 = bars[bars.length - 1].g.x0 + bars[bars.length - 1].g.w0;
@@ -51,7 +51,7 @@
         if (n.d === 16) { svg.append(el('ellipse', { class: 'ln', cx: x, cy: y, rx: 5.6, ry: 3.9, fill: 'none', 'stroke-width': 1.5 })); }
         if ([3, 6, 12].includes(n.d)) svg.append(el('circle', { class: 'dot', cx: x + 9, cy: y + (n.dia % 2 ? 0 : -4), r: 1.8 }));
         if (n.d < 16) {
-          const down = !ONE && n.dia >= 34, sx = down ? x - 4.7 : x + 4.7, ey = down ? y + 27 : y - 27;
+          const down = DN(n.dia), sx = down ? x - 4.7 : x + 4.7, ey = down ? y + 27 : y - 27;
           S.set(n, { x: sx, y: ey, down });
           svg.append(el('line', { class: 'ln', x1: sx, x2: sx, y1: y, y2: ey, 'stroke-width': 1.3 }));
         }
@@ -63,14 +63,14 @@
       const arc = (x1, x2, y, up) => { if (x2 - x1 < 6) return; const yy = y + (up ? -5 : 5), dy = up ? -9 : 9; svg.append(el('path', { class: 'ln', d: `M${x1} ${yy} Q${(x1 + x2) / 2} ${y + dy * 1.8} ${x2} ${yy}`, fill: 'none', 'stroke-width': 1.3 })); };
       const firstNote = (bb) => ((bb && bb.mel) || []).slice().sort((p, q) => p.c - q.c).find((q) => !q.r);
       notes.forEach((n, k) => {
-        if (!n.tie || n.r) return; const nx = notes.slice(k + 1).find((q) => !q.r), x1 = X(n.c) + 6, y = Y(n.dia), up = !ONE && n.dia >= 34;
+        if (!n.tie || n.r) return; const nx = notes.slice(k + 1).find((q) => !q.r), x1 = X(n.c) + 6, y = Y(n.dia), up = DN(n.dia);
         if (nx) { if (nx.dia === n.dia) arc(x1, X(nx.c) - 6, y, up); return; }
         const nb = bars[bi + 1], f = nb && firstNote(nb.bar);
         if (nb && f && f.dia === n.dia) arc(x1, nb.g.tx0 + f.c * nb.g.tw - 6, y, up); else arc(x1, g.x0 + g.w0 - 4, y, up);
       });
       if (bi === 0 && B.prevBar) {   // 줄이 바뀌어 앞 줄에서 이어져 온 붙임줄
         const pn = (B.prevBar.mel || []).slice().sort((p, q) => p.c - q.c).filter((q) => !q.r).pop(), f = firstNote(bar);
-        if (pn && pn.tie && f && f.dia === pn.dia) arc(g.x0 + 2, X(f.c) - 6, Y(f.dia), !ONE && f.dia >= 34);
+        if (pn && pn.tie && f && f.dia === pn.dia) arc(g.x0 + 2, X(f.c) - 6, Y(f.dia), DN(f.dia));
       }
       // 이어진 8분·16분음표는 빔으로 묶고, 혼자인 건 꼬리표
       const beamed = new Set(); beams.forEach((r) => r.forEach((n) => beamed.add(n)));
