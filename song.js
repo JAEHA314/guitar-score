@@ -1156,12 +1156,12 @@
   const openSong = (s) => { try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = cur.cset.length ? (cur.pats.length ? 'b' : 'r') : 'c'; G.go('sview'); };
 
   /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
-  const PKINDS = [['guitar', '기타'], ['bass', '베이스'], ['drum', '드럼'], ['vocal', '보컬'], ['keys', '건반']];
+  const PKINDS = [['guitar', 'Guitar'], ['vocal', 'Vocal'], ['bass', 'Bass'], ['drum', 'Drum'], ['keys', 'Keyboard']];
   const PF = ['free', 'pat', 'pc', 'mel'];     // 파트마다 따로 가지는 마디 내용 (코드·가사·마디 구성은 모든 파트가 공유)
   const NSTR = () => { const p = curPart(); return p && p.kind === 'bass' ? 4 : 6; };   // 베이스 파트는 4줄 TAB
   const curPart = () => (cur && cur.parts && cur.parts.find((p) => p.id === cur.ap)) || null;
   const tabless = () => { const p = curPart(); return !!p && ['vocal', 'keys', 'drum'].includes(p.kind); };
-  function ensureParts() { if (!cur.parts) { cur.parts = [{ id: uid(), name: '기타', kind: 'guitar' }]; cur.ap = cur.parts[0].id; } }
+  function ensureParts() { if (!cur.parts) { cur.parts = [{ id: uid(), name: 'Guitar', kind: 'guitar' }]; cur.ap = cur.parts[0].id; } }
   function ensureIds() {
     const seen = new Set();
     cur.bars.forEach((b) => { if (!b.id || seen.has(b.id)) { const old = b.id; b.id = uid(); if (old) cur.parts.forEach((p) => { if (p.data && p.data[old]) p.data[b.id] = clone(p.data[old]); }); } seen.add(b.id); });
@@ -1220,7 +1220,7 @@
   function drawParts() {
     ['#parts', '#vparts'].forEach((q) => {
       const box = $(q); if (!box) return; box.innerHTML = ''; if (!cur) return;
-      const ps = cur.parts || [{ id: '_', name: '기타', kind: 'guitar' }], act = cur.ap || (ps[0] || {}).id, edit = q === '#parts';
+      const ps = cur.parts || [{ id: '_', name: 'Guitar', kind: 'guitar' }], act = cur.ap || (ps[0] || {}).id, edit = q === '#parts';
       if (!edit && ps.length < 2) { box.hidden = true; return; } box.hidden = false;
       if (!edit) {
         const vs = visIds(), pls = playIds();
