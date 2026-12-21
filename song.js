@@ -166,7 +166,7 @@
     });
     box.append(grid);
     const sl = cur.cset.find((s) => s.id === selSlot);
-    if (!sl) { box.append(mk('div', 'hint', '코드를 누르면 코드폼 연결·수정 메뉴가 나와요.')); return; }
+    if (!sl) return;
     const f = formOf(sl);
     const panel = mk('div', 'slpanel');
     panel.append(mk('b', 'slname', slLabel(sl) + (f ? '' : '  — 코드폼이 아직 연결되지 않았어요')));
@@ -566,7 +566,7 @@
   const syncToneSel = () => { const pt = curPart(), v = (pt && pt.tone) || 'ac'; document.querySelectorAll('[data-tone]').forEach((x) => { x.value = v; x.title = (pt ? pt.name + ' 파트의 ' : '') + '기타 소리 고르기'; }); };
   let resume = null;   // 정지한 자리 { t: 악보 속 초, bar, target }
   const barAtT = (d, t) => { let i = 0; d.bars.forEach((b, k) => { if (b <= t + 1e-6) i = k; }); return i; };
-  function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = b.id === 'vplay' ? (on ? '■' : '▶') : (on ? '■ 정지' : '▶ 재생'); if (b.id === 'vplay') { b.title = on ? '정지' : '재생'; b.setAttribute('aria-label', b.title); } b.classList.toggle('on', on); }); }
+  function syncPlayBtns(on) { document.querySelectorAll('[data-play]').forEach((b) => { b.textContent = b.id === 'vplay' ? (on ? '■' : '▶') : (on ? '■' : '▶'); if (b.id === 'vplay') { b.title = on ? '정지' : '재생'; b.setAttribute('aria-label', b.title); } b.classList.toggle('on', on); }); }
   function stopPlay() { if (G.player) G.player.stop(); }
   function startPlay(target, from) {
     if (!cur || !cur.bars.length) return G.toast('재생할 마디가 없어요');
@@ -1118,7 +1118,7 @@
     if (!tgt) return;
     msg.textContent = ''; playTarget = box === 'v' ? '#vprev' : '#bprev'; if (box === 'v') startBar = i; markBar(i, 'start', true);
     const r = tgt.getBoundingClientRect(), st = document.querySelector(box === 'v' ? '#vstk' : '#stk'), off = st ? st.getBoundingClientRect().bottom : 60;
-    const vs = box === 'v' ? vsc() : (matchMedia('(min-width:760px)').matches ? $('#bprev') : null);
+    const vs = box === 'v' ? vsc() : (matchMedia('(min-width:760px)').matches ? $('#bprev').parentElement : null);
     if (vs) { const sr = vs.getBoundingClientRect(); vs.scrollTo({ top: vs.scrollTop + r.top - sr.top - 60, behavior: 'smooth' }); } else window.scrollTo({ top: window.scrollY + r.top - off - 30, behavior: 'smooth' });
     const w = root.querySelector('.zwrap, .zwrap2') ; if (w && w.scrollLeft) w.scrollLeft = 0;
   }
@@ -1357,9 +1357,16 @@
       if (edit) { box.append(mk('span', 'tdl', '악보 파트')); syncToneSel(); }
       let dragged = false;
       ps.forEach((p) => {
-        const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.dataset.pid = p.id; b.title = '눌러서 선택 · 끌어서 순서 바꾸기'; b.style.touchAction = 'none';
+        const b = mk('button', 'pchip' + (p.id === act ? ' on' : ''), p.name); b.dataset.pid = p.id; b.title = '눌러서 선택 · 길게 누르면 이름 수정 · 끌어서 순서 바꾸기'; b.style.touchAction = 'none';
         b.onclick = () => { if (dragged) { dragged = false; return; } switchPart(p.id); };
+        b.oncontextmenu = (e) => e.preventDefault();
         b.onpointerdown = (e) => {
+          if (edit) {
+            const lx = e.clientX, ly = e.clientY; let lt = setTimeout(() => { lt = null; cleanLp(); dragged = true; setTimeout(() => { dragged = false; }, 400); const v = window.prompt('파트 이름', p.name); if (v && v.trim()) { p.name = v.trim(); persist(); drawParts(); } }, 600);
+            const lm = (ev) => { if (Math.hypot(ev.clientX - lx, ev.clientY - ly) > 8) cleanLp(); };
+            function cleanLp() { if (lt) { clearTimeout(lt); lt = null; } document.removeEventListener('pointermove', lm); document.removeEventListener('pointerup', cleanLp); document.removeEventListener('pointercancel', cleanLp); }
+            document.addEventListener('pointermove', lm); document.addEventListener('pointerup', cleanLp); document.addEventListener('pointercancel', cleanLp);
+          }
           if (ps.length < 2) return; const sx = e.clientX, sy = e.clientY; let on = false, over = null;
           const mv = (ev) => {
             if (!on && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) { on = true; b.classList.add('dragging'); }
@@ -1378,7 +1385,6 @@
       });
       if (!edit) return;
       const add = mk('button', 'pchip add', '＋'); add.title = '파트 추가'; add.setAttribute('aria-label', '파트 추가'); add.onclick = () => pickModal('어떤 파트를 추가할까요?', PKINDS.map(([k, l]) => ({ label: l, val: k })).concat([{ label: '파일에서 불러오기', val: '_file' }]), (k) => { if (k === '_file') pickPartFile(); else addPart(k, partName(k), false); }); box.append(add);
-      const rn = mk('button', 'pchip', '이름'); rn.onclick = () => { ensureParts(); const p = curPart(), v = window.prompt('파트 이름', p.name); if (v && v.trim()) { p.name = v.trim(); persist(); drawParts(); } }; box.append(rn);
       const cp = mk('button', 'pchip', '복제'); cp.title = '이 파트를 그대로 복사해 새 파트로 (기타 2 만들 때)'; cp.onclick = () => { ensureParts(); const p = curPart(); addPart(p.kind, p.name + ' 복사', true); }; box.append(cp);
       if (!ps.length) box.append(mk('span', 'tdl', '파트가 없어요 — ＋ 파트로 새로 만드세요'));
       else { const dl = mk('button', 'pchip del', '삭제'); dl.onclick = delPart; box.append(dl); }

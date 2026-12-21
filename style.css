@@ -564,5 +564,6 @@ details.notation summary{cursor:pointer}
   #p-songs>section>[data-pane]:not([hidden]){flex:1 1 auto;min-height:0;overflow-y:auto}
   #p-songs>section>[data-pane="b"]:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
   #p-songs>section>[data-pane="b"]>*{flex:none}
-  #p-songs #bprev{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-bottom:0}
+  #p-songs>section>[data-pane="b"]>.zwrap{flex:1 1 auto!important;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #p-songs #bprev.miniprev{flex:none;min-height:0;max-height:none!important;margin-bottom:0!important}
 }
