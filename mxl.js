@@ -49,15 +49,16 @@
     const bars = Array.from({ length: nbars }, () => ({ id: uid() + Math.random().toString(36).slice(2, 5), chord: null, pat: null })), harm = Array(nbars).fill(null), weight = Array.from({ length: nbars }, () => Array(12).fill(0));
     const parts = [], blen = Array(nbars).fill(len);
     partsEl.forEach((pe, pi) => {
-      let div = 1, hasTab = false, strMax = 0, lyrics = 0; const lastOf = {}, mlen = [], techPend = {}, prevFret = {}, pms = Array.from({ length: nbars }, () => new Set()); let pmOn = false, pmLine = false; const mel = Array.from({ length: nbars }, () => new Map()), cells = Array.from({ length: nbars }, () => []), lyr = Array.from({ length: nbars }, () => ({}));
+      let div = 1, hasTab = false, strMax = 0, lyrics = 0; const lastOf = {}, mlen = [], techPend = {}, prevFret = {}, pms = Array.from({ length: nbars }, () => new Set()); let pmOn = false, pmLine = false, pmPend = false; const mel = Array.from({ length: nbars }, () => new Map()), cells = Array.from({ length: nbars }, () => []), lyr = Array.from({ length: nbars }, () => ({}));
       qa(pe, ':scope > measure').slice(0, nbars).forEach((me, bi) => {
         const dv = q(me, 'divisions'); if (dv) div = parseFloat(dv.textContent) || div; const u = div / 4; let pos = 0, lastStart = 0, maxPos = 0, implicit = me.getAttribute('implicit') === 'yes' || me.getAttribute('number') === '0';
         [...me.children].forEach((ch) => {
           maxPos = Math.max(maxPos, pos);
           if (ch.nodeName === 'direction') {
-            const words = qa(ch, 'words').map((w) => w.textContent).join(' ');
-            if (/^\s*(p\.?\s?m\.?|palm\s*mute)/i.test(words)) { pmOn = true; pmLine = false; }
-            qa(ch, 'dashes, bracket').forEach((d) => { const ty = d.getAttribute('type'); if (ty === 'start') { if (pmOn) pmLine = true; } else if (ty === 'stop') pmOn = false; });
+            const words = qa(ch, 'words, rehearsal, other-direction').map((w) => w.textContent).join(' ');
+            const dl = qa(ch, 'dashes, bracket'), dst = dl.some((d) => d.getAttribute('type') === 'start');
+            if (/(^|[\s(\[])(p\.?\s?m\.?(?=$|[\s\-_.,)\]~—–])|palm\s*mut)/i.test(words)) { pmOn = true; pmLine = dst || pmPend; pmPend = false; } else if (dst) { if (pmOn) pmLine = true; else pmPend = true; }
+            dl.forEach((d) => { if (d.getAttribute('type') === 'stop') { pmOn = false; pmPend = false; } });
           } else if (ch.nodeName === 'backup') pos -= num(ch, 'duration', 0); else if (ch.nodeName === 'forward') pos += num(ch, 'duration', 0);
           else if (ch.nodeName === 'harmony' && pi === 0) { const r = q(ch, 'root-step'); if (r && harm[bi] === null) { const pc = (STEP[r.textContent] + num(ch, 'root-alter', 0) + 12) % 12, k = q(ch, 'kind'), kt = k ? k.textContent : 'major'; let suf = k && k.getAttribute('text') != null && k.getAttribute('text') !== '' ? k.getAttribute('text') : (SUF[kt] !== undefined ? SUF[kt] : ''); if (k && k.getAttribute('text') === '' ) suf = SUF[kt] || ''; harm[bi] = NM[pc] + suf; } }
           else if (ch.nodeName === 'note') {
@@ -88,7 +89,7 @@
               note.t = tt; prevFret[sk] = note.fret;
               const nh = q(ch, 'notehead'); if (nh && nh.textContent.trim() === 'x') note.dead = 1;
             }
-            if (qa(ch, 'technical other-technical, technical palm-mute').some((e) => /p\.?\s?m|palm/i.test(e.textContent) || e.nodeName === 'palm-mute') || pmOn) note.pm = 1;
+            if (qa(ch, 'technical *, articulations *, play mute').some((e) => /^(palm-mute|mute)$/i.test(e.nodeName) && /palm|^\s*$/i.test(e.textContent) || /\bp\.?\s?m\b|palm/i.test(e.textContent) && /other|text|mute/i.test(e.nodeName)) || pmOn) note.pm = 1;
             const ly0 = qa(ch, 'lyric').find((e) => qa(e, 'text').some((t) => t.textContent.trim()));
             if (ly0 && c < len && !lyr[bi][c]) { const tx = qa(ly0, 'text').map((t) => t.textContent.trim()).filter(Boolean).join(' '), sy = (q(ly0, 'syllabic') || {}).textContent; lyr[bi][c] = tx + (sy === 'begin' || sy === 'middle' ? '-' : ''); lyrics++; }
             const m = mel[bi].get(c); if (!m || midi > m.midi) mel[bi].set(c, note);
