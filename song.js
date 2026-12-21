@@ -395,7 +395,7 @@
     if (cols[0] > 0) steps.push({ u: cols[0], k: 'r', rows: [] });
     cols.forEach((c, i) => {
       const nx = i + 1 < cols.length ? cols[i + 1] : len, gap = Math.max(1, nx - c), cs = F.cells.filter((z) => z.c === c), dm = Math.max(...cs.map((z) => z.d || 0)), d = dm ? Math.min(dm, gap) : gap;
-      steps.push({ u: d, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '' })), pm: (F.pm || []).includes(c) });
+      steps.push({ u: d, du: dm || undefined, k: 'n', rows: [], fr: cs.sort((x, y) => x.s - y.s).map((z) => ({ str: z.s, fret: z.f, t: z.t || '' })), pm: (F.pm || []).includes(c) });
       if (gap - d > 0) steps.push({ u: gap - d, k: 'r', rows: [] });
     });
     return { id: 'free', name: '직접 입력', ts, steps };
