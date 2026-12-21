@@ -42,33 +42,41 @@
     pre.gain.value = 10; ws.curve = distCurve; ws.oversample = 'none'; cab.type = 'lowpass'; cab.frequency.value = 3400; out.gain.value = 0.18 * (vols[k] !== undefined ? vols[k] : 1);
     pre.connect(ws); ws.connect(cab); cab.connect(out); out.connect(master); buses[k] = { pre, out }; return pre;
   }
+  let skipped = 0;
+  const waves = {};
+  function getWave(kind) {   // 음 하나를 소리 발생기 1개로 내기 위해, 삼각파+톱니파 섞은 파형을 미리 만들어 둠 (CPU 절반)
+    if (waves[kind]) return waves[kind];
+    const N = 64, re = new Float32Array(N), im = new Float32Array(N), saw = kind === 'dist' ? 1 : kind === 'bass' ? 0.45 : 0.22, tri = kind === 'dist' ? 0 : 1;
+    for (let n = 1; n < N; n++) { const t = n % 2 ? ((n - 1) / 2 % 2 ? -1 : 1) * 8 / (Math.PI * Math.PI) / (n * n) : 0; im[n] = tri * t + saw * (2 / Math.PI) / n * (n % 2 ? 1 : -1); }
+    return (waves[kind] = ctx.createPeriodicWave(re, im));
+  }
   function pluck(ev, when, lvl) {
     if (!isFinite(ev.m) || !isFinite(when)) return;   // 잘못된 음 하나 때문에 재생이 끊기지 않게
-    if (act > 48 && !ev.lead) return;   // 소리가 너무 많이 겹치면 새 음을 건너뜀 (지지직거림 방지)
+    if (act > 140 && !ev.lead) { skipped++; return; }   // 소리가 너무 많이 겹치면 새 음을 건너뜀 (지지직거림 방지)
     const f = 440 * Math.pow(2, (ev.m - 69) / 12), dist = (ev.tn || G.tone) === 'dist' && ev.k === 'g' && !ev.x, bass = ev.k === 'b';
-    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    o1.type = dist ? 'sawtooth' : 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = dist ? f * 1.006 : f; g2.gain.value = ev.x ? 0.05 : dist ? 0.5 : bass ? 0.45 : 0.22; lp.type = 'lowpass';
-    o1.connect(lp); o2.connect(g2); g2.connect(lp);
+    const o1 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.setPeriodicWave(getWave(dist ? 'dist' : bass ? 'bass' : 'ac')); o1.frequency.value = f; lp.type = 'lowpass';
+    o1.connect(lp);
     lp.connect(g); g.connect(dist ? getBus(ev.p) : master);   // 디스토션은 모든 음을 하나의 앰프(공용 왜곡 장치)로 모아서 찌그러뜨림 → 소리가 겹쳐도 찢어지지 않음
     const pv = ev.p !== undefined && vols[ev.p] !== undefined ? vols[ev.p] : 1;
     const vel = (ev.soft ? 0.5 : 0.9) * lvl * (ev.x ? 0.5 : 1) * (dist ? 1 : pv) * (bass ? 1.5 : 1);
-    const ring = (ev.x || ev.pm ? 1 : act > 24 ? 0.4 : 0.65) * (ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(dist ? 1.8 : 2.2, ev.d + 0.3) : Math.min(dist ? 2 : 3.6, Math.max(ev.d, 0.9)));   // 울림은 안 들리게 되는 지점에서 끝냄 (동시에 울리는 음 수 줄임)
+    const ring = (ev.x || ev.pm ? 1 : 0.95) * (ev.x ? 0.07 : ev.pm ? (dist ? 0.16 : 0.24) : ev.strum ? Math.min(dist ? 1.8 : 2.2, ev.d + 0.3) : Math.min(dist ? 2 : 3.6, Math.max(ev.d, 0.9)));   // 울림은 안 들리게 되는 지점에서 끝냄 (동시에 울리는 음 수 줄임)
     if (dist) { lp.frequency.setValueAtTime(Math.min(6000, f * 10), when); lp.frequency.exponentialRampToValueAtTime(Math.max(700, f * 2), when + 0.5); }
     else if (bass) { lp.frequency.setValueAtTime(Math.max(900, f * 9), when); lp.frequency.exponentialRampToValueAtTime(Math.max(420, f * 3), when + 0.35); }   // 베이스: 작은 스피커에서도 들리게 배음을 살림
     else { lp.frequency.setValueAtTime(Math.min(9000, f * (ev.soft ? 4 : ev.x ? 1.2 : 8)), when); lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.4), when + 0.45); }
     g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vel * 0.32, when + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0008, when + ring);
-    if (ev.slide) { o1.detune.setValueAtTime(ev.slide * 100, when); o1.detune.linearRampToValueAtTime(0, when + 0.11); o2.detune.setValueAtTime(ev.slide * 100, when); o2.detune.linearRampToValueAtTime(0, when + 0.11); }
+    if (ev.slide) { o1.detune.setValueAtTime(ev.slide * 100, when); o1.detune.linearRampToValueAtTime(0, when + 0.11); }
     if (ev.bend) {   // 벤딩: 고른 폭만큼 올림. 릴리즈가 있으면 그린 위치(bp)에서 내려와 다음 음 자리로 돌아옴
       const B = ev.bend, T = Math.max(0.15, ev.d), t0 = when + 0.03, up = B.fast ? 0.05 : Math.min(0.28, T * (B.rel ? B.bp : 0.6) * 0.8), pk = B.rel ? Math.max(t0 + up, when + T * B.bp) : t0 + up;
-      [o1, o2].forEach((o) => { o.detune.setValueAtTime(0, t0); o.detune.linearRampToValueAtTime(B.c, t0 + up); if (B.rel) { o.detune.setValueAtTime(B.c, pk); o.detune.linearRampToValueAtTime(0, when + T * 0.97); } });
+      [o1].forEach((o) => { o.detune.setValueAtTime(0, t0); o.detune.linearRampToValueAtTime(B.c, t0 + up); if (B.rel) { o.detune.setValueAtTime(B.c, pk); o.detune.linearRampToValueAtTime(0, when + T * 0.97); } });
     }
     if (ev.vib) {
-      const l = ctx.createOscillator(), lg = ctx.createGain(), ts = when + Math.min(0.1, ev.d * 0.25); l.frequency.value = 5.8; lg.gain.setValueAtTime(0, when); lg.gain.setValueAtTime(0, ts); lg.gain.linearRampToValueAtTime(55, ts + 0.18); l.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);   // 비브라토: 약 ±55센트, 서서히 커짐
+      const l = ctx.createOscillator(), lg = ctx.createGain(), ts = when + Math.min(0.1, ev.d * 0.25); l.frequency.value = 5.8; lg.gain.setValueAtTime(0, when); lg.gain.setValueAtTime(0, ts); lg.gain.linearRampToValueAtTime(55, ts + 0.18); l.connect(lg); lg.connect(o1.detune);   // 비브라토: 약 ±55센트, 서서히 커짐
       l.start(when); l.stop(when + ring + 0.05);
     }
-    act += 2; o1.onended = () => { act = Math.max(0, act - 2); };
-    o1.start(when); o2.start(when); o1.stop(when + ring + 0.05); o2.stop(when + ring + 0.05);
+    act += 1; o1.onended = () => { act = Math.max(0, act - 1); };
+    o1.start(when); o1.stop(when + ring + 0.05);
   }
   function click(when, acc) {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = acc ? 1700 : 1150; o.connect(g); g.connect(master);
@@ -104,5 +112,5 @@
   }
   // setVol: 슬라이더는 귀에 맞춰 제곱 곡선 (25% → 실제 약 6%)
   const pos = () => (st && ctx ? Math.max(st.off, st.off + (ctx.currentTime - st.t0) * st.rate) : null);   // 지금 재생 위치(악보 속 초)
-  G.player = { play, stop, isPlaying: () => !!st, endedNaturally: () => lastEnded, pos, setVol: (id, v0) => { const v = v0 <= 1 ? v0 * v0 : 1 + (v0 - 1) * 1.5; vols[id] = v; if (buses[id]) buses[id].out.gain.value = 0.18 * v; }, getVol: (id) => vols[id] };
+  G.player = { skipped: () => skipped, play, stop, isPlaying: () => !!st, endedNaturally: () => lastEnded, pos, setVol: (id, v0) => { const v = v0 <= 1 ? v0 * v0 : 1 + (v0 - 1) * 1.5; vols[id] = v; if (buses[id]) buses[id].out.gain.value = 0.18 * v; }, getVol: (id) => vols[id] };
 })();
