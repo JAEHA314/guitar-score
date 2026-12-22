@@ -721,3 +721,10 @@ body.vtwo .pbk{break-before:column}
 #tabtools [data-tool="n"]{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #tabtools [data-tool="n"] svg{flex:none}
 .pmenu .pm-new .tdl{align-self:center;margin-right:2px}
+
+#stk{position:relative}
+.tabtools .bendpop{position:absolute;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:max-content;max-width:min(440px,100%);padding:10px 12px;background:var(--sub);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.tabtools .bendpop[hidden]{display:none}
+#pattools.patpop{position:absolute;z-index:30;display:flex;flex-wrap:wrap;gap:6px;width:max-content;max-width:min(520px,92%);padding:10px 12px;background:var(--sub);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#pattools.patpop[hidden]{display:none}
+.noprint[data-pane="b"]{position:relative}

@@ -634,13 +634,18 @@
     const box = $('#pattools'); box.replaceChildren();
     const chip = (id, label, cls) => { const e = mk('button', (cls || '') + (pptool === id ? ' on' : ''), label); e.onclick = () => { pptool = pptool === id ? null : id; drawPatTools(); }; box.append(e); };
     cur.pats.forEach((pt) => chip(pt.id, `${pt.name} (${pt.ts})`));
-    const nw = mk('button', '', '＋ 새 주법'); nw.onclick = () => G.go('pats', { id: cur.id, title: cur.title, newPat: true }); box.append(nw);
+    const nw = mk('button', '', '＋ 새 주법'); nw.onclick = () => G.go('pats', { id: cur.id, title: cur.title, newPat: true }); box.append(nw); placePatPop();
   }
+  function placePatPop() {
+    const pt = $('#pattools'), pb = $('#patmode'), st = pt && pt.parentElement; if (!pt || !pb || !st || pt.hidden) return; pt.classList.add('patpop'); const r = pb.getBoundingClientRect(), sr = st.getBoundingClientRect(), w = pt.offsetWidth;
+    pt.style.top = (r.bottom - sr.top + 8) + 'px'; pt.style.left = Math.max(0, Math.min(r.right - sr.left - w, sr.width - w)) + 'px';
+  }
+  window.addEventListener('resize', () => { if (patMode) placePatPop(); });
   function setPatMode(v) {
     if (v && lyMode) setLy(false); if (v && tabMode) setTabMode(false); if (v && melMode) setMel(false);
     patMode = v; if (v && (!pptool || (pptool !== 'rest' && !cur.pats.some((p) => p.id === pptool)))) pptool = cur.defPat && cur.pats.some((p) => p.id === cur.defPat) ? cur.defPat : (cur.pats[0] ? cur.pats[0].id : null);
     const b = $('#patmode'); if (b) b.classList.toggle('on', v);
-    $('#pattools').hidden = !v; if (v) drawPatTools(); drawPrev('#bprev', true);
+    $('#pattools').hidden = !v; if (v) { drawPatTools(); placePatPop(); } drawPrev('#bprev', true);
   }
   $('#patmode').onclick = () => setPatMode(!patMode);
   // ---- 재생 키보드: Space 재생/멈춤 · ←→ 시작 마디 이동(재생 중이면 그 마디로 점프) · ← 길게 = 맨 첫 마디 ----
@@ -832,6 +837,7 @@
     syncTools();
   }
   function tSetDur(d, dot) {
+      if (ttool !== 'rest') ttool = 'n';
       if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
       const z = tcell(tcur.i, tcur.c, tcur.s); if (!z) return syncTools();
       const F = tfree(tcur.i), c = tcur.c, nd = tDurEff(), len = barLen(cur.bars[tcur.i]);   // 길이는 고른 그대로만 저장
@@ -855,6 +861,7 @@
     document.querySelectorAll('#tabtools [data-bn]').forEach((b) => b.classList.toggle('on', b.dataset.bn === bnAmt));
     const br = document.querySelector('#tabtools [data-brel]'); if (br) br.classList.toggle('on', bnRel); const bf = document.querySelector('#tabtools [data-bfast]'); if (bf) bf.classList.toggle('on', bnFast);
     document.querySelectorAll('#tabtools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === ttool));
+    { const pop = document.querySelector('#tabtools .bendpop'), bb = document.querySelector('#tabtools [data-tool="b"]'); if (pop && bb) { pop.hidden = ttool !== 'b'; if (!pop.hidden) { pop.style.left = Math.max(0, Math.min(bb.offsetLeft, pop.parentElement.clientWidth - 440)) + 'px'; pop.style.top = (bb.offsetTop + bb.offsetHeight + 8) + 'px'; } } }
     updateWarn();
     document.querySelectorAll('#tabtools [data-dur]').forEach((b) => b.classList.toggle('on', Number(b.dataset.dur) === tdur));
     const dt = document.querySelector('#tabtools [data-dot]'); if (dt) { dt.classList.toggle('on', tdot); dt.disabled = ![2, 4, 8].includes(tdur); }
@@ -870,8 +877,7 @@
   function buildTools() {
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
     const rows = toolRows(box, 'tab');
-    const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { ttool = k; syncTools(); }; row.append(e); return e; };
-    tb(rows.r1a, 'n', [G.cursorIcon(), document.createTextNode(' 입력')], '선택·입력 — 칸을 눌러 고르고 숫자(프렛)를 넣어요');
+    const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { ttool = ttool === k ? 'n' : k; syncTools(); }; row.append(e); return e; };
     tb(rows.r1a, 'del', '지우기', '칸 지우기');
     tb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
     tb(rows.r1a, 't', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요');
@@ -887,7 +893,7 @@
     [['1/4', '1/4'], ['1/2', '1/2'], ['1', '1 (full)'], ['1 1/2', '1½'], ['2', '2']].forEach(([v, t]) => { const e = mk('button', 'durb', t); e.dataset.bn = v; e.title = `벤딩 ${t}음 — 고른 음이 벤딩이면 바로 바뀌고, 아니면 다음에 벤딩을 넣을 때 이 폭으로 들어가요`; e.onclick = () => bendOpt(v); rows.r3.append(e); });
     const rl = mk('button', 'durb', '↘ 릴리즈'); rl.dataset.brel = '1'; rl.title = '올렸다가 다음 음으로 내려오는 화살표(벤드 앤 릴리즈)'; rl.onclick = () => bendOpt(undefined, !bnRel); rows.r3.append(rl);
     const fs = mk('button', 'durb', '↑ 곧게'); fs.dataset.bfast = '1'; fs.title = '켜면 벤딩이 음 바로 위로 곧게 빠르게 올라가요. 끄면 곡선으로 천천히 올라가요 (화살표를 끌어 길이 조절)'; fs.onclick = () => bendOpt(undefined, undefined, !bnFast); rows.r3.append(fs);
-    const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tDurEff(), 0); }; pad.append(e); } box.append(pad);
+    rows.r3.classList.add('bendpop'); rows.r3.hidden = true; box.append(rows.r3); box.style.position = 'relative';
     const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
   }
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
@@ -1010,6 +1016,7 @@
   function melDel() { const { i, c } = mcur, B = cur.bars[i]; if (!B.mel) return; B.mel = B.mel.filter((n) => n.c !== c); if (!B.mel.length) delete B.mel; melRedraw(); }
   function melAdvance() { const n = melAt(mcur.i, mcur.c), d = n ? n.d : tDurEff(); let { i, c } = mcur; c += d; if (c >= barLen(cur.bars[i]) && i < cur.bars.length - 1) { i++; c = 0; } mcur = { i, c: Math.min(c, barLen(cur.bars[i]) - 1) }; melRedraw(); }
   function melSetDur(d, dot) {
+    if (mtool !== 'rest') mtool = 'n';
     if (d !== undefined) tdur = d; if (dot !== undefined) tdot = dot; if (![2, 4, 8].includes(tdur)) tdot = false;
     const n = melAt(mcur.i, mcur.c); if (!n) return syncMel();
     const B = cur.bars[mcur.i], len = barLen(B), nd = tDurEff(), delta = nd - n.d, arr = B.mel;
@@ -1039,8 +1046,7 @@
   function buildMelTools() {
     const box = $('#meltools'); if (!box || melBuilt) return; melBuilt = true;
     const rows = toolRows(box, 'mel');
-    const mb = (row, k, t, ti, key) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset[key || 'mt'] = k; e.title = ti; e.onclick = () => { mtool = k; syncMel(); }; row.append(e); return e; };
-    mb(rows.r1a, 'n', [G.cursorIcon(), document.createTextNode(' 입력')], '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)');
+    const mb = (row, k, t, ti, key) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset[key || 'mt'] = k; e.title = ti; e.onclick = () => { mtool = mtool === k ? 'n' : k; syncMel(); }; row.append(e); return e; };
     mb(rows.r1a, 'del', '지우기', '누른 칸의 음표 지우기 (Backspace)');
     [[1, '♯ 샵', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭ 플랫', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에']].forEach(([a2, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a2; e.title = ti; e.onclick = () => melAcc(a2); rows.r1a.append(e); });
     mb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
@@ -1318,6 +1324,62 @@
     ensure(); applyTab(); if (redrawTop) fillTop(); $('#bcount').textContent = cur.bars.length ? `· 총 ${cntBars()}마디` : ''; drawParts(); drawSlots(); drawDump(); drawRhythm(); drawPalette(); drawBars(); drawPrev('#bprev', true); persist();
   }
   let vfFromSet = false, openFromSet = false;
+  // ── 애플펜슬: 줄 위에 숫자를 그리면 그 칸에 프렛 번호로 입력 ──
+  const penRec = (() => {
+    const N = 16, tpl = [];
+    const toGrid = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#000'; x.fillStyle = '#000'; x.lineCap = x.lineJoin = 'round'; draw(x); return norm(x.getImageData(0, 0, 64, 64).data, 64); };
+    function norm(d, W) {   // 검은 픽셀의 bbox를 높이 기준으로 16x16에 맞추고 번지게 함
+      let x0 = W, y0 = W, x1 = 0, y1 = 0; for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4] < 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const h = Math.max(1, y1 - y0 + 1), w = x1 - x0 + 1, k = (N - 2) / h, g = new Float32Array(N * N);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (d[(y * W + x) * 4] < 128) { const gx = Math.round(N / 2 + (x - x0 - w / 2) * k), gy = Math.round(1 + (y - y0) * k); if (gx >= 0 && gx < N && gy >= 0 && gy < N) g[gy * N + gx] = 1; }
+      const o = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < N && xx >= 0 && xx < N) s += g[yy * N + xx] * (dx || dy ? 0.5 : 1); } o[y * N + x] = Math.min(1, s); }
+      return o;
+    }
+    const holes = (d, W) => { const seen = new Uint8Array(W * W); let n = 0; const ink = (x, y) => d[(y * W + x) * 4] < 128; for (let y0 = 0; y0 < W; y0++) for (let x0 = 0; x0 < W; x0++) { if (seen[y0 * W + x0] || ink(x0, y0)) continue; let edge = false; const st = [[x0, y0]]; seen[y0 * W + x0] = 1; while (st.length) { const [x, y] = st.pop(); if (x === 0 || y === 0 || x === W - 1 || y === W - 1) edge = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= W || seen[yy * W + xx] || ink(xx, yy)) continue; seen[yy * W + xx] = 1; st.push([xx, yy]); } } if (!edge) n++; } return n; };
+    for (let d = 0; d <= 9; d++) for (const f of ['bold 48px sans-serif', 'bold 48px serif', 'bold 48px monospace', 'italic bold 48px sans-serif', '48px sans-serif']) tpl.push({ d, g: toGrid((x) => { x.font = f; x.textBaseline = 'top'; x.fillText(String(d), 14, 6); }) });
+    const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return s; };
+    return (strokes) => {   // strokes: [[{x,y}...]] → {d, score}
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; strokes.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
+      const h = Math.max(y1 - y0, 1), w = x1 - x0, sc = 56 / Math.max(h, w * 1.0, 1), c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#000'; x.lineWidth = Math.max(3, 56 * 0.11); x.lineCap = x.lineJoin = 'round';
+      const ox = 32 - (w * sc) / 2, oy = 32 - (h * sc) / 2;
+      strokes.forEach((s) => { x.beginPath(); s.forEach((p, i) => { const X = ox + (p.x - x0) * sc, Y = oy + (p.y - y0) * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); if (s.length === 1) x.lineTo(ox + (s[0].x - x0) * sc + 0.1, oy + (s[0].y - y0) * sc); x.stroke(); });
+      const im = x.getImageData(0, 0, 64, 64).data, g = norm(im, 64), hl = holes(im, 64); let best = { d: 0, v: 1e9 }; const aspect = h > 0 ? w / h : 0;
+      for (const t of tpl) { let v = dist(g, t.g); if (hl >= 1 && ![0, 4, 6, 8, 9].includes(t.d)) v += 25; if (v < best.v) best = { d: t.d, v }; }
+      if (aspect < 0.22) best.d = 1;   // 아주 가늘면 1
+      return best;
+    };
+  })();
+  const penSt = { strokes: [], cur: null, timer: 0, cv: null };
+  function penCanvas() { if (penSt.cv) return penSt.cv; const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999'; c.width = innerWidth; c.height = innerHeight; document.body.append(c); penSt.cv = c; return c; }
+  function penClear() { penSt.strokes = []; penSt.cur = null; if (penSt.cv) { penSt.cv.remove(); penSt.cv = null; } }
+  function penCommit() {
+    const ss = penSt.strokes; penSt.strokes = []; clearTimeout(penSt.timer);
+    if (penSt.cv) { penSt.cv.remove(); penSt.cv = null; }
+    if (!ss.length) return;
+    const bb = (s) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; s.forEach((p) => { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.y); d = Math.max(d, p.y); }); return { x0: a, x1: b, y0: c, y1: d }; };
+    const digs = []; ss.forEach((s) => { const b = bb(s), m = digs.find((d) => b.x0 < d.b.x1 + 4 && b.x1 > d.b.x0 - 4); if (m) { m.s.push(s); m.b = { x0: Math.min(m.b.x0, b.x0), x1: Math.max(m.b.x1, b.x1), y0: Math.min(m.b.y0, b.y0), y1: Math.max(m.b.y1, b.y1) }; } else digs.push({ s: [s], b }); });
+    digs.sort((a, b) => a.b.x0 - b.b.x0);
+    const all = bb(ss.flat()); let txt = digs.slice(0, 2).map((d) => penRec(d.s).d).join('');
+    let v = parseInt(txt, 10); if (v > 24) v = parseInt(txt[0], 10);
+    const cx = (all.x0 + all.x1) / 2, cy = (all.y0 + all.y1) / 2;
+    const hit = document.elementsFromPoint(cx, cy).find((e) => e.classList && e.classList.contains('tabhit'));
+    if (!hit) return G.toast('줄 위에 써 주세요');
+    const i = +hit.dataset.bar, n = +hit.dataset.n, gh = hit.querySelector('.tghost'), ns = gh ? Math.round(100 / parseFloat(gh.style.height)) : 6, hb = hit.getBoundingClientRect();
+    const c = Math.max(0, Math.min(n - 1, Math.floor((cx - hb.left) / hb.width * n))), s = ns - 1 - Math.max(0, Math.min(ns - 1, Math.floor((cy - hb.top) / hb.height * ns)));
+    ttool = 'n'; syncTools(); tcur = { i, c, s };
+    tSetFret(v); tMove(tDurEff(), 0); G.toast(`${v} 입력`);
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'pen' || !tabMode || !e.target.closest || !e.target.closest('#bprev')) return;
+    e.preventDefault(); penSt.cur = [{ x: e.clientX, y: e.clientY }]; clearTimeout(penSt.timer); penCanvas();
+  }, { passive: false });
+  document.addEventListener('pointermove', (e) => {
+    if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);
+    const x = penCanvas().getContext('2d'); x.strokeStyle = '#6aa0ff'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(l.x, l.y); x.lineTo(p.x, p.y); x.stroke();
+  }, { passive: false });
+  const penEnd = (e) => { if (!penSt.cur || e.pointerType !== 'pen') return; penSt.strokes.push(penSt.cur); penSt.cur = null; clearTimeout(penSt.timer); penSt.timer = setTimeout(penCommit, 650); };
+  document.addEventListener('pointerup', penEnd); document.addEventListener('pointercancel', (e) => { if (e.pointerType === 'pen') { penSt.cur = null; penClear(); } });
+  G.__penTest = (strokes) => { penSt.strokes = strokes; penCommit(); };
   const openSong = (s) => { if (!vfKeep) vfFromSet = openFromSet; openFromSet = false; try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); { const em = $('#emode'); if (em) em.classList.remove('on'); } cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = 'b'; G.go('sview'); };
 
   /* ---------- 파트(악보 여러 개): 기타·베이스·드럼·보컬·건반, 같은 악기 여러 개도 가능 ---------- */
