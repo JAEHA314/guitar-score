@@ -686,3 +686,4 @@ body.vfull #p-sview #vprev .shead{padding:0 0 8px 23px;margin:0;background:trans
 #vfset .vfchip i{font-style:normal;opacity:.8;flex:none}
 #vfset .vfchip b{overflow:hidden;text-overflow:ellipsis;font-weight:700}
 #vfset .vfchip.on{border-color:var(--ink)}
+.stpickhead{display:flex;gap:10px;align-items:center}.stpickhead .search{flex:1;min-width:0}.stpickhead button{min-height:44px;border-radius:999px;padding:0 22px}

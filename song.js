@@ -1690,6 +1690,7 @@
     });
   }
   $('#stdel').onclick = () => { const c = stCur(); if (!c || !window.confirm(`“${c.name}” 셋리스트를 삭제할까요? (곡은 그대로 남아요)`)) return; stWrite(stAll().filter((x) => x.id !== c.id)); drawSet(); };
+  $('#stdone').onclick = () => { $('#stpick').hidden = true; stq = ''; $('#stsearch').value = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#stsearch').addEventListener('input', (e) => { stq = e.target.value; drawPick(); });
   $('#stfull').onclick = () => { const a = stIds(); const s = songs.find((x) => x.id === a[0]); if (!s) return; openFromSet = true; openSong(s); setTimeout(() => setVFull(true), 120); };
   G.onSetlist = () => { drawSet(); if (!$('#stpick').hidden) drawPick(); };
