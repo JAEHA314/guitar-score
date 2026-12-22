@@ -526,7 +526,7 @@
   }
   G.tone = 'ac';   // 기타 소리는 곡의 파트마다 따로 저장 (다른 곡에 영향 없음)
   document.querySelectorAll('[data-count]').forEach((c) => {
-    if (c.closest('#vstk')) return;   // 악보 보기 화면에는 넣지 않음 (곡 수정 화면에서만 고름)
+    if (c.closest('#vstk, #vfbar')) return;   // 악보 보기 화면에는 넣지 않음 (곡 수정 화면에서만 고름)
     const t = document.createElement('select'); t.setAttribute('data-tone', ''); t.title = '기타 소리 고르기';
     [['ac', '어쿠스틱 기타'], ['dist', '거친 기타 (디스토션)']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; t.append(o); });
     t.value = G.tone; t.onchange = () => {
