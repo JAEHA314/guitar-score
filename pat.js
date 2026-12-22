@@ -91,7 +91,7 @@
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LMs + widths.reduce((a, w) => a + w, 0);
-    const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 58, H = LO ? TOP + 28 : hasLy ? lyY + 8 : notab ? LY + 22 : S0 + 52;
+    const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 47, H = LO ? TOP + 28 : hasLy ? lyY + 6 : notab ? LY + 22 : S0 + 42;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + OFF + (NS - 1 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(NS - 1), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
@@ -115,7 +115,7 @@
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       if (bar.tn) svg.append(el('text', { class: 'tnt', x: bx + barW - 12, y: TOP - 38, 'font-size': 9.5, 'font-weight': 800, 'text-anchor': 'end', style: 'font-family:-apple-system,system-ui,sans-serif;fill:' + (bar.tn === 'dist' ? '#ff6b3d' : '#4aa3ff') }, bar.tn === 'dist' ? '⚡ 거친 소리' : '♪ 어쿠스틱'));
       if (bar.mk && !G.hideMk) {   // 자주 틀리는 마디 표시: 형광펜(y 노랑·g 초록·p 분홍) / 빨간펜(r)
-        const my1 = TOP - 28, my2 = (LO ? TOP + 30 : notab ? LY + 24 : bb + 38), mx = bx - 7, mw = barW - 2;
+        const my1 = TOP - 28, my2 = (LO ? TOP + 30 : notab ? LY + 24 : bb + 32), mx = bx - 7, mw = barW - 2;
         if (bar.mk === 'r') svg.append(el('rect', { class: 'mkr', x: mx + 1, y: my1, width: mw - 2, height: my2 - my1, rx: 7, fill: '#ff3b30', 'fill-opacity': .07, stroke: '#ff3b30', 'stroke-width': 2.8 }));
         else svg.append(el('rect', { class: 'mkr', x: mx, y: my1, width: mw, height: my2 - my1, rx: 5, fill: { y: '#ffe14d', g: '#5be37d', p: '#ff7eb6' }[bar.mk] || '#ffe14d', 'fill-opacity': .38 }));
       }
@@ -212,7 +212,7 @@
           svg.append(el('path', { class: 'ln', d, fill: 'none', 'stroke-width': 1.2 })); k = j + 1;
         }
       }
-      const BY = notab ? LY - 17 : S0 + 22, YH = LY + 11;
+      const BY = notab ? LY - 17 : S0 + 15, YH = LY + 11;
       for (const it of items) { // 2분음표 이상: 숫자를 타원으로 묶음 / 롤 코드: 물결 화살표
         if (!it.notes.length || LO) continue;
         const ys = it.notes.map((n) => sy(n.str)), y1 = notab ? LY - 9 : Math.min(...ys) - 6, y2 = notab ? LY + 11 : Math.max(...ys) + 6;

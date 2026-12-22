@@ -83,7 +83,7 @@ main.one{grid-template-columns:1fr;max-width:1240px}
 #sbar{margin:6px 0 14px}
 #sbar button.on{background:var(--ink);color:var(--bg)}
 .shead{margin:18px 0 6px}.shead h2{font:700 26px Georgia,"Times New Roman","Apple SD Gothic Neo","Noto Sans KR",sans-serif;margin:0}.smeta{color:var(--mut);font-size:14px}
-.sys{margin:4px 0 10px}.sys svg{height:auto;display:block}
+.sys{margin:0 0 2px}.sys svg{height:auto;display:block}
 @media print{.noprint,header{display:none!important}main{display:block;padding:0}section{border:0;padding:0}body{background:#fff;color:#000}:root{--bg:#fff;--card:#fff;--ink:#000;--mut:#555}}
 .barchip b.two{font-size:14px}
 .gbar{gap:6px}.gchip{padding:6px 12px;border-radius:999px;font-size:14px}.gchip.on{background:var(--ink);color:var(--bg)}.gtool{padding:6px 10px;border-radius:999px;font-size:13px;color:var(--mut);background:transparent}
@@ -695,3 +695,13 @@ body.vfnomark.vfull .pbar.start{display:none}
 #vfbar #vfmark.on{background:var(--ink);color:var(--bg)}
 #vfbar #vfmode{height:36px;min-height:36px;font-size:13px}
 #vfbar #vfpg{font-size:13px}
+
+/* ---- 두 쪽 보기 (가로 화면) ---- */
+#vfbar #vftwo{height:36px;min-height:36px;padding:0 12px;font-size:13px}
+#vfbar #vftwo.on{background:var(--ink);color:var(--bg)}
+#vfbar #vftwo[hidden]{display:none}
+body.vfull.vtwo #p-sview>section>.zwrap,body.vfull.vtwo #p-sview>section>#vprev{overflow-x:auto!important;overflow-y:hidden!important;column-count:2;column-gap:48px;column-fill:auto;padding-top:78px;scrollbar-width:none;display:block}
+body.vtwo #vprev::-webkit-scrollbar,body.vtwo .zwrap::-webkit-scrollbar{display:none}
+body.vtwo #vprev .sys{break-inside:avoid;margin:0 0 4px}
+body.vfull.vtwo #p-sview #vprev .shead{position:fixed;left:56px;top:45px;width:auto;max-width:50vw;z-index:3;padding:0 0 8px 0;margin:0;background:transparent}
+body.vtwo #vprev .vpad{height:100%;break-before:column}
