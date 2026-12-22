@@ -581,7 +581,7 @@
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
   document.querySelectorAll('[data-count]').forEach((r) => (r.onclick = () => { countBars = countBars ? 0 : 1; document.querySelectorAll('[data-count]').forEach((x) => { x.classList.toggle('on', !!countBars); }); }));
-  document.querySelectorAll('[data-rate]').forEach((r) => (r.onchange = () => { playRate = Number(r.value); document.querySelectorAll('[data-rate]').forEach((x) => { x.value = r.value; }); }));
+  { const RATES = [1, 0.5, 0.75, 1.2]; document.querySelectorAll('[data-rate]').forEach((r) => (r.onclick = () => { playRate = RATES[(RATES.indexOf(playRate) + 1) % RATES.length]; document.querySelectorAll('[data-rate]').forEach((x) => { x.textContent = playRate + '배속'; }); })); }
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#vback,#vedit,[data-s],#sdel')) stopPlay(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
   $('#vprev').addEventListener('click', (e) => {   // 악보 보기에서 마디를 누르면 거기서부터 재생

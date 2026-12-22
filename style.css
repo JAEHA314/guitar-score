@@ -623,3 +623,4 @@ body.vfull #p-sview>section>#vfbar{position:fixed}
 .modalbox.pm3 .pm-x{grid-column:span 5}
 #vstk{background:transparent;border-bottom:0}
 #vrate{appearance:none;-webkit-appearance:none;background-image:none;text-align:center}
+#vrate{min-width:84px;cursor:pointer}
