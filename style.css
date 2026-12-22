@@ -633,8 +633,9 @@ body.vfull #vprev .shead{position:static}
 #p-sview #vstk{margin:10px 0 6px;padding:0 0 14px;border-bottom:1px solid var(--line)}
 
 /* ---- 셋리스트 탭 (피그마 디자인) ---- */
-#p-setlist{max-width:none;padding-left:32px;padding-right:32px}
-.stwrap{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:0 44px;align-items:start;padding:25px!important}
+#p-setlist{max-width:none;padding:20px 32px}
+#p-setlist section{background:var(--sub)}
+.stwrap{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:0 44px;align-items:start;padding:24px!important}
 .stsets{display:flex;flex-direction:column;gap:8px;min-width:85px}
 #stsets .chip{border:1px solid var(--line);background:var(--sub);color:var(--ink);border-radius:999px;min-height:40px;padding:0 15px;font-weight:400;white-space:nowrap}
 #stsets .chip.on{background:var(--ink);color:var(--bg)}
@@ -657,8 +658,8 @@ body.vfull #vprev .shead{position:static}
 .stact #stdel{color:var(--danger)}
 #stpick{grid-column:1/-1;margin-top:18px}
 @media (max-width:820px){
-  #p-setlist{padding-left:12px;padding-right:12px}
-  .stwrap{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px!important}
+  #p-setlist{padding:12px}
+  .stwrap{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px!important}
   .stsets{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
   .stgrid{grid-column:1/-1;grid-row:3;grid-template-columns:1fr}
   .stact{grid-column:1/-1;grid-row:2;flex-direction:row;justify-content:flex-end}
