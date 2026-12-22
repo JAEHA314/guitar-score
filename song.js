@@ -1338,30 +1338,19 @@
   }
   let vfFromSet = false, openFromSet = false;
   // ── 애플펜슬: 줄 위에 숫자를 그리면 그 칸에 프렛 번호로 입력 ──
-  const penRec = (() => {
-    const N = 16, tpl = [];
-    const toGrid = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#000'; x.fillStyle = '#000'; x.lineCap = x.lineJoin = 'round'; draw(x); return norm(x.getImageData(0, 0, 64, 64).data, 64); };
-    function norm(d, W) {   // 검은 픽셀의 bbox를 높이 기준으로 16x16에 맞추고 번지게 함
-      let x0 = W, y0 = W, x1 = 0, y1 = 0; for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4] < 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      const h = Math.max(1, y1 - y0 + 1), w = x1 - x0 + 1, k = (N - 2) / h, g = new Float32Array(N * N);
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (d[(y * W + x) * 4] < 128) { const gx = Math.round(N / 2 + (x - x0 - w / 2) * k), gy = Math.round(1 + (y - y0) * k); if (gx >= 0 && gx < N && gy >= 0 && gy < N) g[gy * N + gx] = 1; }
-      const o = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < N && xx >= 0 && xx < N) s += g[yy * N + xx] * (dx || dy ? 0.5 : 1); } o[y * N + x] = Math.min(1, s); }
-      return o;
-    }
-    const holes = (d, W) => { const seen = new Uint8Array(W * W); let n = 0; const ink = (x, y) => d[(y * W + x) * 4] < 128; for (let y0 = 0; y0 < W; y0++) for (let x0 = 0; x0 < W; x0++) { if (seen[y0 * W + x0] || ink(x0, y0)) continue; let edge = false; const st = [[x0, y0]]; seen[y0 * W + x0] = 1; while (st.length) { const [x, y] = st.pop(); if (x === 0 || y === 0 || x === W - 1 || y === W - 1) edge = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= W || seen[yy * W + xx] || ink(xx, yy)) continue; seen[yy * W + xx] = 1; st.push([xx, yy]); } } if (!edge) n++; } return n; };
-    for (let d = 0; d <= 9; d++) for (const f of ['bold 48px sans-serif', 'bold 48px serif', 'bold 48px monospace', 'italic bold 48px sans-serif', '48px sans-serif']) tpl.push({ d, g: toGrid((x) => { x.font = f; x.textBaseline = 'top'; x.fillText(String(d), 14, 6); }) });
-    const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return s; };
-    return (strokes) => {   // strokes: [[{x,y}...]] → {d, score}
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; strokes.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
-      const h = Math.max(y1 - y0, 1), w = x1 - x0, sc = 56 / Math.max(h, w * 1.0, 1), c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#000'; x.lineWidth = Math.max(3, 56 * 0.11); x.lineCap = x.lineJoin = 'round';
-      const ox = 32 - (w * sc) / 2, oy = 32 - (h * sc) / 2;
-      strokes.forEach((s) => { x.beginPath(); s.forEach((p, i) => { const X = ox + (p.x - x0) * sc, Y = oy + (p.y - y0) * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); if (s.length === 1) x.lineTo(ox + (s[0].x - x0) * sc + 0.1, oy + (s[0].y - y0) * sc); x.stroke(); });
-      const im = x.getImageData(0, 0, 64, 64).data, g = norm(im, 64), hl = holes(im, 64); let best = { d: 0, v: 1e9 }; const aspect = h > 0 ? w / h : 0;
-      for (const t of tpl) { let v = dist(g, t.g); if (hl >= 1 && ![0, 4, 6, 8, 9].includes(t.d)) v += 25; if (v < best.v) best = { d: t.d, v }; }
-      if (aspect < 0.22) best.d = 1;   // 아주 가늘면 1
-      return best;
-    };
-  })();
+  const penRec = (strokes) => {   // 손글씨 숫자 인식: 사람이 쓴 숫자 데이터로 학습한 작은 신경망(digits.js)
+    const net = window.GS_DNET; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; strokes.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
+    const w = x1 - x0, h = y1 - y0, sc = 28 / Math.max(w, h, 1), c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round';
+    const ox = 16 - w * sc / 2, oy = 16 - h * sc / 2;
+    strokes.forEach((s) => { g.beginPath(); s.forEach((p, i) => { const X = ox + (p.x - x0) * sc, Y = oy + (p.y - y0) * sc; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); if (s.length === 1) g.lineTo(ox + (s[0].x - x0) * sc + 0.1, oy + (s[0].y - y0) * sc); g.stroke(); });
+    const im = g.getImageData(0, 0, 32, 32).data, inp = new Float32Array(64);
+    for (let by = 0; by < 8; by++) for (let bx = 0; bx < 8; bx++) { let n = 0; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (im[((by * 4 + y) * 32 + bx * 4 + x) * 4] > 100) n++; inp[by * 8 + bx] = n / 16; }
+    const hid = net.b1.map((b, j) => { let v = b; for (let i = 0; i < 64; i++) v += inp[i] * net.w1[i][j]; return v > 0 ? v : 0; });
+    const out = net.b2.map((b, k) => { let v = b; for (let j = 0; j < hid.length; j++) v += hid[j] * net.w2[j][k]; return v; });
+    let best = 0; out.forEach((v, k) => { if (v > out[best]) best = k; });
+    if (w / Math.max(h, 1) < 0.16) best = 1;
+    return { d: best };
+  };
   const penSt = { strokes: [], cur: null, timer: 0, cv: null };
   function penCanvas() { if (penSt.cv) return penSt.cv; const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999'; c.width = innerWidth; c.height = innerHeight; document.body.append(c); penSt.cv = c; return c; }
   function penClear() { penSt.strokes = []; penSt.cur = null; if (penSt.cv) { penSt.cv.remove(); penSt.cv = null; } }
