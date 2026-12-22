@@ -693,3 +693,5 @@ body.vfull #p-sview #vprev .shead{padding:0 0 8px 23px;margin:0;background:trans
 body.vfnomark.vfull .pbar.start{display:none}
 #vfbar #vfmark{height:36px;min-height:36px;padding:0 12px;font-size:13px}
 #vfbar #vfmark.on{background:var(--ink);color:var(--bg)}
+#vfbar #vfmode{height:36px;min-height:36px;font-size:13px}
+#vfbar #vfpg{font-size:13px}
