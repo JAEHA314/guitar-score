@@ -606,7 +606,7 @@
   }
   $('#patmode').onclick = () => setPatMode(!patMode);
   // ---- 재생 키보드: Space 재생/멈춤 · ←→ 시작 마디 이동(재생 중이면 그 마디로 점프) · ← 길게 = 맨 첫 마디 ----
-  let leftT = 0, leftDone = false;
+  let keyLT = 0;
   function playPlace() { const v = !$('#p-sview').hidden, e = !$('#p-songs').hidden && stab === 'b'; return v ? 'view' : e ? 'edit' : null; }
   function seekTo(i, where) {
     const n = Math.max(0, Math.min(cur.bars.length - 1, i)); if (!cur.bars.length) return; if (!(resume && resume.bar === n)) resume = null;
@@ -627,12 +627,20 @@
     if (tabEdit || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;   // TAB 편집 중에는 방향키가 음표 칸 이동
     e.preventDefault(); e.stopPropagation();
     const cur0 = where === 'view' ? startBar : picked()[0];
-    if (e.key === 'ArrowRight') { if (!e.repeat) seekTo(cur0 + 1, where); return; }
-    if (!e.repeat) { leftT = Date.now(); leftDone = false; seekTo(cur0 - 1, where); }
-    else if (!leftDone && Date.now() - leftT > 450) { leftDone = true; seekTo(0, where); }
+    const right = e.key === 'ArrowRight';
+    if (e.repeat) return;
+    seekTo(cur0 + (right ? 1 : -1), where);
+    clearTimeout(keyLT); keyLT = setTimeout(() => { keyLT = 0; if (cur && cur.bars.length) seekTo(right ? cur.bars.length - 1 : 0, where); }, 450);
   }, true);
-  document.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => { if (!cur || !cur.bars.length) return; const w = b.dataset.where; seekTo((w === 'view' ? startBar : picked()[0]) + (+b.dataset.skip), w); }; b.ondblclick = () => { if (!cur || !cur.bars.length) return; seekTo(+b.dataset.skip < 0 ? 0 : cur.bars.length - 1, b.dataset.where); }; });
-  document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') { leftT = 0; leftDone = false; } if ((e.code === 'Space') && playPlace()) { const t = e.target; if (t && t.tagName === 'BUTTON') e.preventDefault(); } }, true);
+  document.querySelectorAll('[data-skip]').forEach((b) => {
+    let lt = 0, done = false;
+    const stop = () => { clearTimeout(lt); lt = 0; };
+    b.onpointerdown = () => { done = false; stop(); lt = setTimeout(() => { lt = 0; if (!cur || !cur.bars.length) return; done = true; seekTo(+b.dataset.skip < 0 ? 0 : cur.bars.length - 1, b.dataset.where); }, 500); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+    b.oncontextmenu = (e) => e.preventDefault();
+    b.onclick = () => { if (done) { done = false; return; } if (!cur || !cur.bars.length) return; const w = b.dataset.where; seekTo((w === 'view' ? startBar : picked()[0]) + (+b.dataset.skip), w); };
+  });
+  document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { clearTimeout(keyLT); keyLT = 0; } if ((e.code === 'Space') && playPlace()) { const t = e.target; if (t && t.tagName === 'BUTTON') e.preventDefault(); } }, true);
   /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
   const tDurEff = () => (tdot && [2, 4, 8].includes(tdur) ? tdur * 1.5 : tdur);
