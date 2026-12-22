@@ -161,8 +161,8 @@
             svg.append(el('path', { class: 'ln', d: `M${xa} ${y - 7} Q${(xa + xb) / 2} ${y - 15} ${xb} ${y - 7}`, fill: 'none', 'stroke-width': 1 }));
             svg.append(el('text', { x: (xa + xb) / 2, y: y - 12, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700 }, nt.t));
           } else if (nt.t === '/' || nt.t === '\\') {
-            const xa = it.x + 7, xb = nx ? x2 - 7 : it.x + 20;
-            svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + 4 : y - 4, y2: nt.t === '/' ? y - 4 : y + 4, 'stroke-width': 1.3 }));
+            const gp = nx ? x2 - it.x : 99, pd = gp >= 26 ? 7 : Math.max(3, (gp - 6) / 2), xa = it.x + pd, xb = nx ? x2 - pd : it.x + 20, hy = gp >= 26 ? 4 : 5;   // 16분음표처럼 음이 바짝 붙어 있어도 슬라이드 선이 보이게
+            svg.append(el('line', { class: 'ln', x1: xa, x2: xb, y1: nt.t === '/' ? y + hy : y - hy, y2: nt.t === '/' ? y - hy : y + hy, 'stroke-width': gp >= 26 ? 1.3 : 1.6 }));
           } else if (nt.t === 'b' && nt.bf) {   // 일직선(빠른) 벤딩: 음 바로 위로 곧게 올라가는 화살표, 릴리즈는 길게 곡선으로 다음 음까지
             const b0 = it.x + 1, lab = { '1': 'Full', '1 1/2': '1 1/2', '1/2': '1/2', '1/4': '1/4' }[nt.bn || '1/2'] || nt.bn, xe = nx ? x2 - 6 : it.x + 47, ex = b0 + Math.max(10, (xe - b0)) * Math.min(1, Math.max(0.12, nt.rl === undefined ? 1 : nt.rl));
             svg.append(el('path', { class: 'ln', d: `M${b0} ${y - 6} V${y - 19}`, fill: 'none', 'stroke-width': 1.3 }));
