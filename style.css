@@ -731,3 +731,7 @@ body.vtwo .pbk{break-before:column}
 #bprev.tabedit,#bprev .tabedit{touch-action:manipulation}
 body.penmode #bprev,body.penmode #bprev *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.penmode #bprev{touch-action:none}
+@media (min-width:760px){
+  html:has(#p-songs:not([hidden])),html:has(#p-sview:not([hidden])),html:has(#p-chords:not([hidden])){overflow:hidden;height:100%;overscroll-behavior:none}
+  body:has(#p-songs:not([hidden])),body:has(#p-sview:not([hidden])),body:has(#p-chords:not([hidden])){overflow:hidden;height:100%;overscroll-behavior:none}
+}
