@@ -627,7 +627,7 @@ body.vfull #p-sview>section>#vfbar{position:fixed}
 .mkchip.mkdot{width:30px;padding:0;color:transparent}
 .mkchip.mkdim{opacity:.4}
 
-body.vfull #vprev .shead{position:static}
+
 #p-songs #sctl .skipbtn{padding:0;width:36px;border-radius:12px;font-weight:400}
 #p-sview .vtop{margin-bottom:0}
 #p-sview #vstk{margin:10px 0 6px;padding:0 0 14px;border-bottom:1px solid var(--line)}
@@ -668,7 +668,7 @@ body.vfull #vprev .shead{position:static}
 
 /* ---- 악보 전체화면 (피그마 디자인) ---- */
 body.vfull #p-sview>section{padding:45px 33px 29px!important}
-body.vfull #p-sview #vprev .shead{padding:0 0 8px 23px;margin:0;background:transparent;top:auto}
+body.vfull #p-sview #vprev .shead{padding:0 0 14px 23px;margin:0;background:var(--sub);position:sticky;top:0;z-index:3}
 #vfbar{top:45px;right:62px;gap:10px;opacity:1}
 #vfbar:hover,#vfbar:active{opacity:1}
 #vfbar button{box-shadow:none;min-height:38px;height:38px;padding:0 16px;border-radius:999px;font-weight:400}

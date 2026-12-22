@@ -1534,9 +1534,10 @@
   const vfOn = () => document.body.classList.contains('vfull');
   const vfSys = () => { const sc = vsc(); if (!sc) return []; const base = sc.getBoundingClientRect().top - sc.scrollTop; return [...$('#vprev').querySelectorAll('.sys')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top - base, bot: r.bottom - base }; }); };
   // 페이지 시작 위치 목록: 마디(줄)가 잘리지 않게 줄 단위로 끊는다
-  const VOFF = 50;   // 2쪽부터는 위쪽 도구 버튼 줄만큼 비워 둔다
+  const vhead = () => { const h = $('#vprev .shead'); return h ? Math.round(h.getBoundingClientRect().height) : 0; };
+  const voff = () => Math.max(50, vhead() + 6);   // 2쪽부터는 고정된 제목 줄만큼 비워 둔다
   const vfPages = () => {
-    const sc = vsc(); if (!sc) return [0]; const OFF = VOFF, H = sc.clientHeight, max = Math.max(0, sc.scrollHeight - H), sys = vfSys(), tops = [0]; let t = 0;
+    const sc = vsc(); if (!sc) return [0]; const OFF = voff(), H = sc.clientHeight, max = Math.max(0, sc.scrollHeight - H), sys = vfSys(), tops = [0]; let t = 0;
     for (let g = 0; g < 400; g++) {
       const nx = sys.find((x) => x.bot > t + H - 2); if (!nx) break;
       let nt = nx.top - 8 - OFF; if (nt <= t + 1) nt = t + Math.round(H * 0.9);
@@ -1553,9 +1554,9 @@
       const st = sc.scrollTop, H = sc.clientHeight, full = vfSys().filter((x) => x.bot <= st + H + 1 && x.top >= st - 2);
       if (full.length) { const cut = Math.max(40, Math.round(full[full.length - 1].bot - st + 6)); if (cut < H - 1) v = `linear-gradient(#000 0,#000 ${cut}px,transparent ${cut}px)`; }
     }
-    if (vfOn() && sc.scrollTop > 3) {
-      const st = sc.scrollTop, fs = vfSys().find((x) => x.top >= st + VOFF - 2), ct = fs ? Math.max(VOFF, Math.round(fs.top - st - 4)) : VOFF;
-      const top = `linear-gradient(transparent 0,transparent ${ct}px,#000 ${ct}px)`;
+    if (vfPage && vfOn() && sc.scrollTop > 3) {
+      const st = sc.scrollTop, hh = vhead(), vo = voff(), fs = vfSys().find((x) => x.top >= st + vo - 2), ct = fs ? Math.max(vo, Math.round(fs.top - st - 4)) : vo;
+      const top = `linear-gradient(#000 0,#000 ${hh}px,transparent ${hh}px,transparent ${ct}px,#000 ${ct}px)`;
       v = v ? `${top},${v}` : top; if (v.includes('),linear')) { /* 두 마스크를 곱해서 적용 */ }
       sc.style.webkitMaskComposite = 'source-in'; sc.style.maskComposite = 'intersect';
     }
