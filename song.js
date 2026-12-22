@@ -589,7 +589,7 @@
     const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w) return; const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
     const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
     startBar = r.no - 1; playTarget = '#vprev'; resume = null;
-    if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start'); G.toast(`${dnoOf(r.no - 1)}번 마디부터 재생해요 (▶ 재생)`); }
+    if (G.player.isPlaying()) { stopPlay(); startPlay('#vprev', startBar); } else { markBar(startBar, 'start', vfOn() && vfPage); G.toast(`${dnoOf(r.no - 1)}번 마디부터 재생해요 (▶ 재생)`); }
   });
   /* ---------- 주법 넣기 (주법을 골라 마디를 누르면 그 마디에 들어감) ---------- */
   let patMode = false, pptool = null;
@@ -1642,6 +1642,7 @@
     document.addEventListener('touchend', (e) => { if (!vfOn() || !vfPage || !e.changedTouches.length) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - tt < 800) { swiped = true; vfStep(dx < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 400); } }, { passive: true });
     document.addEventListener('click', (e) => {
       if (!vfOn() || !vfPage) return; const h = host(); if (!h || !h.contains(e.target) || e.target.closest('#vfbar') || e.target.closest('#vfset')) return;
+      if (!vfBrk && !swiped) { const w = e.target.closest && e.target.closest('.sys, .melw'), sv = w && (w._svg || w._sv), gm = w && (w._svg ? w._svg._geo : w._geo); if (sv && gm) { const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W; if (gm.bars.some((q) => x >= q.x0 && x < q.x0 + q.w0)) return; } }   // 마디를 누르면 그 마디로 이동(재생 위치), 빈 곳을 누르면 페이지 넘김
       e.preventDefault(); e.stopPropagation(); if (swiped) return;
       if (vfBrk) { toggleBrk(e); return; }
       vfStep(e.clientX < innerWidth * 0.3 ? -1 : 1);
