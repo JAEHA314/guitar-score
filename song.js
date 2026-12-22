@@ -1583,7 +1583,7 @@
     try { localStorage.setItem('gs.vf', v ? (vfFromSet ? 's' : 'v') : ''); } catch (e) { /* noop */ }
     if (v) { vfOrder = vfFromSet ? stIds() : []; }
     else if (vfFromSet) { vfSyncBtns(); G.go('setlist'); return; }
-    vfSyncBtns(); setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } vfInfo(); }, 60);
+    vfSyncBtns(); setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } vfInfo(); document.documentElement.removeAttribute('data-bootvf'); }, 60);
   };
   window.addEventListener('resize', () => { clearTimeout(window._vfrz); window._vfrz = setTimeout(() => { if (vfOn()) vfInfo(); }, 400); });
   $('#vfull').onclick = () => setVFull(true); $('#vfullx').onclick = () => setVFull(false);
