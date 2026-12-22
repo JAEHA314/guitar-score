@@ -1597,7 +1597,7 @@
     };
     rd.readAsArrayBuffer(file);
   }
-  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else if (/\.(musicxml|xml|mxl)$/i.test(f.name)) G.importXml(f); else if (/pdf$|^image\//i.test(f.type) || /\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) importRef(f); else G.toast('MIDI, PDF, 사진 파일을 골라 주세요'); }; } }
+  { const fi = $('#sfile'); if (fi) { $('#simport').onclick = () => fi.click(); fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (!f) return; if (/\.midi?$/i.test(f.name)) importMidi(f); else if (/\.(musicxml|xml|mxl)$/i.test(f.name)) G.importXml(f); else if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) importPdf(f); else if (/^image\//i.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name)) importRef(f); else G.toast('MIDI, PDF, 사진 파일을 골라 주세요'); }; } }
   /* 참고 악보(PDF·사진): 이 기기의 IndexedDB에 보관 */
   const refDB = () => new Promise((ok, no) => { const r = indexedDB.open('gs-refs', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const refPut = async (id, blob) => { const d = await refDB(); return new Promise((ok, no) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(blob, id); t.oncomplete = ok; t.onerror = () => no(t.error); }); };
@@ -1607,6 +1607,22 @@
       const s = newSong(); s.title = file.name.replace(/\.[^.]+$/, ''); const id = uid(); await refPut(id, file);
       s.refs = [{ id, name: file.name, type: file.type || (/pdf$/i.test(file.name) ? 'application/pdf' : 'image/jpeg') }]; addImported(s); showRef();
     } catch (e) { G.toast('파일을 저장하지 못했어요'); }
+  }
+  /* PDF: 글자·선이 살아 있는 TAB 악보면 음표로 바꾸고, 아니면 참고용 그림으로만 붙이기 */
+  async function importPdf(file) {
+    G.toast('PDF 악보를 읽는 중이에요…');
+    let r = null;
+    try {
+      const lib = await import('./vendor/pdf.min.mjs?v=1'); lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs?v=1', location.href).href;
+      r = await G.pdfToXml(lib, await file.arrayBuffer(), file.name.replace(/\.[^.]+$/, ''));
+    } catch (e) { r = null; }
+    if (!r) return importRef(file);
+    try {
+      const id = uid(); await refPut(id, file);
+      const x = new File([r.xml], file.name.replace(/\.[^.]+$/, '') + '.musicxml', { type: 'application/xml' });
+      const extra = { refs: [{ id, name: file.name, type: 'application/pdf' }] }; if (r.capo) extra.capo = r.capo; if (r.tempo) extra.tempo = r.tempo;
+      await G.importXml(x, extra); G.toast(`PDF에서 ${r.bars}마디를 읽었어요. 박자는 대략이니 원본 PDF(참고 악보)와 맞춰 보세요`);
+    } catch (e) { importRef(file); }
   }
   async function showRef() {
     if (!cur || !cur.refs || !cur.refs.length) return G.toast('이 곡에는 참고 악보가 없어요');

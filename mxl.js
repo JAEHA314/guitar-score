@@ -145,10 +145,10 @@
     }
     const s = convert(await readXml(file), ''), nm = (id) => { const c = s.cset.find((x) => x.id === id); return c ? c.name : null; }; return s.parts.map((p) => ({ name: p.name, kind: p.kind, idx: p.idx, chords: s.bars.map((b) => nm(b.chord)), key: s.key, tempo: s.tempo }));
   };
-  G.importXml = async (file) => {
+  G.importXml = async (file, extra) => {
     try {
       let xml; if (/\.mxl$/i.test(file.name)) xml = await unzipFirstXml(await file.arrayBuffer()); else xml = await file.text();
-      const s = convert(xml, file.name.replace(/\.[^.]+$/, '')); G.importSong(s);
+      const s = convert(xml, file.name.replace(/\.[^.]+$/, '')); if (extra) Object.assign(s, extra); G.importSong(s);
     } catch (e) { G.toast('불러오지 못했어요: ' + e.message); }
   };
 })();
