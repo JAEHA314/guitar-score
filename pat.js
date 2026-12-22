@@ -41,7 +41,7 @@
   ].map((p, i) => ({ id: 'seed' + i, ...p }));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const blank = () => ({ id: null, name: '', ts: '4/4', steps: Array.from({ length: 8 }, () => n(2, [])) });
-  let cur = blank(), sel = 0;
+  let cur = blank(), sel = 0, multi = false, msel = new Set();
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const patLen = (p) => p.steps.reduce((a, s) => a + s.u, 0);
 
@@ -345,6 +345,7 @@
   /* ---------- 화면: 탭 전환 ---------- */
   const show = (p) => {
     if (G.closeEd) G.closeEd();
+    if (p !== 'pats' && typeof pstop === 'function' && pplaying) pstop();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === (p === 'sview' && G.fromSet && G.fromSet() ? 'setlist' : p === 'songs' || p === 'sview' ? 'slist' : p)));
     ['chords', 'pats', 'songs', 'slist', 'setlist', 'sview'].forEach((k) => { const m = $('#p-' + k); if (m) m.hidden = p !== k; });
     $('#state').textContent = p === 'pats' ? (cur.id ? '저장된 주법 수정 중' : '새 주법') : '';
@@ -379,8 +380,33 @@
     const g = $('#pgrid'); g.replaceChildren();
     const tr = () => document.createElement('tr');
     const td = (txt, cls, fn) => { const c = document.createElement('td'); if (txt instanceof Node) c.append(txt); else c.textContent = txt; if (cls) c.className = cls; if (fn) c.onclick = fn; return c; };
-    const r0 = tr(); r0.append(td('길이', 'nm'));
-    cur.steps.forEach((s, i) => r0.append(td(durIcon(s.u, s.k === 'r'), 'hd' + (i === sel ? ' sel' : ''), () => { sel = i; draw(); })));
+    const r0 = tr(); r0.append(td('길이', 'nm lead'));
+    const N = cur.steps.length; msel = new Set([...msel].filter((i) => i < N));
+    const isPicked = (i) => (multi ? msel.has(i) || (!msel.size && i === sel) : i === sel);
+    const picked = () => cur.steps.map((_, i) => i).filter(isPicked);
+    const hdrs = [];
+    cur.steps.forEach((s, i) => { const c = td(durIcon(s.u, s.k === 'r'), 'hd' + (isPicked(i) ? ' sel' : '')); c.onclick = null; c.title = '눌러서 선택 · 끌어서 순서 바꾸기'; hdrs.push(c); r0.append(c);
+      c.onpointerdown = (e) => {
+        if (e.button > 0) return; e.preventDefault(); c.setPointerCapture(e.pointerId);
+        const x0 = e.clientX; let moved = false, ins = -1;
+        const grp = () => (isPicked(i) ? picked() : [i]);
+        const calc = (x) => { let t = 0; hdrs.forEach((h, k) => { const r = h.getBoundingClientRect(); if (x > r.left + r.width / 2) t = k + 1; }); return t; };
+        c.onpointermove = (ev) => {
+          const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 8) return; moved = true;
+          c.style.transform = `translateX(${dx}px)`; c.style.zIndex = 3; c.style.opacity = '.75';
+          ins = calc(ev.clientX); hdrs.forEach((h, k) => { h.classList.toggle('dropL', k === ins && ins < N); h.classList.toggle('dropR', ins === N && k === N - 1); });
+        };
+        c.onpointerup = () => {
+          c.onpointermove = c.onpointerup = null;
+          if (!moved) { if (multi) { if (!msel.size) msel.add(sel); if (msel.has(i)) msel.delete(i); else msel.add(i); if (msel.size) sel = [...msel][msel.size - 1]; } else sel = i; draw(); return; }
+          const gi = grp(), set = new Set(gi), items = gi.map((k) => cur.steps[k]);
+          const before = gi.filter((k) => k < ins).length, rest = cur.steps.filter((_, k) => !set.has(k));
+          const pos = ins - before; rest.splice(pos, 0, ...items); cur.steps = rest;
+          sel = pos; if (multi) msel = new Set(items.map((_, k) => pos + k)); draw();
+        };
+        c.onpointercancel = () => { c.onpointermove = c.onpointerup = null; draw(); };
+      };
+    });
     g.append(r0);
     const r1 = tr(); r1.append(td('스트럼', 'nm'));
     cur.steps.forEach((s) => r1.append(td(s.k === 's' ? (s.dir === 'U' ? '↑' : '↓') : '', s.k === 's' ? 'on' : '', () => {
@@ -406,14 +432,23 @@
       });
       g.append(row);
     });
+    { let acc = 0; const bt = TS[cur.ts].beat || 4; const starts = cur.steps.map((st) => { const b = acc % bt === 0; acc += st.u; return b; });
+      [...g.rows].forEach((r, ri) => { if (ri === 3) r.classList.add('rsep'); [...r.cells].slice(1).forEach((c, i) => { c.dataset.col = i; if (starts[i] && i > 0) c.classList.add('bs'); if (isPicked(i)) c.classList.add('csel'); }); }); }
     const s = cur.steps[sel];
     const btn = (txt, fn, cls = '', title = '') => { const b = document.createElement('button'); if (txt instanceof Node) { b.append(txt); b.classList.add('ico'); } else b.textContent = txt; if (cls) b.classList.add(...cls.split(' ')); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = fn; return b; };
     const lab = document.createElement('span'); lab.className = 'hint'; lab.textContent = `${sel + 1}번째 칸 길이`;
-    $('#pctl').replaceChildren(lab, ...DURS.map((u) => btn(durIcon(u), () => { s.u = u; draw(); }, s.u === u && s.k !== 'r' ? 'on' : '', DUR[u])),
-      btn(durIcon(4, true),  () => { s.k = s.k === 'r' ? 'n' : 'r'; delete s.dir; delete s.roll; s.rows = []; draw(); }, s.k === 'r' ? 'on' : '', '쉼표'),
-      btn('＋ 칸 추가', () => { cur.steps.splice(sel + 1, 0, n(s.u, [])); sel++; draw(); }),
-      btn('⧉ 복제', () => { cur.steps.splice(sel + 1, 0, clone(s)); sel++; draw(); }),
-      btn('칸 삭제', () => { if (cur.steps.length > 1) { cur.steps.splice(sel, 1); sel = Math.min(sel, cur.steps.length - 1); draw(); } }));
+    const pk = picked(), many = multi && pk.length > 1;
+    if (many) lab.textContent = `${pk.length}칸 선택됨 · 길이`;
+    const setU = (u) => pk.forEach((k) => { cur.steps[k].u = u; });
+    $('#pctl').replaceChildren(lab, ...DURS.map((u) => btn(durIcon(u), () => { setU(u); draw(); }, s.u === u && s.k !== 'r' ? 'on' : '', DUR[u])),
+      btn(durIcon(4, true),  () => { pk.forEach((k) => { const t = cur.steps[k]; t.k = s.k === 'r' ? 'n' : 'r'; delete t.dir; delete t.roll; t.rows = []; }); draw(); }, s.k === 'r' ? 'on' : '', '쉼표'),
+      btn('＋ 칸 추가', () => { cur.steps.splice(pk[pk.length - 1] + 1, 0, n(s.u, [])); sel = pk[pk.length - 1] + 1; msel = new Set([sel]); draw(); }),
+      btn(many ? `⧉ ${pk.length}칸 복제` : '⧉ 복제', () => { const cp = pk.map((k) => clone(cur.steps[k])); const at = pk[pk.length - 1] + 1; cur.steps.splice(at, 0, ...cp); sel = at; if (multi) msel = new Set(cp.map((_, k) => at + k)); draw(); }),
+      btn(many ? `${pk.length}칸 삭제` : '칸 삭제', () => { if (cur.steps.length - pk.length < 1) { G.toast('칸이 최소 1개는 있어야 해요'); return; } const ps = new Set(pk); cur.steps = cur.steps.filter((_, k) => !ps.has(k)); sel = Math.min(pk[0], cur.steps.length - 1); msel = new Set(); draw(); }),
+      btn('☑ 여러 칸 선택', () => { multi = !multi; msel = multi ? new Set([sel]) : new Set(); draw(); }, multi ? 'on' : '', '여러 칸을 눌러 함께 복사·삭제'),
+      ...(multi ? [btn('전체 선택', () => { msel = new Set(cur.steps.map((_, k) => k)); draw(); })] : []));
+    const hintEl = $('#phint2') || (() => { const h = document.createElement('div'); h.id = 'phint2'; h.className = 'hint'; h.style.cssText = 'text-align:center;margin-top:6px'; $('#pctl').after(h); return h; })();
+    hintEl.textContent = multi ? '“길이” 줄의 칸을 눌러 선택하고, 끌면 선택한 칸이 함께 움직여요' : '“길이” 줄의 칸을 끌면 순서를 바꿀 수 있어요 · 여러 칸은 “여러 칸 선택”';
     const sum = patLen(cur), len = TS[cur.ts].len;
     $('#psum').textContent = `길이 합계 ${sum} / ${len}` + (sum === len ? ' ✓ 마디에 딱 맞아요' : sum < len ? ` — ${len - sum}만큼 부족해요 (쉼표로 채우거나 칸을 늘려 주세요)` : ` — ${sum - len}만큼 넘쳐요`);
     $('#psum').style.color = sum === len ? '' : 'var(--danger)';
@@ -421,6 +456,51 @@
     $('#pts').value = cur.ts;
     $('#pprev').replaceChildren(tabSVG(cur, [chosen()]));
   }
+
+  /* ---------- 만든 리듬 들어보기 ---------- */
+  const OPEN = [40, 45, 50, 55, 59, 64];
+  let pbpm = 100, ploop = false, pplaying = false, praf = 0;
+  const unitSec = () => 60 / pbpm / 4;
+  function patData(loops) {
+    const f = chosen(), u = unitSec(), evs = []; let t = 0;
+    const len = TS[cur.ts].len, bt = TS[cur.ts].beat || 4;
+    for (let L = 0; L < loops; L++) {
+      cur.steps.forEach((st) => {
+        const ns = stepNotes(st, f).filter((x) => typeof x.fret === 'number').sort((a, b) => a.str - b.str);
+        const strum = st.k === 's' || st.k === 'l';
+        const order = st.k === 's' && st.dir === 'U' || st.k === 'l' && st.dir === 'D' ? ns.slice().reverse() : ns;
+        order.forEach((x, k) => evs.push({ t: t + (strum ? k * (st.k === 'l' ? 0.045 : 0.016) : 0), m: OPEN[x.str] + x.fret, d: st.u * u, k: 'g', p: 'pat', tn: G.tone, strum }));
+        t += st.u * u;
+      });
+    }
+    const beats = []; for (let k = 0; k * bt * u < loops * len * u - 1e-6; k++) beats.push({ t: k * bt * u, acc: (k * bt) % len === 0 });
+    return { evs, bars: Array.from({ length: loops }, (_, i) => i * len * u), beats, total: loops * len * u };
+  }
+  function markPlaying() {
+    cancelAnimationFrame(praf);
+    const step = () => {
+      document.querySelectorAll('#pgrid .playing').forEach((e) => e.classList.remove('playing'));
+      if (!pplaying || !G.player || !G.player.isPlaying()) return;
+      const p = G.player.pos(); if (p !== null) { const q = (p / unitSec()) % patLen(cur); let acc = 0, col = 0; for (let i = 0; i < cur.steps.length; i++) { if (q >= acc) col = i; acc += cur.steps[i].u; } document.querySelectorAll(`#pgrid [data-col="${col}"]`).forEach((e) => e.classList.add('playing')); }
+      praf = requestAnimationFrame(step);
+    };
+    praf = requestAnimationFrame(step);
+  }
+  function pstop() { pplaying = false; if (G.player) G.player.stop(); cancelAnimationFrame(praf); document.querySelectorAll('#pgrid .playing').forEach((e) => e.classList.remove('playing')); const b = $('#pplay'); if (b) b.textContent = '▶ 들어보기'; }
+  function pstart() {
+    if (!G.player) return G.toast('재생 기능을 불러오지 못했어요');
+    pplaying = true; $('#pplay').textContent = '■ 멈추기';
+    G.player.play(patData(ploop ? 8 : 2), { from: 0, rate: 1, metro: true, count: 0, onEnd: () => { if (pplaying && ploop) pstart(); else pstop(); } });
+    markPlaying();
+  }
+  (function mountPlay() {
+    const bar = document.createElement('div'); bar.id = 'pbar'; bar.className = 'row';
+    bar.innerHTML = '<button id="pplay" class="primary big">▶ 들어보기</button><label class="pf">빠르기 <input id="pbpm" type="number" min="40" max="220" value="100"> BPM</label><label class="pf"><input id="ploop" type="checkbox"> 계속 반복</label><span class="hint">아래 “미리보기 코드”로 소리가 납니다</span>';
+    $('#pgrid').parentNode.before(bar);
+    $('#pplay').onclick = () => (pplaying ? pstop() : pstart());
+    $('#pbpm').onchange = (e) => { pbpm = Math.max(40, Math.min(220, Number(e.target.value) || 100)); e.target.value = pbpm; if (pplaying) { pstop(); pstart(); } };
+    $('#ploop').onchange = (e) => { ploop = e.target.checked; };
+  })();
   $('#pname').addEventListener('input', (e) => { cur.name = e.target.value; });
   $('#pts').onchange = (e) => { cur.ts = e.target.value; draw(); };
   $('#pchord').onchange = draw;
@@ -446,8 +526,8 @@
     if (err) return G.toast(err);
     cur = blank(); sel = 0; $('#pname').value = ''; G.toast('삭제했습니다'); G.go('songs');
   };
-  G.startNewPat = () => { cur = blank(); sel = 0; $('#pname').value = ''; draw(); };
-  G.editPat = (id) => { const q = G.getPat && G.getPat(id); if (q) { cur = clone(q); sel = 0; $('#pname').value = cur.name; draw(); } };
+  G.startNewPat = () => { cur = blank(); sel = 0; multi = false; msel = new Set(); $('#pname').value = ''; draw(); };
+  G.editPat = (id) => { const q = G.getPat && G.getPat(id); if (q) { cur = clone(q); sel = 0; multi = false; msel = new Set(); $('#pname').value = cur.name; draw(); } };
   window.GS.tabSVG = tabSVG; window.GS.stepNotes = stepNotes; window.GS.systems = systems; window.GS.TS = TS; window.GS.DUR = DUR; window.GS.durIcon = durIcon; window.GS.ROWS = ROWS; window.GS.SEED = SEED;
   let t0 = 'chords'; try { t0 = localStorage.getItem('gs.tab') || 'chords'; } catch (e) {}
   let sid = null, sst = null; try { sid = localStorage.getItem('gs.song'); sst = localStorage.getItem('gs.stab'); } catch (e) {}

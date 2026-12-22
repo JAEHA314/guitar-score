@@ -763,3 +763,41 @@ body:has(#p-slist:not([hidden]))>header,body:has(#p-setlist:not([hidden]))>heade
 .tmq{position:fixed;z-index:9000;border:1.5px solid #6aa0ff;background:rgba(106,160,255,.18);pointer-events:none}
 .tselc{position:absolute;pointer-events:none;background:rgba(106,160,255,.35);outline:1.5px solid #6aa0ff;border-radius:3px}
 .tabedit,.tabedit *,#bprev .tabhit{-webkit-user-select:none;user-select:none}
+
+#pgrid td.hd{touch-action:none;cursor:grab;position:relative}
+#pgrid td.hd.dropL{box-shadow:inset 4px 0 0 var(--accent)}
+#pgrid td.hd.dropR{box-shadow:inset -4px 0 0 var(--accent)}
+
+/* ---- 주법 편집 가독성 ---- */
+#p-pats section{padding:20px}
+#p-pats .row{gap:12px}
+#p-pats #pname{flex:1;min-width:220px;font-size:17px;padding:12px 14px}
+#p-pats #pts{font-size:16px;padding:11px 12px}
+#pbar{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sub);margin:4px 0 14px}
+#pbar .big{font-size:17px;font-weight:700;padding:12px 22px;border-radius:999px;min-height:48px}
+#pbar .pf{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+#pbar input[type=number]{width:76px;font-size:16px;padding:8px 10px}
+#pbar input[type=checkbox]{width:20px;height:20px}
+#p-pats .gridwrap{padding:10px 6px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+#pgrid{border-spacing:4px}
+#pgrid td{min-width:54px;height:46px;background:color-mix(in srgb,var(--ink) 9%,var(--bg));border:1.5px solid color-mix(in srgb,var(--ink) 30%,var(--bg));font-size:20px}
+#pgrid td.nm{min-width:84px;font-size:14px;font-weight:600;color:var(--ink);opacity:.8;background:transparent;border:0}
+#pgrid td.nm.lead{opacity:1}
+#pgrid td.hd{height:52px;font-weight:700}
+#pgrid td.hd .dicon{width:26px;height:32px}
+#pgrid td.bs{margin-left:10px;border-left:4px solid color-mix(in srgb,var(--ink) 55%,var(--bg))}
+#pgrid td.csel:not(.on):not(.nm){background:color-mix(in srgb,var(--accent) 20%,var(--bg));border-color:color-mix(in srgb,var(--accent) 60%,var(--bg))}
+#pgrid td.hd.sel{outline:3px solid var(--accent);outline-offset:1px;background:color-mix(in srgb,var(--accent) 28%,var(--bg))}
+#pgrid td.on{background:var(--accent);color:var(--bg);border-color:var(--accent);font-size:24px}
+#pgrid td.playing{box-shadow:0 0 0 3px #f5a524 inset}
+#pgrid tr.rsep td{border-top-width:5px;border-top-color:transparent}
+#pgrid tr.rsep td.nm{border-top:0}
+#p-pats #pctl{padding:12px 4px 4px;gap:10px}
+#p-pats #pctl button{min-height:46px;font-size:15px;padding:8px 14px;border-radius:999px}
+#p-pats #pctl .hint{font-size:15px;font-weight:600;color:var(--ink);flex-basis:100%}
+#p-pats #pctl button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#psum{font-size:15px;font-weight:600;margin:10px 4px}
+#p-pats .opts label{font-size:15px;display:flex;align-items:center;gap:8px}
+#p-pats .opts select{font-size:16px;padding:10px 12px}
+#p-pats .btns button{min-height:46px;font-size:16px;padding:10px 18px}
+#phint2{font-size:14px;color:var(--mut)}
