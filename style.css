@@ -653,7 +653,7 @@ body.vfull #vprev .shead{position:static}
 .stgrid .strow.dropbefore::before{left:-9px}.stgrid .strow.dropafter::after{right:-9px}
 .stact{display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .stact button{border-radius:999px;min-height:40px;padding:0 15px;font-weight:400}
-.stact #stfull{height:44px;width:62px;min-height:44px;padding:0}
+.stact #stfull{height:44px;width:62px;min-height:44px!important;padding:0!important;border-radius:999px!important}
 .stact #stdel{color:var(--danger)}
 #stpick{grid-column:1/-1;margin-top:18px}
 @media (max-width:820px){
@@ -672,7 +672,7 @@ body.vfull #p-sview #vprev .shead{padding:0 0 8px 23px;margin:0;background:trans
 #vfbar:hover,#vfbar:active{opacity:1}
 #vfbar button{box-shadow:none;min-height:38px;height:38px;padding:0 16px;border-radius:999px;font-weight:400}
 #vfbar .skipbtn{width:26px;min-width:26px;padding:0;min-height:38px;height:38px;border:0;background:transparent;margin:0 -4px}
-#vfbar #vfplay{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;font-size:14px;margin:0 2px}
+#vfbar #vfplay{width:36px;min-width:36px;height:36px;min-height:36px!important;padding:0!important;aspect-ratio:1;font-size:14px;margin:0 2px}
 #vfbar [data-count]{height:36px;min-height:36px;padding:0 12px;font-size:13px}
 #vfbar [data-count].on{background:var(--ink);color:var(--bg)}
 #vfbar #vfullx{width:38px;padding:0}

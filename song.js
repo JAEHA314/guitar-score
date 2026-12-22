@@ -1573,7 +1573,9 @@
   };
   const setVFull = (v) => {
     document.body.classList.toggle('vfull', v); const b = $('#vfbar'); if (b) b.hidden = !v;
+    try { localStorage.setItem('gs.vf', v ? (vfFromSet ? 's' : 'v') : ''); } catch (e) { /* noop */ }
     if (v) { vfOrder = vfFromSet ? stIds() : []; }
+    else if (vfFromSet) { vfSyncBtns(); G.go('setlist'); return; }
     vfSyncBtns(); setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } vfInfo(); }, 60);
   };
   window.addEventListener('resize', () => { clearTimeout(window._vfrz); window._vfrz = setTimeout(() => { if (vfOn()) vfInfo(); }, 400); });
@@ -1591,7 +1593,7 @@
     document.addEventListener('touchstart', (e) => { if (!vfOn() || !vfPage || e.touches.length !== 1) return; tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = Date.now(); swiped = false; }, { passive: true });
     document.addEventListener('touchend', (e) => { if (!vfOn() || !vfPage || !e.changedTouches.length) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - tt < 800) { swiped = true; vfStep(dx < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 400); } }, { passive: true });
     document.addEventListener('click', (e) => {
-      if (!vfOn() || !vfPage) return; const h = host(); if (!h || !h.contains(e.target) || e.target.closest('#vfbar')) return;
+      if (!vfOn() || !vfPage) return; const h = host(); if (!h || !h.contains(e.target) || e.target.closest('#vfbar') || e.target.closest('#vfset')) return;
       e.preventDefault(); e.stopPropagation(); if (swiped) return; vfStep(e.clientX < innerWidth * 0.3 ? -1 : 1);
     }, true);
     const sc0 = () => vsc(); document.addEventListener('scroll', () => { if (vfOn()) vfInfo(); }, true); void sc0; }
@@ -1776,7 +1778,10 @@
   });
   G.restoreSong = (id, page, st) => {   // 새로고침하면 켜 두었던 곡·화면으로 돌아오기
     const s = songs.find((x) => x.id === id); if (!s) return false;
+    let vf = ''; try { vf = localStorage.getItem('gs.vf') || ''; } catch (e) { /* noop */ }
+    if (page === 'sview' && vf) openFromSet = vf === 's';
     openSong(s);
+    if (page === 'sview' && vf) setTimeout(() => setVFull(true), 150);
     if (page === 'songs') { if (['c', 'r', 'b'].includes(st)) stab = st; G.go('songs'); }
     return true;
   };
