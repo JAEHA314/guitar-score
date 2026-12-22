@@ -868,7 +868,7 @@
   }
   function setTabMode(v, at) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && melMode) setMel(false);
-    tabMode = v; const b = $('#tabmode'); if (b) b.classList.toggle('on', v); { const em = $('#emode'); if (em) em.classList.toggle('on', tabMode || melMode); }
+    tabMode = v; document.body.classList.toggle('penmode', v); const b = $('#tabmode'); if (b) b.classList.toggle('on', v); { const em = $('#emode'); if (em) em.classList.toggle('on', tabMode || melMode); }
     if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: NSTR() - 1 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: NSTR() - 1 };
     if (v) { buildTools(); if (autoFit()) persist(); }
     $('#tabtools').hidden = !v; syncTools(); drawPrev('#bprev', true);
@@ -1375,6 +1375,7 @@
   }, { passive: false, capture: true });
   const penBlock = (e) => { if (!tabMode) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
   ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'mousemove'].forEach((t) => document.addEventListener(t, penBlock, true));
+  ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => { if (!tabMode) return; const x = e.changedTouches && e.changedTouches[0]; if (x && x.touchType === 'stylus' && e.cancelable) e.preventDefault(); }, { passive: false, capture: true }));   // 아이패드: 펜으로 쓸 때 화면이 밀리지 않게
   document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && tabMode) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointermove', (e) => {
     if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);

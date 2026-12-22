@@ -729,3 +729,4 @@ body.vtwo .pbk{break-before:column}
 #pattools.patpop[hidden]{display:none}
 .noprint[data-pane="b"]{position:relative}
 #bprev.tabedit,#bprev .tabedit{touch-action:manipulation}
+body.penmode #bprev,body.penmode #bprev *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
