@@ -1534,11 +1534,12 @@
   const vfOn = () => document.body.classList.contains('vfull');
   const vfSys = () => { const sc = vsc(); if (!sc) return []; const base = sc.getBoundingClientRect().top - sc.scrollTop; return [...$('#vprev').querySelectorAll('.sys')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top - base, bot: r.bottom - base }; }); };
   // 페이지 시작 위치 목록: 마디(줄)가 잘리지 않게 줄 단위로 끊는다
+  const VOFF = 50;   // 2쪽부터는 위쪽 도구 버튼 줄만큼 비워 둔다
   const vfPages = () => {
-    const sc = vsc(); if (!sc) return [0]; const H = sc.clientHeight, max = Math.max(0, sc.scrollHeight - H), sys = vfSys(), tops = [0]; let t = 0;
+    const sc = vsc(); if (!sc) return [0]; const OFF = VOFF, H = sc.clientHeight, max = Math.max(0, sc.scrollHeight - H), sys = vfSys(), tops = [0]; let t = 0;
     for (let g = 0; g < 400; g++) {
       const nx = sys.find((x) => x.bot > t + H - 2); if (!nx) break;
-      let nt = nx.top - 8; if (nt <= t + 1) nt = t + Math.round(H * 0.9);
+      let nt = nx.top - 8 - OFF; if (nt <= t + 1) nt = t + Math.round(H * 0.9);
       if (nt >= max) { if (max > t + 1) tops.push(max); break; }
       tops.push(nt); t = nt;
     }
@@ -1552,16 +1553,22 @@
       const st = sc.scrollTop, H = sc.clientHeight, full = vfSys().filter((x) => x.bot <= st + H + 1 && x.top >= st - 2);
       if (full.length) { const cut = Math.max(40, Math.round(full[full.length - 1].bot - st + 6)); if (cut < H - 1) v = `linear-gradient(#000 0,#000 ${cut}px,transparent ${cut}px)`; }
     }
+    if (vfOn() && sc.scrollTop > 3) {
+      const st = sc.scrollTop, fs = vfSys().find((x) => x.top >= st + VOFF - 2), ct = fs ? Math.max(VOFF, Math.round(fs.top - st - 4)) : VOFF;
+      const top = `linear-gradient(transparent 0,transparent ${ct}px,#000 ${ct}px)`;
+      v = v ? `${top},${v}` : top; if (v.includes('),linear')) { /* 두 마스크를 곱해서 적용 */ }
+      sc.style.webkitMaskComposite = 'source-in'; sc.style.maskComposite = 'intersect';
+    }
     sc.style.webkitMaskImage = v; sc.style.maskImage = v;
   };
-  const vfInfo = () => { const sc = vsc(), pg = $('#vfpg'); if (!sc) return; const tops = vfPages(), c = vfCur(tops, sc.scrollTop); if (pg) pg.textContent = `${c + 1} / ${tops.length}`; vfMask(sc, tops, c); };
+  const vfInfo = () => { const sc = vsc(), pg = $('#vfpg'); if (!sc) return; const tops = vfPages(), c = vfCur(tops, sc.scrollTop); const pt = `${c + 1} / ${tops.length}`; if (pg) pg.textContent = pt; const em = $('#vfset .on em'); if (em) em.textContent = vfPage ? pt : ''; vfMask(sc, tops, c); };
   const vfNeighbor = (d) => { const i = vfOrder.indexOf(cur && cur.id), s = songs.find((x) => x.id === vfOrder[i + d]); return s || null; };
   const vfSetDraw = () => {
     const box = $('#vfset'); if (!box) return; const on = vfOn() && vfOrder.length > 0; box.hidden = !on; box.replaceChildren(); if (!on) return;
-    vfOrder.forEach((id, i) => { const s = songs.find((x) => x.id === id); if (!s) return; const b = mk('button', 'vfchip' + (cur && cur.id === id ? ' on' : '')); b.append(mk('i', '', String(i + 1)), mk('b', '', s.title || '(제목 없음)')); b.title = s.title || ''; b.onclick = () => { if (cur && cur.id === id) return; vfOpen(s); }; box.append(b); });
+    vfOrder.forEach((id, i) => { const s = songs.find((x) => x.id === id); if (!s) return; const b = mk('button', 'vfchip' + (cur && cur.id === id ? ' on' : '')); b.append(mk('i', '', String(i + 1)), mk('b', '', s.title || '(제목 없음)')); if (cur && cur.id === id) b.append(mk('em', '', '')); b.title = s.title || ''; b.onclick = () => { if (cur && cur.id === id) return; vfOpen(s); }; box.append(b); });
     const on1 = box.querySelector('.on'); if (on1 && on1.scrollIntoView) on1.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  const vfSyncBtns = () => { const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤' : '페이지'; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage; document.body.classList.toggle('vpage', vfPage && vfOn()); vfSetDraw(); };
+  const vfSyncBtns = () => { const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤' : '페이지'; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage || (vfOn() && vfOrder.length > 0); document.body.classList.toggle('vpage', vfPage && vfOn()); vfSetDraw(); };
   const vfOpen = (s, msg) => { vfKeep = true; stopPlay(); openSong(s); if (msg) G.toast(msg + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) sc.scrollTop = 0; vfSyncBtns(); vfInfo(); }, 80); };
   const vfGoSong = (d) => { const s = vfNeighbor(d); if (!s) { if (vfOrder.length) G.toast(d > 0 ? '셋리스트의 마지막 곡이에요' : '셋리스트의 첫 곡이에요'); return; } vfOpen(s, d > 0 ? '다음 곡: ' : '이전 곡: '); };
   const vfStep = (d) => {
