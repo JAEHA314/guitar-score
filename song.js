@@ -983,7 +983,7 @@
   /* ---------- 보컬 멜로디 오선 ---------- */
   G.cursorIcon = () => { const sp = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sp.setAttribute('viewBox', '0 0 16 16'); sp.setAttribute('width', '16'); sp.setAttribute('height', '16'); sp.innerHTML = '<path d="M3 2l9 4-3.8 1.4L6.6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'; return sp; };
   function toolRows(box, kind) {
-    const r1 = mk('div', 'trow'), r1a = mk('span', 'tgrp'), r1b = mk('span', 'tgrp'), r2 = mk('div', 'trow'), r3 = mk('div', 'trow'); r1.append(r1a, r1b); box.append(r1, r2, r3); return { r1a, r1b, r2, r3 };
+    const r1 = mk('div', 'trow'), r1a = mk('span', 'tgrp'), r1b = mk('span', 'tgrp'), r2 = mk('div', 'trow'), r3 = mk('div', 'trow'); r1.append(r1a, r1b); box.append(r1); if (kind !== 'mel') box.append(r2, r3); return { r1a, r1b, r2, r3 };
   }
   let melMode = false, mcur = { i: 0, c: 0 }, mtool = 'n', macc = 0, melBuilt = false, melHost = null;
   const LS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } };
@@ -1040,18 +1040,14 @@
     const box = $('#meltools'); if (!box || melBuilt) return; melBuilt = true;
     const rows = toolRows(box, 'mel');
     const mb = (row, k, t, ti, key) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset[key || 'mt'] = k; e.title = ti; e.onclick = () => { mtool = k; syncMel(); }; row.append(e); return e; };
-    mb(rows.r1a, 'n', [G.cursorIcon()], '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)');
+    mb(rows.r1a, 'n', [G.cursorIcon(), document.createTextNode(' 입력')], '오선을 눌러 음 입력 (칸 = 가로 위치, 높이 = 세로 위치)');
     mb(rows.r1a, 'del', '지우기', '누른 칸의 음표 지우기 (Backspace)');
     [[1, '♯ 샵', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭ 플랫', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에']].forEach(([a2, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a2; e.title = ti; e.onclick = () => melAcc(a2); rows.r1a.append(e); });
+    mb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
     { const e = mk('button', '', '⌒ 이음줄'); e.dataset.tie = '1'; e.title = '고른 음을 다음 같은 높이 음과 이어요 (단축키 T)'; e.onclick = () => melTie(); rows.r1a.append(e); }
     mb(rows.r1b, 'rest', '쉼표 (R)', '누른 칸에 쉼표 (단축키 R)');
-    mb(rows.r1b, 'n', '음표', '오선을 눌러 음 입력', 'mt2');
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); rows.r1b.append(e); });
     const dd = mk('button', 'durb', '·'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => melSetDur(undefined, !tdot); rows.r1b.append(dd);
-    rows.r2.append(mk('span', 'tdl', '일렉기타'));
-    ['h', 'p', '/', '\\', 'b ⤴', '~', 'x', 'P.M.', '〰 비브라토 구간'].forEach((t) => { const e = mk('button', '', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r2.append(e); });
-    rows.r3.append(mk('span', 'tdl', '벤딩 폭'));
-    ['1/4', '1/2', '1 (full)', '1½', '2', '↘', '↑'].forEach((t) => { const e = mk('button', 'durb', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r3.append(e); });
   }
   function setMel(v) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && tabMode) setTabMode(false);
@@ -1090,9 +1086,9 @@
       const gh = mk('div', 'melghost'); gh.hidden = true; h.append(gh);
       h.onmousemove = (e) => { const p = at(e); gh.hidden = false; gh.style.left = (p.c * 100 / r.n) + '%'; gh.style.width = (100 / r.n) + '%'; gh.style.top = ((M.diaToY(p.dia) - 5 - (M.TOPY - 36)) / (M.BOT - M.TOPY + 72) * 100) + '%'; gh.style.height = (10 / (M.BOT - M.TOPY + 72) * 100) + '%'; };
       h.onmouseleave = () => { gh.hidden = true; };
-      const clickAt = (e) => { const p = at(e); mcur = { i, c: p.c }; if (mtool === 'del') { const n = melAt(i, p.c); if (n) return melDel(); return melRedraw(); } if (mtool === 'rest') return melPlace(i, p.c, 0, true); const ex = melAt(i, p.c); if (ex && !ex.r && ex.dia === p.dia && !macc) { return melRedraw(); } melPlace(i, p.c, p.dia, false); };
+      const clickAt = (e) => { const p = at(e); mcur = { i, c: p.c }; if (mtool === 'tempo') { mtool = 'n'; syncMel(); return tempoMenu(i, e.clientX, e.clientY); } if (mtool === 'del') { const n = melAt(i, p.c); if (n) return melDel(); return melRedraw(); } if (mtool === 'rest') return melPlace(i, p.c, 0, true); const ex = melAt(i, p.c); if (ex && !ex.r && ex.dia === p.dia && !macc) { return melRedraw(); } melPlace(i, p.c, p.dia, false); };
       let drag = null, sup = false;
-      const noteAt = (e) => { if (mtool === 'del' || mtool === 'rest') return null; const p = at(e), n = melAt(i, p.c); return n && !n.r ? n : null; };
+      const noteAt = (e) => { if (mtool === 'del' || mtool === 'rest' || mtool === 'tempo') return null; const p = at(e), n = melAt(i, p.c); return n && !n.r ? n : null; };
       h.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t && noteAt(t)) e.preventDefault(); }, { passive: false });   // 음표를 잡을 때만 화면 스크롤을 막음
       h.onpointerdown = (e) => { const n = noteAt(e); if (!n) return; drag = { n, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, touch: e.pointerType === 'touch' }; try { h.setPointerCapture(e.pointerId); } catch (er) { /* noop */ } };
       h.onpointermove = (e) => { if (!drag || e.pointerId !== drag.id) return; if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.moved = true; const p = at(e); gh.hidden = false; gh.style.left = (p.c * 100 / r.n) + '%'; gh.style.width = (100 / r.n) + '%'; gh.style.top = ((M.diaToY(p.dia) - 5 - (M.TOPY - 36)) / (M.BOT - M.TOPY + 72) * 100) + '%'; gh.style.height = (10 / (M.BOT - M.TOPY + 72) * 100) + '%'; };
