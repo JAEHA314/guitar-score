@@ -629,3 +629,5 @@ body.vfull #p-sview>section>#vfbar{position:fixed}
 
 body.vfull #vprev .shead{position:static}
 #p-songs #sctl .skipbtn{padding:0;width:36px;border-radius:12px;font-weight:400}
+#p-sview .vtop{margin-bottom:0}
+#p-sview #vstk{margin:10px 0 6px;padding:0 0 14px;border-bottom:1px solid var(--line)}
