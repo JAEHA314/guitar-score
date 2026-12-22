@@ -801,3 +801,4 @@ body:has(#p-slist:not([hidden]))>header,body:has(#p-setlist:not([hidden]))>heade
 #p-pats .opts select{font-size:16px;padding:10px 12px}
 #p-pats .btns button{min-height:46px;font-size:16px;padding:10px 18px}
 #phint2{font-size:14px;color:var(--mut)}
+.mbox{position:fixed;z-index:50;border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none;border-radius:4px}

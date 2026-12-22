@@ -388,6 +388,12 @@
     cur.steps.forEach((s, i) => { const c = td(durIcon(s.u, s.k === 'r'), 'hd' + (isPicked(i) ? ' sel' : '')); c.onclick = null; c.title = '눌러서 선택 · 끌어서 순서 바꾸기'; hdrs.push(c); r0.append(c);
       c.onpointerdown = (e) => {
         if (e.button > 0) return; e.preventDefault(); c.setPointerCapture(e.pointerId);
+        if (e.metaKey || e.ctrlKey || e.shiftKey) {   // ⌘/Ctrl 클릭: 하나씩 추가·해제 · Shift 클릭: 범위 선택
+          if (!multi || !msel.size) { msel = new Set(multi ? [] : [sel]); } multi = true;
+          if (e.shiftKey && !(e.metaKey || e.ctrlKey)) { const a = Math.min(sel, i), z = Math.max(sel, i); msel = new Set(); for (let k = a; k <= z; k++) msel.add(k); }
+          else { if (msel.has(i)) msel.delete(i); else msel.add(i); sel = i; }
+          if (!msel.size) msel.add(i); draw(); return;
+        }
         const x0 = e.clientX; let moved = false, ins = -1;
         const grp = () => (isPicked(i) ? picked() : [i]);
         const calc = (x) => { let t = 0; hdrs.forEach((h, k) => { const r = h.getBoundingClientRect(); if (x > r.left + r.width / 2) t = k + 1; }); return t; };
@@ -448,7 +454,7 @@
       btn('☑ 여러 칸 선택', () => { multi = !multi; msel = multi ? new Set([sel]) : new Set(); draw(); }, multi ? 'on' : '', '여러 칸을 눌러 함께 복사·삭제'),
       ...(multi ? [btn('전체 선택', () => { msel = new Set(cur.steps.map((_, k) => k)); draw(); })] : []));
     const hintEl = $('#phint2') || (() => { const h = document.createElement('div'); h.id = 'phint2'; h.className = 'hint'; h.style.cssText = 'text-align:center;margin-top:6px'; $('#pctl').after(h); return h; })();
-    hintEl.textContent = multi ? '“길이” 줄의 칸을 눌러 선택하고, 끌면 선택한 칸이 함께 움직여요' : '“길이” 줄의 칸을 끌면 순서를 바꿀 수 있어요 · 여러 칸은 “여러 칸 선택”';
+    hintEl.textContent = multi ? '⌘/Ctrl+클릭으로 추가 선택 · Shift+클릭은 범위 · 빈 곳을 끌면 영역 선택 · ⌘C/⌘V 복사·붙여넣기 · Delete 삭제' : '“길이” 칸을 끌면 순서 변경 · ⌘/Ctrl+클릭으로 여러 칸 선택 · 빈 곳을 끌면 영역 선택 · Delete 삭제';
     const sum = patLen(cur), len = TS[cur.ts].len;
     $('#psum').textContent = `길이 합계 ${sum} / ${len}` + (sum === len ? ' ✓ 마디에 딱 맞아요' : sum < len ? ` — ${len - sum}만큼 부족해요 (쉼표로 채우거나 칸을 늘려 주세요)` : ` — ${sum - len}만큼 넘쳐요`);
     $('#psum').style.color = sum === len ? '' : 'var(--danger)';
@@ -500,6 +506,42 @@
     $('#pplay').onclick = () => (pplaying ? pstop() : pstart());
     $('#pbpm').onchange = (e) => { pbpm = Math.max(40, Math.min(220, Number(e.target.value) || 100)); e.target.value = pbpm; if (pplaying) { pstop(); pstart(); } };
     $('#ploop').onchange = (e) => { ploop = e.target.checked; };
+  })();
+
+  /* ---------- 마우스로 끌어서 여러 칸 선택 · 단축키 ---------- */
+  (function mountSel() {
+    const wrap = document.querySelector('#p-pats .gridwrap'); wrap.style.position = 'relative';
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      const t = e.target.closest('td'); const mod = e.shiftKey || e.metaKey || e.ctrlKey;
+      if (t && !t.classList.contains('nm') && !mod) return;   // 일반 칸·길이 칸은 기존 동작(점 찍기·순서 끌기)
+      if (t && t.classList.contains('hd') && mod) return;
+      e.preventDefault(); wrap.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, y0 = e.clientY; let moved = false; const box = document.createElement('div'); box.className = 'mbox'; document.body.append(box);
+      const base = mod && multi ? new Set(msel) : new Set();
+      const calc = (x1, x2) => { const o = new Set(base); document.querySelectorAll('#pgrid tr:first-child td.hd').forEach((h, k) => { const r = h.getBoundingClientRect(); if (r.right >= x1 && r.left <= x2) o.add(k); }); return o; };
+      wrap.onpointermove = (ev) => {
+        if (!moved && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return; moved = true;
+        const l = Math.min(x0, ev.clientX), tp = Math.min(y0, ev.clientY), w = Math.abs(ev.clientX - x0), h = Math.abs(ev.clientY - y0);
+        Object.assign(box.style, { left: l + 'px', top: tp + 'px', width: w + 'px', height: h + 'px' });
+        const o = calc(l, l + w); document.querySelectorAll('#pgrid [data-col]').forEach((c) => c.classList.toggle('csel', o.has(Number(c.dataset.col))));
+      };
+      wrap.onpointerup = (ev) => {
+        wrap.onpointermove = wrap.onpointerup = null; box.remove();
+        if (moved) { const l = Math.min(x0, ev.clientX); const o = calc(l, l + Math.abs(ev.clientX - x0)); if (o.size) { multi = true; msel = o; sel = [...o][o.size - 1]; } }
+        else if (!mod) { multi = false; msel = new Set(); }
+        draw();
+      };
+    });
+    let clip = null;
+    document.addEventListener('keydown', (e) => {
+      if ($('#p-pats').hidden || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+      const cmd = e.metaKey || e.ctrlKey, pk = multi && msel.size ? [...msel].sort((a, b) => a - b) : [sel];
+      if (cmd && e.key.toLowerCase() === 'a') { e.preventDefault(); multi = true; msel = new Set(cur.steps.map((_, k) => k)); draw(); }
+      else if (cmd && e.key.toLowerCase() === 'c') { e.preventDefault(); clip = pk.map((k) => clone(cur.steps[k])); G.toast(`${clip.length}칸 복사했어요`); }
+      else if (cmd && e.key.toLowerCase() === 'v' && clip) { e.preventDefault(); const at = pk[pk.length - 1] + 1; cur.steps.splice(at, 0, ...clip.map(clone)); sel = at; if (multi) msel = new Set(clip.map((_, k) => at + k)); draw(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && cur.steps.length - pk.length >= 1) { e.preventDefault(); const ps = new Set(pk); cur.steps = cur.steps.filter((_, k) => !ps.has(k)); sel = Math.min(pk[0], cur.steps.length - 1); msel = new Set(); draw(); }
+    });
   })();
   $('#pname').addEventListener('input', (e) => { cur.name = e.target.value; });
   $('#pts').onchange = (e) => { cur.ts = e.target.value; draw(); };
