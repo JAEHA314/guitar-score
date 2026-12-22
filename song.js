@@ -1338,21 +1338,26 @@
   }
   let vfFromSet = false, openFromSet = false;
   // ── 애플펜슬: 줄 위에 숫자를 그리면 그 칸에 프렛 번호로 입력 ──
-  const penRec = (strokes) => {   // 손글씨 숫자 인식: 사람이 쓴 숫자 데이터로 학습한 작은 신경망(digits.js)
-    const net = window.GS_DNET; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; strokes.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
-    const w = x1 - x0, h = y1 - y0, sc = 28 / Math.max(w, h, 1), c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round';
-    const ox = 16 - w * sc / 2, oy = 16 - h * sc / 2;
-    strokes.forEach((s) => { g.beginPath(); s.forEach((p, i) => { const X = ox + (p.x - x0) * sc, Y = oy + (p.y - y0) * sc; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); if (s.length === 1) g.lineTo(ox + (s[0].x - x0) * sc + 0.1, oy + (s[0].y - y0) * sc); g.stroke(); });
-    const im = g.getImageData(0, 0, 32, 32).data, inp = new Float32Array(64);
-    for (let by = 0; by < 8; by++) for (let bx = 0; bx < 8; bx++) { let n = 0; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (im[((by * 4 + y) * 32 + bx * 4 + x) * 4] > 100) n++; inp[by * 8 + bx] = n / 16; }
-    const hid = net.b1.map((b, j) => { let v = b; for (let i = 0; i < 64; i++) v += inp[i] * net.w1[i][j]; return v > 0 ? v : 0; });
-    const out = net.b2.map((b, k) => { let v = b; for (let j = 0; j < hid.length; j++) v += hid[j] * net.w2[j][k]; return v; });
+  const penNet = (() => { const n = window.GS_DNET2; if (!n) return null; const dec = (b, sc) => { const r = atob(b), a = new Float32Array(r.length); for (let i = 0; i < r.length; i++) { const v = r.charCodeAt(i); a[i] = (v > 127 ? v - 256 : v) * sc; } return a; }; return { h: n.h, w1: dec(n.w1, n.s1), b1: n.b1, w2: dec(n.w2, n.s2), b2: n.b2 }; })();
+  const penRec = (strokes) => {   // 손글씨 숫자 인식: MNIST(사람이 쓴 숫자 6만 장)로 학습한 작은 신경망(digits.js)
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; strokes.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
+    const w = x1 - x0, h = y1 - y0, sc = 20 / Math.max(w, h, 1), c = document.createElement('canvas'); c.width = c.height = 28; const g = c.getContext('2d', { willReadFrequently: true });
+    const paint = (dx, dy) => { g.fillStyle = '#000'; g.fillRect(0, 0, 28, 28); g.strokeStyle = '#fff'; g.lineWidth = 2.1; g.lineCap = g.lineJoin = 'round'; const ox = 14 - w * sc / 2 + dx, oy = 14 - h * sc / 2 + dy;
+      strokes.forEach((s) => { g.beginPath(); s.forEach((p, i) => { const X = ox + (p.x - x0) * sc, Y = oy + (p.y - y0) * sc; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); if (s.length === 1) g.lineTo(ox + (s[0].x - x0) * sc + 0.1, oy + (s[0].y - y0) * sc); g.stroke(); }); return g.getImageData(0, 0, 28, 28).data; };
+    let im = paint(0, 0), m = 0, mx = 0, my = 0; for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const v = im[(y * 28 + x) * 4]; m += v; mx += v * x; my += v * y; }
+    if (m > 0) im = paint(Math.round(13.5 - mx / m), Math.round(13.5 - my / m));   // MNIST처럼 무게중심을 가운데로
+    if (!penNet) return { d: 0 };
+    const inp = new Float32Array(784); for (let i = 0; i < 784; i++) inp[i] = im[i * 4] / 255;
+    const H = penNet.h, hid = new Float32Array(H); for (let j = 0; j < H; j++) hid[j] = penNet.b1[j];
+    for (let i = 0; i < 784; i++) { const v = inp[i]; if (v < 0.01) continue; const o = i * H; for (let j = 0; j < H; j++) hid[j] += v * penNet.w1[o + j]; }
+    for (let j = 0; j < H; j++) if (hid[j] < 0) hid[j] = 0;
+    const out = penNet.b2.slice(); for (let j = 0; j < H; j++) { const v = hid[j]; if (v === 0) continue; for (let k = 0; k < 10; k++) out[k] += v * penNet.w2[j * 10 + k]; }
     let best = 0; out.forEach((v, k) => { if (v > out[best]) best = k; });
-    if (w / Math.max(h, 1) < 0.16) best = 1;
+    if (w / Math.max(h, 1) < 0.12) best = 1;
     return { d: best };
   };
   const penSt = { strokes: [], cur: null, timer: 0, cv: null };
-  function penCanvas() { if (penSt.cv) return penSt.cv; const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999'; c.width = innerWidth; c.height = innerHeight; document.body.append(c); penSt.cv = c; return c; }
+  function penCanvas() { if (penSt.cv) return penSt.cv; const c = document.createElement('canvas'); c.style.cssText = `position:fixed;left:0;top:0;width:${innerWidth}px;height:${innerHeight}px;pointer-events:none;z-index:9999`; c.width = innerWidth; c.height = innerHeight; document.body.append(c); penSt.cv = c; return c; }
   function penClear() { penSt.strokes = []; penSt.cur = null; if (penSt.cv) { penSt.cv.remove(); penSt.cv = null; } }
   function penCommit() {
     const ss = penSt.strokes; penSt.strokes = []; clearTimeout(penSt.timer);
@@ -1386,9 +1391,9 @@
   document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && pencil) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointermove', (e) => {
     if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);
-    const x = penCanvas().getContext('2d'); x.strokeStyle = '#6aa0ff'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(l.x, l.y); x.lineTo(p.x, p.y); x.stroke();
+    const cv = penCanvas(), cr = cv.getBoundingClientRect(), x = cv.getContext('2d'); x.strokeStyle = '#6aa0ff'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(l.x - cr.left, l.y - cr.top); x.lineTo(p.x - cr.left, p.y - cr.top); x.stroke();
   }, { passive: false });
-  const penEnd = (e) => { if (!penSt.cur || e.pointerType !== 'pen') return; penSt.t = Date.now(); penSt.strokes.push(penSt.cur); penSt.cur = null; clearTimeout(penSt.timer); penSt.timer = setTimeout(penCommit, 650); };
+  const penEnd = (e) => { if (!penSt.cur || e.pointerType !== 'pen') return; penSt.t = Date.now(); penSt.strokes.push(penSt.cur); penSt.cur = null; clearTimeout(penSt.timer); penSt.timer = setTimeout(penCommit, 850); };
   document.addEventListener('pointerup', penEnd); document.addEventListener('pointercancel', (e) => { if (e.pointerType === 'pen') { penSt.cur = null; penClear(); } });
   G.__penTest = (strokes) => { penSt.strokes = strokes; penCommit(); };
   const openSong = (s) => { if (!vfKeep) vfFromSet = openFromSet; openFromSet = false; try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); { const em = $('#emode'); if (em) em.classList.remove('on'); } cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = 'b'; G.go('sview'); };
