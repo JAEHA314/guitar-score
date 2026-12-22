@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261222i112">
+<link rel="stylesheet" href="style.css?v=20261222i114">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button><button data-p="setlist">셋리스트</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -87,9 +87,9 @@
 </main>
 <main id="p-sview" class="one" hidden>
   <section class="edit">
-    <div class="row noprint vtop"><button id="vback">← 곡 목록</button><button id="vchords">이 곡의 코드</button><button id="vdia">코드폼</button><button id="vref" hidden>참고 악보</button><button id="vtabon" class="on" hidden>TAB</button><button id="vmelon" class="on" hidden>멜로디</button><button id="vfull" class="vpush" title="악보를 화면에 꽉 차게 보기 (Esc: 나가기)">전체화면</button><button id="vprint">인쇄 / PDF</button><button id="vtab">간략하게 보기</button><button id="vedit" class="primary">편집</button></div>
+    <div class="row noprint vtop"><button id="vback">← 곡 목록</button><button id="vchords">이 곡의 코드</button><button id="vdia">코드폼</button><button id="vref" hidden>참고 악보</button><button id="vtabon" class="on" hidden>TAB</button><button id="vmelon" class="on" hidden>멜로디</button><button id="vfull" class="vpush iconbtn" aria-label="전체화면" title="전체화면 (악보를 화면에 꽉 차게 · Esc: 나가기)"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4a1 1 0 0 1 1-1h4M14 3h4a1 1 0 0 1 1 1v4M19 14v4a1 1 0 0 1-1 1h-4M8 19H4a1 1 0 0 1-1-1v-4"/></svg></button><button id="vtab">간략하게 보기</button><button id="vprint">인쇄 / PDF</button><button id="vedit" class="primary">편집</button></div>
     <div id="vcodes" hidden></div>
-    <div class="vstk noprint" id="vstk"><div id="vparts" class="parts" hidden></div><div class="vctl"><button id="vplay" data-play="view" class="iconbtn" aria-label="재생" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶</button><select id="vrate" data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><button id="vmet" data-met title="박자 소리(메트로놈)">메트로놈</button><button data-count class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button></div></div>
+    <div class="vstk noprint" id="vstk"><div id="vparts" class="parts" hidden></div><div class="vctl"><button class="skipbtn" data-skip="-1" data-where="view" aria-label="이전 마디" title="이전 마디"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="4" width="2.2" height="12" rx="1"/><path d="M16 4.5v11a.7.7 0 0 1-1.1.6L7.4 10.6a.7.7 0 0 1 0-1.2l7.5-5.5A.7.7 0 0 1 16 4.5z"/></svg></button><button id="vplay" data-play="view" class="iconbtn" aria-label="재생" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶</button><button class="skipbtn" data-skip="1" data-where="view" aria-label="다음 마디" title="다음 마디"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="14.8" y="4" width="2.2" height="12" rx="1"/><path d="M4 4.5v11a.7.7 0 0 0 1.100.6l7.500-5.500a.7.7 0 0 0 0-1.200L5.100 3.900A.7.7 0 0 0 4 4.500z"/></svg></button><select id="vrate" data-rate title="재생 속도"><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select><button id="vmet" data-met title="박자 소리(메트로놈)">메트로놈</button><button data-count class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button></div></div>
     <div id="vprev"></div>
     <div id="vfbar" class="noprint" hidden><button id="vfprev" title="이전 곡">◀ 이전 곡</button><button id="vfnext" title="다음 곡">다음 곡 ▶</button><span id="vfpg"></span><button id="vfmode" title="스크롤로 보기 / 페이지로 넘기기"></button><button id="vfullx" title="전체화면 끝내기 (Esc)" aria-label="전체화면 끝내기">✕</button></div>
   </section>
@@ -97,17 +97,16 @@
 <main id="p-songs" class="one" hidden>
   <section class="edit">
     <div class="row noprint sehead">
-      <button id="sback" class="primary">편집 완료</button>
       <input id="stitle" placeholder="곡 제목" autocomplete="off">
       <input id="sartist" placeholder="가수 / 설명" autocomplete="off">
-      <span class="sright"><button data-s="c" title="이 곡에 나오는 코드 관리 (다시 누르면 돌아가요)">코드</button><button data-s="r" title="이 곡의 주법 관리 (다시 누르면 돌아가요)">주법</button><button id="sdel" class="danger">곡 삭제</button></span>
+      <span class="sright"><button data-s="c" title="이 곡에 나오는 코드 관리 (다시 누르면 돌아가요)">코드</button><button data-s="r" title="이 곡의 주법 관리 (다시 누르면 돌아가요)">주법</button><button id="sdel" class="danger">곡 삭제</button><button id="sback" class="primary">편집 완료</button></span>
     </div>
     <div class="row noprint sesub">
       <label>템포 ♩= <input id="stempo" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="BPM"></label>
       <label>조표 <select id="skey"></select></label>
       <label>카포 <input id="scapo" inputmode="numeric" maxlength="2" autocomplete="off"></label>
       <label>튜닝 <select id="stuning"></select></label>
-      <span class="sright" id="sctl"><button id="bplay" data-play="tab" class="iconbtn" aria-label="재생" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶</button><button data-met hidden title="박자 소리(메트로놈)">메트로놈</button><button data-count hidden class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button><select data-rate title="재생 속도" hidden><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select></span>
+      <span class="sright" id="sctl"><button class="skipbtn" data-skip="-1" data-where="edit" aria-label="이전 마디" title="이전 마디"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="4" width="2.2" height="12" rx="1"/><path d="M16 4.5v11a.7.7 0 0 1-1.1.6L7.4 10.6a.7.7 0 0 1 0-1.2l7.5-5.5A.7.7 0 0 1 16 4.5z"/></svg></button><button id="bplay" data-play="tab" class="iconbtn" aria-label="재생" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶</button><button class="skipbtn" data-skip="1" data-where="edit" aria-label="다음 마디" title="다음 마디"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="14.8" y="4" width="2.2" height="12" rx="1"/><path d="M4 4.5v11a.7.7 0 0 0 1.100.6l7.500-5.500a.7.7 0 0 0 0-1.200L5.100 3.900A.7.7 0 0 0 4 4.500z"/></svg></button><button data-met hidden title="박자 소리(메트로놈)">메트로놈</button><button data-count hidden class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button><select data-rate title="재생 속도" hidden><option value="0.5">0.5배속</option><option value="0.75">0.75배속</option><option value="1" selected>1배속</option></select></span>
     </div>
     <div class="steps noprint" id="stabs" hidden></div>
     <div class="noprint" data-pane="c" hidden>
@@ -148,14 +147,14 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261222i112"></script>
-<script src="play.js?v=20261222i112"></script>
-<script src="mel.js?v=20261222i112"></script>
-<script src="midi.js?v=20261222i112"></script>
-<script src="mxl.js?v=20261222i112"></script>
-<script src="song.js?v=20261222i112"></script>
-<script src="pat.js?v=20261222i112"></script>
-<script src="sync.js?v=20261222i112"></script>
+<script src="app.js?v=20261222i114"></script>
+<script src="play.js?v=20261222i114"></script>
+<script src="mel.js?v=20261222i114"></script>
+<script src="midi.js?v=20261222i114"></script>
+<script src="mxl.js?v=20261222i114"></script>
+<script src="song.js?v=20261222i114"></script>
+<script src="pat.js?v=20261222i114"></script>
+<script src="sync.js?v=20261222i114"></script>
 <script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>

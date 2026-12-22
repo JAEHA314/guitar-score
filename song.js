@@ -543,7 +543,7 @@
     const row = $('#vprint') && $('#vprint').parentElement; if (!row) return;
     const hb = mk('button', '', '코드 강조'); hb.id = 'vchl'; hb.title = '코드 이름을 노란 형광으로 강조 (껐다 켰다)'; hb.onclick = () => { chhl = !chhl; LSS('gs.chhl', chhl); applyHl(); }; 
     const mb = mk('button', '', '하이라이트'); mb.id = 'vmk'; mb.title = '자주 틀리는 마디에 형광펜 표시'; 
-    $('#vprint').before(hb, mb); applyHl();
+    $('#vfull').before(hb, mb); applyHl();
     const bar = mk('div', 'mkbar noprint'); bar.hidden = true;
     const tools = [['y', '노랑', 'mk-y'], ['p', '분홍', 'mk-p'], ['x', '지우개', 'mk-x']], chips = {};
     const hl = () => Object.entries(chips).forEach(([k, c]) => c.classList.toggle('on', mkTool === k));
@@ -631,6 +631,7 @@
     if (!e.repeat) { leftT = Date.now(); leftDone = false; seekTo(cur0 - 1, where); }
     else if (!leftDone && Date.now() - leftT > 450) { leftDone = true; seekTo(0, where); }
   }, true);
+  document.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => { if (!cur || !cur.bars.length) return; const w = b.dataset.where; seekTo((w === 'view' ? startBar : picked()[0]) + (+b.dataset.skip), w); }; });
   document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') { leftT = 0; leftDone = false; } if ((e.code === 'Space') && playPlace()) { const t = e.target; if (t && t.tagName === 'BUTTON') e.preventDefault(); } }, true);
   /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
@@ -1125,7 +1126,7 @@
     inp.type = 'search'; inp.placeholder = '마디·가사 검색'; inp.enterKeyHint = 'search';
     inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); goBar(box, inp.value, msg); } });
     inp.addEventListener('input', () => { msg.textContent = ''; findLast = { q: '', i: -1 }; });
-    const go = mk('button', 'vfgo', '⌕'); go.type = 'button'; go.title = '검색'; go.onclick = () => goBar(box, inp.value, msg);
+    const go = mk('button', 'vfgo'); go.innerHTML = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>'; go.type = 'button'; go.title = '검색'; go.onclick = () => goBar(box, inp.value, msg);
     d.append(inp, go, msg); return d;
   }
   (function () { const v = document.querySelector('#vstk .vctl'); if (v && !v.querySelector('.vfind')) v.append(mkFind('v')); const s = document.querySelector('#sctl'); if (s && !s.querySelector('.vfind')) s.append(mkFind('b')); })();
@@ -1407,8 +1408,9 @@
   /* ---------- 악보 파일 불러오기 (MIDI) ---------- */
   function pickModal(title, rows, onPick) {
     const bg = mk('div', 'modalbg'), box = mk('div', 'modalbox'); bg.append(box); box.append(mk('h3', '', title));
-    rows.forEach((r) => { const b = mk('button', r.rec ? 'primary' : '', r.label); b.onclick = () => { bg.remove(); onPick(r.val); }; box.append(b); });
-    const x = mk('button', '', '취소'); x.onclick = () => bg.remove(); box.append(x); bg.onclick = (e) => { if (e.target === bg) bg.remove(); }; document.body.append(bg);
+    const pm3 = rows.some((r) => r.val === '_file'); if (pm3) box.classList.add('pm3');
+    rows.forEach((r) => { const b = mk('button', (r.rec ? 'primary' : '') + (r.val === '_file' ? ' pm-file' : ''), r.label); b.onclick = () => { bg.remove(); onPick(r.val); }; box.append(b); });
+    const x = mk('button', pm3 ? 'pm-x' : '', '취소'); x.onclick = () => bg.remove(); box.append(x); bg.onclick = (e) => { if (e.target === bg) bg.remove(); }; document.body.append(bg);
   }
   function addImported(s) { songs.push(s); persist(); cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; stab = 'b'; G.go('songs'); G.toast(`"${s.title}" 곡을 추가했어요 (${s.bars.length}마디)`); }
   G.importSong = (s) => addImported(s);
