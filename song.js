@@ -1376,6 +1376,11 @@
   const penBlock = (e) => { if (!tabMode) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
   ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'mousemove'].forEach((t) => document.addEventListener(t, penBlock, true));
   ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => { if (!tabMode) return; const x = e.changedTouches && e.changedTouches[0]; if (x && x.touchType === 'stylus' && e.cancelable) e.preventDefault(); }, { passive: false, capture: true }));   // 아이패드: 펜으로 쓸 때 화면이 밀리지 않게
+  // 편집 중에는 화면 위 터치 스크롤을 직접 처리(펜은 글씨 전용이라 화면을 밀지 않음)
+  { let ts = null; const scr = (el, ax) => { for (; el && el !== document.body; el = el.parentElement) { const cs = getComputedStyle(el), o = ax === 'y' ? cs.overflowY : cs.overflowX; if ((o === 'auto' || o === 'scroll') && (ax === 'y' ? el.scrollHeight > el.clientHeight : el.scrollWidth > el.clientWidth)) return el; } return null; };
+    document.addEventListener('touchstart', (e) => { const t = e.touches[0]; ts = tabMode && e.touches.length === 1 && t.touchType !== 'stylus' && e.target.closest && e.target.closest('#bprev') ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true });
+    document.addEventListener('touchmove', (e) => { if (!ts || e.defaultPrevented) return; const t = e.touches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y; ts.x = t.clientX; ts.y = t.clientY; const sy = scr(ts.el, 'y'), sx = scr(ts.el, 'x'); if (sy) sy.scrollTop -= dy; else window.scrollBy(0, -dy); if (sx) sx.scrollLeft -= dx; else window.scrollBy(-dx, 0); }, { passive: true });
+    document.addEventListener('touchend', () => { ts = null; }, { passive: true }); }
   document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && tabMode) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointermove', (e) => {
     if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);
