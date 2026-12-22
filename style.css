@@ -624,3 +624,5 @@ body.vfull #p-sview>section>#vfbar{position:fixed}
 #vstk{background:transparent;border-bottom:0}
 #vrate{appearance:none;-webkit-appearance:none;background-image:none;text-align:center}
 #vrate{min-width:84px;cursor:pointer}
+.mkchip.mkdot{width:30px;padding:0;color:transparent}
+.mkchip.mkdim{opacity:.4}

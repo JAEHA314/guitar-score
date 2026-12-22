@@ -547,10 +547,10 @@
     const bar = mk('div', 'mkbar noprint'); bar.hidden = true;
     const tools = [['y', '노랑', 'mk-y'], ['p', '분홍', 'mk-p'], ['x', '지우개', 'mk-x']], chips = {};
     const hl = () => Object.entries(chips).forEach(([k, c]) => c.classList.toggle('on', mkTool === k));
-    tools.forEach(([k, l, cl]) => { const c = mk('button', 'mkchip ' + cl, l); c.onclick = () => { mkTool = mkTool === k ? null : k; hl(); }; chips[k] = c; bar.append(c); });
-    const sh = mk('button', 'mkchip', ''); const shT = () => { sh.textContent = G.hideMk ? '보이기' : '숨기기'; };
+    tools.forEach(([k, l, cl]) => { const c = mk('button', 'mkchip ' + cl + (k === 'x' ? '' : ' mkdot'), k === 'x' ? l : ''); if (k !== 'x') { c.title = l; c.setAttribute('aria-label', l); } c.onclick = () => { mkTool = mkTool === k ? null : k; hl(); }; chips[k] = c; bar.append(c); });
+    const sh = mk('button', 'mkchip', ''); const shT = () => { sh.textContent = '표시'; sh.classList.toggle('mkdim', !!G.hideMk); sh.title = G.hideMk ? '표시가 숨겨져 있어요 (누르면 보여요)' : '표시 보이는 중 (누르면 숨겨요)'; };
     sh.onclick = () => { G.hideMk = !G.hideMk; LSS('gs.mkshow', !G.hideMk); shT(); drawPrev('#vprev'); if (!$('#p-songs').hidden) drawPrev('#bprev', true); }; shT(); bar.append(sh);
-    const cl = mk('button', 'mkchip', '모두 지우기'); cl.onclick = () => { if (!cur.bars.some((b) => b.mk)) return; if (!window.confirm('이 곡의 모든 표시를 지울까요?')) return; cur.bars.forEach((b) => { delete b.mk; }); persist(); drawPrev('#vprev'); }; bar.append(cl);
+    const cl = mk('button', 'mkchip', '리셋'); cl.onclick = () => { if (!cur.bars.some((b) => b.mk)) return; if (!window.confirm('이 곡의 모든 표시를 지울까요?')) return; cur.bars.forEach((b) => { delete b.mk; }); persist(); drawPrev('#vprev'); }; bar.append(cl);
     mb.after(bar);
     mb.onclick = () => { mkOn = !mkOn; bar.hidden = !mkOn; mb.classList.toggle('on', mkOn); if (!mkOn) { mkTool = null; hl(); } else if (!mkTool) { mkTool = 'y'; hl(); } };
     $('#vprev').addEventListener('click', (e) => {   // 표시 모드: 마디를 누르면 표시가 칠해짐 (재생 시작 마디 선택보다 먼저 가로챔)
