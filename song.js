@@ -971,14 +971,27 @@
     showMenu(x, y, (m) => {
       m.append(mk('div', 'pm-t', pk.length > 1 ? `마디 ${pk.length}개` : `${dnoOf(i)}번 마디`));
       const add = (t, fn, cls = '') => { const e = mk('button', cls, t); e.onclick = () => { closeMenu(); fn(); }; m.append(e); };
-      if (pk.length === 1) add('구절 이름…', () => { const v = prompt('구절 이름 (예: Verse, 후렴) — 비우면 지워요', cur.bars[i].label || ''); if (v !== null) { cur.bars[i].label = v.trim().slice(0, 12); render(false); } });
-      if (NSTR() === 6) {
-        add('여기부터 거친 소리 (디스토션)', () => { cur.bars[pk[0]].tn = 'dist'; persist(); render(false); });
-        add('여기부터 어쿠스틱 소리', () => { cur.bars[pk[0]].tn = 'ac'; persist(); render(false); });
-        if (cur.bars[pk[0]].tn) add('소리 전환 지우기', () => { delete cur.bars[pk[0]].tn; persist(); render(false); });
-      }
-      if (pk.length === 1) add('템포 바꾸기…', () => tempoMenu(i, x, y));
-      add('못갖춘마디로…', () => pickupMenu(pk));
+      let openFly = null;
+      const fly = (title, build) => {   // 버튼 오른쪽에 세부 버튼이 펼쳐지는 메뉴
+        const wrap = mk('div', 'pm-fw'), btn = mk('button', 'pm-fb', title + '  ▸'), box = mk('div', 'pm-fly'); box.hidden = true; build(box, () => { closeMenu(); });
+        btn.onclick = (ev) => { ev.stopPropagation(); if (openFly && openFly !== box) openFly.hidden = true; box.hidden = !box.hidden; openFly = box.hidden ? null : box;
+          if (!box.hidden) { box.style.left = '100%'; box.style.right = 'auto'; box.style.top = '0px'; const r = box.getBoundingClientRect(); if (r.right > innerWidth - 8) { box.style.left = 'auto'; box.style.right = '100%'; } const r2 = box.getBoundingClientRect(); if (r2.bottom > innerHeight - 8) box.style.top = (innerHeight - 8 - r2.bottom) + 'px'; } };
+        wrap.append(btn, box); m.append(wrap);
+      };
+      const chip = (box, t, fn, on) => { const e = mk('button', on ? 'on' : '', t); e.onclick = () => { closeMenu(); fn(); }; box.append(e); };
+      if (pk.length === 1) fly('송폼', (box) => {
+        const cl = cur.bars[i].label || ''; box.append(mk('div', 'pm-t', '이 마디부터 표시할 구간'));
+        ['인트로', '벌스', '프리코러스', '코러스', '브릿지', '간주', '솔로', '아웃트로'].forEach((n) => chip(box, n, () => { cur.bars[i].label = n; persist(); render(false); }, cl === n));
+        chip(box, '직접 입력…', () => { const v = prompt('송폼 이름 (예: 후렴1, Verse 2) — 비우면 지워요', cl); if (v !== null) { cur.bars[i].label = v.trim().slice(0, 12); persist(); render(false); } });
+        if (cl) chip(box, '지우기', () => { delete cur.bars[i].label; persist(); render(false); });
+      });
+      if (NSTR() === 6) fly('기타 소리 바꾸기', (box) => {
+        const tn = cur.bars[pk[0]].tn; box.append(mk('div', 'pm-t', '이 마디부터'));
+        chip(box, '어쿠스틱', () => { cur.bars[pk[0]].tn = 'ac'; persist(); render(false); }, tn === 'ac');
+        chip(box, '디스토션', () => { cur.bars[pk[0]].tn = 'dist'; persist(); render(false); }, tn === 'dist');
+        if (tn) chip(box, '전환 지우기', () => { delete cur.bars[pk[0]].tn; persist(); render(false); });
+      });
+      if (pk.length === 1) add('템포 삽입…', () => tempoMenu(i, x, y));
       add('복제', () => { const cl = pk.map((k) => clone(cur.bars[k])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, n) => at + n)); sel = at; anc = at; render(); });
       add('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, n) => !s.has(n)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger');
     });
