@@ -808,7 +808,11 @@
     tcur = { i, c: map.get(from.c), s: tcur.s }; tredraw();
   }
   function tSetFret(v) { const { i, s } = tcur; const c = insGap(i, tcur.c, tDurEff()); if (c < 0) return; tcur.c = c; const F = tfree(i); let z = tcell(i, c, s); if (!z) { z = { c, s, f: v, d: tDurEff() }; F.cells.push(z); } else z.f = v; tredraw(); }
+  let tsl = [];   // 드래그로 고른 음표들 [{i,c,s}]
+  const tslClear = () => { if (tsl.length) { tsl = []; document.querySelectorAll('.tselc').forEach((x) => x.remove()); } };
+  function tslDelete() { const n = tsl.length; tsl.forEach((q) => { const F = tfree(q.i); F.cells = F.cells.filter((z) => !(z.c === q.c && z.s === q.s)); }); tsl = []; tredraw(); G.toast(`음표 ${n}개를 지웠어요`); }
   function tDel() {
+    if (tsl.length) return tslDelete();
     const { i, c, s } = tcur;
     if (!tcell(i, c, s) && !cur.bars[i].free) { tfree(i); G.toast('이 마디를 TAB 직접 편집 방식으로 바꿔서 쉼표를 없앴어요'); return tredraw(); }
     const F = tfree(i);
@@ -878,13 +882,12 @@
   function buildTools() {
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
     const rows = toolRows(box, 'tab');
-    const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { ttool = ttool === k ? 'n' : k; syncTools(); }; row.append(e); return e; };
+    const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { if (k === 'del' && tsl.length) return tslDelete(); if (k !== 'del') tslClear(); ttool = ttool === k ? 'n' : k; syncTools(); }; row.append(e); return e; };
     tb(rows.r1a, 'del', '지우기', '칸 지우기');
     { const pb = mk('button', '', '✏ 펜슬로 수정'); pb.dataset.pencil = '1'; pb.title = '애플펜슬로 쓰기 편하게: 2마디만 크게 고정해서 보여줘요'; const nav = (t, d) => { const e = mk('button', 'pnav', t); e.hidden = true; e.onclick = () => { pfa = Math.max(0, Math.min(cur.bars.length - 1, pfa + d)); tcur = { i: pfa, c: 0, s: 5 }; setPencil(true); }; return e; };
       const pv = nav('◀ 이전 2마디', -2), nx = nav('다음 2마디 ▶', 2), lb = mk('span', 'plab', ''); lb.hidden = true; pv.dataset.pnav = nx.dataset.pnav = lb.dataset.pnav = '1';
       pb.onclick = () => { if (!pencil) pfa = Math.max(0, Math.min(tcur.i, cur.bars.length - 1)); setPencil(!pencil); };
       rows.r1a.append(pb, pv, lb, nx); }
-    tb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
     tb(rows.r1a, 't', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요');
     tb(rows.r1b, 'rest', '쉼표 (R)', '현재 칸에 선택한 길이의 쉼표 (단축키 R)');
     const setDur = tSetDur;
@@ -909,6 +912,7 @@
     drawPrev('#bprev', true); const zw = $('#bprev') && $('#bprev').closest('.zwrap'); if (zw) { zw.scrollTop = 0; zw.scrollLeft = 0; }
   }
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
+    if (tsl.length) { tsl = []; }
     tcur = { i, c, s };
     if (ttool === 'tempo') { const h = document.querySelector(`#bprev .tabhit[data-bar="${i}"]`), r = h ? h.getBoundingClientRect() : { left: 200, bottom: 300 }; ttool = 'n'; syncTools(); return tempoMenu(i, r.left + 20, r.bottom + 6); }
     if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'rest') tRest(); else if (ttool === 'pm') tPM(); else if (ttool === 'vib') tVib(); else tTech(ttool); } else tsel(i, c, s);
@@ -927,6 +931,7 @@
     else if (k === 'Enter' || k === 'Tab') tMove(tDurEff(), 0);
     else if (k === '[') { const L = [1, 2, 4, 8, 16], x = L.indexOf(tdur); if (x > 0) { tdur = L[x - 1]; tdot = false; syncTools(); } }
     else if (k === ']') { const L = [1, 2, 4, 8, 16], x = L.indexOf(tdur); if (x < 4) { tdur = L[x + 1]; tdot = false; syncTools(); } }
+    else if (k === 'Escape' && tsl.length) { tslClear(); }
     else if (k === 'Backspace' || k === 'Delete') tDel();
     else if (['h', 'p', '/', '\\', 'b', '~', 'x', 't'].includes(k)) tTech(k);
     else if (k === 'm' || k === 'M') tPM();
@@ -1074,7 +1079,6 @@
     const mb = (row, k, t, ti, key) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset[key || 'mt'] = k; e.title = ti; e.onclick = () => { mtool = mtool === k ? 'n' : k; syncMel(); }; row.append(e); return e; };
     mb(rows.r1a, 'del', '지우기', '누른 칸의 음표 지우기 (Backspace)');
     [[1, '♯ 샵', '반음 올림 — 고른 음에 적용, 없으면 다음에 찍는 음에'], [-1, '♭ 플랫', '반음 내림 — 고른 음에 적용, 없으면 다음에 찍는 음에']].forEach(([a2, t, ti]) => { const e = mk('button', '', t); e.dataset.acc = a2; e.title = ti; e.onclick = () => melAcc(a2); rows.r1a.append(e); });
-    mb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
     { const e = mk('button', '', '⌒ 이음줄'); e.dataset.tie = '1'; e.title = '고른 음을 다음 같은 높이 음과 이어요 (단축키 T)'; e.onclick = () => melTie(); rows.r1a.append(e); }
     mb(rows.r1b, 'rest', '쉼표 (R)', '누른 칸에 쉼표 (단축키 R)');
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); rows.r1b.append(e); });
@@ -1281,12 +1285,13 @@
           h.style.top = ((r.sy5 - r.lh / 2) / gm.H * 100) + '%'; h.style.height = (r.lh * r.ns / gm.H * 100) + '%';
           const at = (e) => { const bb = h.getBoundingClientRect(); return { c: Math.max(0, Math.min(r.n - 1, Math.floor((e.clientX - bb.left) / bb.width * r.n))), s: r.ns - 1 - Math.max(0, Math.min(r.ns - 1, Math.floor((e.clientY - bb.top) / bb.height * r.ns))) }; };
           const ghost = mk('div', 'tghost'); ghost.hidden = true; ghost.style.width = (100 / r.n) + '%'; ghost.style.height = (100 / r.ns) + '%'; h.append(ghost);
+          tsl.forEach((q) => { if (q.i !== i) return; const m = mk('div', 'tselc'); m.style.cssText = `left:${q.c * 100 / r.n}%;top:${(r.ns - 1 - q.s) * 100 / r.ns}%;width:${100 / r.n}%;height:${100 / r.ns}%`; h.append(m); });
           h.onmousemove = (e) => { const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = ((r.ns - 1 - p.s) * 100 / r.ns) + '%'; };
           h.onmouseleave = () => { ghost.hidden = true; };
           let dg = null, noClick = false;
           const gAt = (c) => { const g = colD(tfree0(i), r.n); return g.find((x) => x.c === c) || g.find((x) => x.c <= c && c < x.c + x.d); };
           const bendHit = (e, touch) => { const rb = svg.getBoundingClientRect(), sx = (e.clientX - rb.left) / rb.width * gm.W, sy = (e.clientY - rb.top) / rb.height * gm.H, bh = (r.bends || []).find((q) => Math.abs(sx - q.px) < 13 && Math.abs(sy - q.py) < 11); if (!bh) return false; bdrag = { i, c: bh.t, s: bh.s, x0: bh.x0, x1: bh.x1, rb, W: gm.W, touch, fast: !!bh.fast, rel: !!bh.rel }; return true; };
-          const dgStart = (e, touch) => { if (bendHit(e, touch)) return; if (ttool === 'pm' || ttool === 'vib') { const p0 = at(e); pmd = { a: { i, c: p0.c }, e: { i, c: p0.c }, moved: false, touch, key: ttool }; return; } if (ttool !== 'n') return; const p = at(e), g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
+          const dgStart = (e, touch) => { if (bendHit(e, touch)) return; if (ttool === 'pm' || ttool === 'vib') { const p0 = at(e); pmd = { a: { i, c: p0.c }, e: { i, c: p0.c }, moved: false, touch, key: ttool }; return; } if (ttool !== 'n') return; const p = at(e); if (!touch && !tcell(i, p.c, p.s)) { tmq = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, on: false }; return; } const g = gAt(p.c); if (!g) return; dg = { a: g.c, x: e.clientX, y: e.clientY, on: false, touch, timer: null }; if (touch) dg.timer = setTimeout(() => { if (dg) { dg.on = true; ghost.hidden = false; ghost.classList.add('drag'); } }, 280); };
           const dgMove = (e) => { if (!dg) return; if (!dg.on && !dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 6) { dg.on = true; ghost.classList.add('drag'); } if (!dg.on) { if (dg.touch && Math.hypot(e.clientX - dg.x, e.clientY - dg.y) > 8) { clearTimeout(dg.timer); dg = null; } return; } const p = at(e); ghost.hidden = false; ghost.style.left = (p.c * 100 / r.n) + '%'; ghost.style.top = '0'; ghost.style.height = '100%'; ghost.style.width = (100 / r.n) + '%'; dg.b = p.c; };
           const dgEnd = () => { if (!dg) return; clearTimeout(dg.timer); const d = dg; dg = null; ghost.classList.remove('drag'); ghost.style.height = (100 / 6) + '%'; if (d.on) { noClick = true; setTimeout(() => { noClick = false; }, 50); if (d.b !== undefined) tMoveGroup(i, d.a, d.b); } };
           h.addEventListener('mousedown', (e) => { if (e.button === 0) { dgStart(e, false); if (bdrag || pmd) e.preventDefault(); } });
@@ -1396,6 +1401,25 @@
   const penBlock = (e) => { if (!pencil) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
   ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'mousemove'].forEach((t) => document.addEventListener(t, penBlock, true));
   ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => { if (!pencil) return; const x = e.changedTouches && e.changedTouches[0]; if (x && x.touchType === 'stylus' && e.cancelable) e.preventDefault(); }, { passive: false, capture: true }));   // 아이패드: 펜으로 쓸 때 화면이 밀리지 않게
+  // 마우스로 쭉 드래그해서 음표 여러 개 고르기
+  let tmq = null, tmqEl = null;
+  window.addEventListener('mousemove', (e) => {
+    if (!tmq) return; tmq.x1 = e.clientX; tmq.y1 = e.clientY;
+    if (!tmq.on && Math.hypot(tmq.x1 - tmq.x0, tmq.y1 - tmq.y0) > 6) { tmq.on = true; tmqEl = mk('div', 'tmq'); document.body.append(tmqEl); }
+    if (tmq.on) { const l = Math.min(tmq.x0, tmq.x1), t = Math.min(tmq.y0, tmq.y1); tmqEl.style.cssText = `left:${l}px;top:${t}px;width:${Math.abs(tmq.x1 - tmq.x0)}px;height:${Math.abs(tmq.y1 - tmq.y0)}px`; e.preventDefault(); }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!tmq) return; const q = tmq; tmq = null; if (tmqEl) { tmqEl.remove(); tmqEl = null; } if (!q.on) return;
+    const L = Math.min(q.x0, q.x1), R = Math.max(q.x0, q.x1), T = Math.min(q.y0, q.y1), B = Math.max(q.y0, q.y1), out = [];
+    document.querySelectorAll('#bprev .tabhit[data-bar]').forEach((h) => {
+      const rb = h.getBoundingClientRect(); if (rb.right < L || rb.left > R || rb.bottom < T || rb.top > B) return;
+      const i = Number(h.dataset.bar), n = Number(h.dataset.n), gh = h.querySelector('.tghost'), ns = gh ? Math.round(100 / parseFloat(gh.style.height)) : 6, cw = rb.width / n, ch = rb.height / ns;
+      cellsOf(cur.bars[i]).forEach((z) => { if (z.f === 'r' || z.s === undefined || z.s >= ns) return; const x0 = rb.left + z.c * cw, y0 = rb.top + (ns - 1 - z.s) * ch; if (x0 + cw > L && x0 < R && y0 + ch > T && y0 < B) out.push({ i, c: z.c, s: z.s }); });
+    });
+    tsl = out; noClickUntil = Date.now() + 120; drawPrev('#bprev', true); if (out.length) G.toast(`음표 ${out.length}개 선택 · Delete로 지우기 · Esc로 해제`);
+  });
+  let noClickUntil = 0;
+  document.addEventListener('click', (e) => { if (Date.now() < noClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 아이패드: 마디를 길게 누르면 마우스 오른쪽 클릭 메뉴(마디 삭제·복제 등)가 열림
   { let lp = null, fired = 0;
     document.addEventListener('pointerdown', (e) => {
