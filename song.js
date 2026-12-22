@@ -631,7 +631,7 @@
     if (!e.repeat) { leftT = Date.now(); leftDone = false; seekTo(cur0 - 1, where); }
     else if (!leftDone && Date.now() - leftT > 450) { leftDone = true; seekTo(0, where); }
   }, true);
-  document.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => { if (!cur || !cur.bars.length) return; const w = b.dataset.where; seekTo((w === 'view' ? startBar : picked()[0]) + (+b.dataset.skip), w); }; });
+  document.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => { if (!cur || !cur.bars.length) return; const w = b.dataset.where; seekTo((w === 'view' ? startBar : picked()[0]) + (+b.dataset.skip), w); }; b.ondblclick = () => { if (!cur || !cur.bars.length) return; seekTo(+b.dataset.skip < 0 ? 0 : cur.bars.length - 1, b.dataset.where); }; });
   document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') { leftT = 0; leftDone = false; } if ((e.code === 'Space') && playPlace()) { const t = e.target; if (t && t.tagName === 'BUTTON') e.preventDefault(); } }, true);
   /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
