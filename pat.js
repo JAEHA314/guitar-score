@@ -310,7 +310,8 @@
     const fits = (grp, fs) => { LYS = fs / 13; const wb = (maxW - LM - 2) / grp.length; return grp.every((b, j) => TS[b.p.ts].len * UX * barScale(b) + 26 + (b.showTS && j > 0 ? TSX : 0) <= wb + 0.5); };
     for (let i = 0; i < bars.length;) {
       let pick = null;
-      for (let n = Math.min(4, bars.length - i); n >= 1 && !pick; n--) {
+      let lim = Math.min(4, bars.length - i); if (G.pbk) for (let k = i + 1; k < i + lim; k++) if (G.pbk.has(k)) { lim = k - i; break; }
+      for (let n = lim; n >= 1 && !pick; n--) {
         const grp = bars.slice(i, i + n);
         for (let fs = MAXF; fs >= MINF - 0.01; fs -= 0.5) if (fits(grp, fs)) { pick = { n, fs }; break; }
       }
@@ -332,6 +333,7 @@
     const flush = () => { if (cur.length) { cur[cur.length - 1].last = false; out.push(cur); cur = []; w = LM; } };
     bars.forEach((b) => {
       const bw = barWidth(b.p, b.showTS, cur.length === 0, barScale(b));
+      if (cur.length && G.pbk && G.pbk.has(b.no - 1)) flush();
       if (cur.length && (G.forceBreaks ? cur.length >= (G.forceBreaks[out.length] || perLine) : (cur.length >= perLine || w + bw > maxW * fit))) flush();
       cur.push({ ...b }); w += bw;
     });

@@ -1166,10 +1166,10 @@
     const cw = ((document.body.classList.contains('vtwo') && box.id === 'vprev') ? (box.clientWidth - 48) / 2 : (box.clientWidth || (window.innerWidth - 36))) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : melMode) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
     G.hideLy = melShown; const one1 = isV && mel1On; G.leadX = melShown ? ((cur.key && !one1 ? Math.abs(cur.key) * 7.5 + 4 : 0) + (tl ? 16 : 0)) : 0;
-    G.nStr = NSTR(); const sysList = G.systems(bars, (document.body.classList.contains('vtwo') && box.id === 'vprev') ? 1100 : cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
-    G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
+    G.nStr = NSTR(); G.pbk = (isV && cur.pbk && cur.pbk.length) ? new Set(cur.pbk) : null; const sysList = G.systems(bars, (document.body.classList.contains('vtwo') && box.id === 'vprev') ? 1100 : cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
+    const pbSet = G.pbk; G.pbk = null; G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
     sysList.forEach((svg) => {
-      const w = mk('div', 'sys'); w.append(svg); w._svg = svg;
+      const w = mk('div', 'sys'); w.append(svg); w._svg = svg; if (pbSet && svg._geo.bars.length && pbSet.has(svg._geo.bars[0].no - 1)) w.dataset.pb = '1';
       let mw = null;
       if (melShown) {
         const gm0 = svg._geo, vw0 = parseFloat(svg.style.width) || 100;
@@ -1533,14 +1533,14 @@
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) < 40) return; lastW = window.innerWidth; clearTimeout(window._rz); window._rz = setTimeout(() => { if (!cur) return; if (!$('#p-sview').hidden) drawPrev('#vprev'); else if (!$('#p-songs').hidden && stab === 'b') drawPrev('#bprev', true); }, 200); });
   let vfPage = (() => { try { return localStorage.getItem('gs.vfpage') === '1'; } catch (e) { return false; } })(), vfOrder = [], vfKeep = false;
   const vfOn = () => document.body.classList.contains('vfull');
-  const vfSys = () => { const sc = vsc(); if (!sc) return []; const base = sc.getBoundingClientRect().top - sc.scrollTop; return [...$('#vprev').querySelectorAll('.sys')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top - base, bot: r.bottom - base }; }); };
+  const vfSys = () => { const sc = vsc(); if (!sc) return []; const base = sc.getBoundingClientRect().top - sc.scrollTop; return [...$('#vprev').querySelectorAll('.sys')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top - base, bot: r.bottom - base, pb: !!e.dataset.pb }; }); };
   // 페이지 시작 위치 목록: 마디(줄)가 잘리지 않게 줄 단위로 끊는다
   const vhead = () => { const h = $('#vprev .shead'); return h ? Math.round(h.getBoundingClientRect().height) : 0; };
   const voff = () => Math.max(50, vhead() + 6);   // 2쪽부터는 고정된 제목 줄만큼 비워 둔다
   const vfPages = () => {
     const sc = vsc(); if (!sc) return [0]; const OFF = voff(), H = sc.clientHeight, max = Math.max(0, sc.scrollHeight - H), sys = vfSys(), tops = [0]; let t = 0;
     for (let g = 0; g < 400; g++) {
-      const nx = sys.find((x) => x.bot > t + H - 2); if (!nx) break;
+      let nx = sys.find((x) => x.bot > t + H - 2); const pbx = sys.find((x) => x.pb && x.top > t + OFF + 12); if (pbx && (!nx || pbx.top <= nx.top)) nx = pbx; if (!nx) break;
       let nt = nx.top - 8 - OFF; if (nt <= t + 1) nt = t + Math.round(H * 0.9);
       if (nt >= max) { if (max > t + 1) tops.push(max); break; }
       tops.push(nt); t = nt;
@@ -1552,7 +1552,7 @@
   const vfMask = (sc, tops, c) => {
     let v = '';
     if (vfPage && vfOn() && c < tops.length - 1) {
-      const st = sc.scrollTop, H = sc.clientHeight, full = vfSys().filter((x) => x.bot <= st + H + 1 && x.top >= st - 2);
+      const st = sc.scrollTop, H = sc.clientHeight, nxt = tops[c + 1] + voff() + 4, full = vfSys().filter((x) => x.bot <= st + H + 1 && x.top >= st - 2 && x.top < nxt);
       if (full.length) { const cut = Math.max(40, Math.round(full[full.length - 1].bot - st + 6)); if (cut < H - 1) v = `linear-gradient(#000 0,#000 ${cut}px,transparent ${cut}px)`; }
     }
     if (vfPage && vfOn() && sc.scrollTop > 3) {
@@ -1570,7 +1570,15 @@
   const vtw = () => vfPage && vfOn() && vfTwoPref && vtwOK();
   const twStep = () => { const sc = vsc(); if (!sc) return { sc: null }; const gap = parseFloat(getComputedStyle(sc).columnGap) || 48, W = sc.clientWidth, cw = (W - gap) / 2; return { sc, gap, W, cw, step: W + gap }; };
   const twCols = () => { const g = twStep(); if (!g.sc) return 0; const ss = [...$('#vprev').querySelectorAll('.sys')]; if (!ss.length) return 1; const l = ss[ss.length - 1].getBoundingClientRect(), sr = g.sc.getBoundingClientRect(); return Math.max(1, Math.floor((l.left - sr.left + g.sc.scrollLeft + 2) / (g.cw + g.gap)) + 1); };
-  const twPad = () => { const sc = vsc(); if (!sc || !vtw()) return; sc.querySelectorAll('.vpad').forEach((e) => e.remove()); for (let i = 0; i < 2; i++) { const d = mk('div', 'vpad'); sc.append(d); } };
+  let vfBrk = false;
+  const twPad = () => {
+    const sc = vsc(); if (!sc || !vtw()) return; sc.querySelectorAll('.vpad').forEach((e) => e.remove());
+    // 내가 정한 쪽 나눔: 그 마디가 항상 새 펼침면의 왼쪽 쪽에서 시작하도록 맞춘다
+    sc.querySelectorAll('.pbk').forEach((e) => e.classList.remove('pbk'));
+    const units = [...$('#vprev').querySelectorAll('.sys[data-pb]')].map((e) => e.closest('.vsysgrp') || e); const g = twStep();
+    units.forEach((u) => { u.classList.add('pbk'); const sr = sc.getBoundingClientRect(), r = u.getBoundingClientRect(), ci = Math.round((r.left - sr.left + sc.scrollLeft) / (g.cw + g.gap)); if (ci % 2 === 1) { const d = mk('div', 'vpad'); u.before(d); } });
+    for (let i = 0; i < 2; i++) { const d = mk('div', 'vpad'); sc.append(d); }
+  };
   const vfSetDraw = () => {
     const box = $('#vfset'); if (!box) return; const on = vfOn() && vfOrder.length > 0; box.hidden = !on; box.replaceChildren(); if (!on) return;
     vfOrder.forEach((id, i) => { const s = songs.find((x) => x.id === id); if (!s) return; const b = mk('button', 'vfchip' + (cur && cur.id === id ? ' on' : '')); b.append(mk('i', '', String(i + 1)), mk('b', '', s.title || '(제목 없음)')); if (cur && cur.id === id) b.append(mk('em', '', '')); b.title = s.title || ''; b.onclick = () => { if (cur && cur.id === id) return; vfOpen(s); }; box.append(b); });
@@ -1579,8 +1587,9 @@
   const vfSyncBtns = () => {
     const t2 = vtw(); if (t2 !== document.body.classList.contains('vtwo')) { document.body.classList.toggle('vtwo', t2); const sc0 = vsc(); if (sc0) { sc0.scrollLeft = 0; } setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } twPad(); vfInfo(); }, 40); }
     { const b2 = $('#vftwo'); if (b2) { b2.hidden = !(vfPage && vfOn() && vtwOK()); b2.classList.toggle('on', vfTwoPref); } }
+    if (!(vfPage && vfOn())) vfBrk = false; document.body.classList.toggle('vbrk', vfBrk); { const bb = $('#vfbrk'); if (bb) { bb.hidden = !(vfPage && vfOn()); bb.classList.toggle('on', vfBrk); } }
     const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤' : '페이지'; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage || (vfOn() && vfOrder.length > 0); document.body.classList.toggle('vpage', vfPage && vfOn()); vfSetDraw(); };
-  const vfOpen = (s, msg) => { vfKeep = true; stopPlay(); openSong(s); if (msg) G.toast(msg + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) { sc.scrollTop = 0; sc.scrollLeft = 0; } vfSyncBtns(); vfInfo(); }, 80); };
+  const vfOpen = (s, msg) => { vfKeep = true; stopPlay(); openSong(s); if (msg) G.toast(msg + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) { sc.scrollTop = 0; sc.scrollLeft = 0; } vfSyncBtns(); twPad(); vfInfo(); }, 80); };
   const vfGoSong = (d) => { const s = vfNeighbor(d); if (!s) { if (vfOrder.length) G.toast(d > 0 ? '셋리스트의 마지막 곡이에요' : '셋리스트의 첫 곡이에요'); return; } vfOpen(s, d > 0 ? '다음 곡: ' : '이전 곡: '); };
   const vfStep = (d) => {
     const sc = vsc(); if (!sc) return;
@@ -1606,6 +1615,16 @@
     applyMark(); }
   $('#vftwo').onclick = () => { vfTwoPref = !vfTwoPref; try { localStorage.setItem('gs.vftwo', vfTwoPref ? '1' : '0'); } catch (e) { /* noop */ } vfSyncBtns(); setTimeout(vfInfo, 120); };
   $('#vfmode').onclick = () => { vfPage = !vfPage; try { localStorage.setItem('gs.vfpage', vfPage ? '1' : '0'); } catch (e) { /* noop */ } vfSyncBtns(); vfInfo(); };
+  const toggleBrk = (e) => {
+    const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w || !cur) return; const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
+    const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
+    const i = r.no - 1; if (i < 1) { G.toast('첫 마디는 항상 첫 페이지예요'); return; }
+    const sc = vsc(), c0 = sc ? vfCur(vfPages(), sc.scrollTop) : 0, l0 = sc ? sc.scrollLeft : 0, set = new Set(cur.pbk || []);
+    if (set.has(i)) { set.delete(i); G.toast(`${dnoOf(i)}번 마디 쪽 나눔을 지웠어요`); } else { set.add(i); G.toast(`${dnoOf(i)}번 마디부터 새 페이지`); }
+    cur.pbk = [...set].sort((a, b) => a - b); if (!cur.pbk.length) delete cur.pbk; persist(); drawPrev('#vprev'); twPad();
+    setTimeout(() => { const s2 = vsc(); if (s2) { if (vtw()) s2.scrollLeft = l0; else { const t = vfPages(); s2.scrollTop = t[Math.min(c0, t.length - 1)] || 0; } } vfInfo(); }, 30);
+  };
+  $('#vfbrk').onclick = () => { vfBrk = !vfBrk; vfSyncBtns(); if (vfBrk) G.toast('페이지를 넘기고 싶은 마디를 누르세요 (다시 누르면 취소)'); };
   window.addEventListener('keydown', (e) => {
     if (!vfOn()) return;
     if (e.key === 'Escape') { e.preventDefault(); setVFull(false); return; }
@@ -1618,7 +1637,9 @@
     document.addEventListener('touchend', (e) => { if (!vfOn() || !vfPage || !e.changedTouches.length) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - tt < 800) { swiped = true; vfStep(dx < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 400); } }, { passive: true });
     document.addEventListener('click', (e) => {
       if (!vfOn() || !vfPage) return; const h = host(); if (!h || !h.contains(e.target) || e.target.closest('#vfbar') || e.target.closest('#vfset')) return;
-      e.preventDefault(); e.stopPropagation(); if (swiped) return; vfStep(e.clientX < innerWidth * 0.3 ? -1 : 1);
+      e.preventDefault(); e.stopPropagation(); if (swiped) return;
+      if (vfBrk) { toggleBrk(e); return; }
+      vfStep(e.clientX < innerWidth * 0.3 ? -1 : 1);
     }, true);
     const sc0 = () => vsc(); document.addEventListener('scroll', () => { if (vfOn()) vfInfo(); }, true); void sc0; }
   G.onView = () => { if (vfKeep) { vfKeep = false; vfSyncBtns(); } else if (vfOn()) { document.body.classList.remove('vfull', 'vpage'); $('#vfbar').hidden = true; } if (!cur) return G.go('slist'); ensure(); startBar = Math.min(startBar, Math.max(0, cur.bars.length - 1)); syncVtab(); drawParts(); syncVmel(); $('#vdia').classList.toggle('on', vdia); drawVCodes(); drawPrev('#vprev'); };

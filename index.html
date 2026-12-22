@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261222i139">
+<link rel="stylesheet" href="style.css?v=20261222i140">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button><button data-p="setlist">셋리스트</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -92,7 +92,7 @@
     <div id="vcodes" hidden></div>
     <div class="vstk noprint" id="vstk"><div id="vparts" class="parts" hidden></div><div class="vctl"><button class="skipbtn" data-skip="-1" data-where="view" aria-label="이전 마디" title="이전 마디"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="4" width="2.2" height="12" rx="1"/><path d="M16 4.5v11a.7.7 0 0 1-1.1.6L7.4 10.6a.7.7 0 0 1 0-1.2l7.5-5.5A.7.7 0 0 1 16 4.5z"/></svg></button><button id="vplay" data-play="view" class="iconbtn" aria-label="재생" title="Space: 재생·멈춤 / ← → : 시작 마디 선택 / ← 길게: 첫 마디로">▶</button><button class="skipbtn" data-skip="1" data-where="view" aria-label="다음 마디" title="다음 마디"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="14.8" y="4" width="2.2" height="12" rx="1"/><path d="M4 4.5v11a.7.7 0 0 0 1.100.6l7.500-5.500a.7.7 0 0 0 0-1.200L5.100 3.900A.7.7 0 0 0 4 4.500z"/></svg></button><button id="vrate" data-rate type="button" title="재생 속도 (누를 때마다 1 → 0.5 → 0.75 → 1.2배속)">× 1</button><button id="vmet" data-met title="박자 소리(메트로놈)">메트로놈</button><button data-count class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button></div></div>
     <div id="vprev"></div>
-    <div id="vfbar" class="noprint" hidden><button class="skipbtn" data-skip="-1" data-where="view" aria-label="이전 마디" title="이전 마디 (길게 누르면 첫 마디)"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="4" width="2.2" height="12" rx="1"/><path d="M16 4.5v11a.7.7 0 0 1-1.1.6L7.4 10.6a.7.7 0 0 1 0-1.2l7.5-5.5A.7.7 0 0 1 16 4.5z"/></svg></button><button id="vfplay" data-play="view" class="iconbtn" aria-label="재생" title="재생·멈춤">▶</button><button class="skipbtn" data-skip="1" data-where="view" aria-label="다음 마디" title="다음 마디 (길게 누르면 마지막 마디)"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="14.8" y="4" width="2.2" height="12" rx="1"/><path d="M4 4.5v11a.7.7 0 0 0 1.100.6l7.500-5.500a.7.7 0 0 0 0-1.200L5.100 3.900A.7.7 0 0 0 4 4.500z"/></svg></button><button data-count class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button><button id="vfmark" class="on" title="커서(멈춘 자리의 파란 표시) 켜기/끄기">커서</button><button id="vfzoom" hidden title="확대한 악보를 원래 크기로">원래 크기</button><button id="vfprev" title="이전 곡" hidden>◀ 이전 곡</button><button id="vfnext" title="다음 곡" hidden>다음 곡 ▶</button><span id="vfpg"></span><button id="vftwo" class="on" hidden title="가로 화면에서 두 쪽씩 보기">두 쪽</button><button id="vfmode" title="스크롤로 보기 / 페이지로 넘기기"></button><button id="vfullx" title="전체화면 끝내기 (Esc)" aria-label="전체화면 끝내기">✕</button></div>
+    <div id="vfbar" class="noprint" hidden><button class="skipbtn" data-skip="-1" data-where="view" aria-label="이전 마디" title="이전 마디 (길게 누르면 첫 마디)"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="4" width="2.2" height="12" rx="1"/><path d="M16 4.5v11a.7.7 0 0 1-1.1.6L7.4 10.6a.7.7 0 0 1 0-1.2l7.5-5.5A.7.7 0 0 1 16 4.5z"/></svg></button><button id="vfplay" data-play="view" class="iconbtn" aria-label="재생" title="재생·멈춤">▶</button><button class="skipbtn" data-skip="1" data-where="view" aria-label="다음 마디" title="다음 마디 (길게 누르면 마지막 마디)"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="14.8" y="4" width="2.2" height="12" rx="1"/><path d="M4 4.5v11a.7.7 0 0 0 1.100.6l7.500-5.500a.7.7 0 0 0 0-1.200L5.100 3.900A.7.7 0 0 0 4 4.500z"/></svg></button><button data-count class="on" title="재생 전에 박자를 먼저 들려줘요 (카운트인 켜기/끄기)">카운트인</button><button id="vfmark" class="on" title="커서(멈춘 자리의 파란 표시) 켜기/끄기">커서</button><button id="vfzoom" hidden title="확대한 악보를 원래 크기로">원래 크기</button><button id="vfprev" title="이전 곡" hidden>◀ 이전 곡</button><button id="vfnext" title="다음 곡" hidden>다음 곡 ▶</button><span id="vfpg"></span><button id="vftwo" class="on" hidden title="가로 화면에서 두 쪽씩 보기">두 쪽</button><button id="vfbrk" hidden title="내가 정한 마디부터 다음 페이지로 넘기기">쪽 나눔</button><button id="vfmode" title="스크롤로 보기 / 페이지로 넘기기"></button><button id="vfullx" title="전체화면 끝내기 (Esc)" aria-label="전체화면 끝내기">✕</button></div>
     <div id="vfset" class="noprint" hidden></div>
   </section>
 </main>
@@ -149,14 +149,14 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261222i139"></script>
-<script src="play.js?v=20261222i139"></script>
-<script src="mel.js?v=20261222i139"></script>
-<script src="midi.js?v=20261222i139"></script>
-<script src="mxl.js?v=20261222i139"></script>
-<script src="song.js?v=20261222i139"></script>
-<script src="pat.js?v=20261222i139"></script>
-<script src="sync.js?v=20261222i139"></script>
+<script src="app.js?v=20261222i140"></script>
+<script src="play.js?v=20261222i140"></script>
+<script src="mel.js?v=20261222i140"></script>
+<script src="midi.js?v=20261222i140"></script>
+<script src="mxl.js?v=20261222i140"></script>
+<script src="song.js?v=20261222i140"></script>
+<script src="pat.js?v=20261222i140"></script>
+<script src="sync.js?v=20261222i140"></script>
 <script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>
