@@ -1362,7 +1362,7 @@
     const all = bb(ss.flat()); let txt = digs.slice(0, 2).map((d) => penRec(d.s).d).join('');
     let v = parseInt(txt, 10); if (v > 24) v = parseInt(txt[0], 10);
     const cx = (all.x0 + all.x1) / 2, cy = (all.y0 + all.y1) / 2;
-    const hit = document.elementsFromPoint(cx, cy).find((e) => e.classList && e.classList.contains('tabhit'));
+    let hit = null, bd = 1e9; document.querySelectorAll('#bprev .tabhit[data-bar]').forEach((e) => { const r = e.getBoundingClientRect(), dx = Math.max(r.left - cx, 0, cx - r.right), dy = Math.max(r.top - cy, 0, cy - r.bottom), d = Math.hypot(dx, dy); if (d < bd && d < 30) { bd = d; hit = e; } });
     if (!hit) return G.toast('줄 위에 써 주세요');
     const i = +hit.dataset.bar, n = +hit.dataset.n, gh = hit.querySelector('.tghost'), ns = gh ? Math.round(100 / parseFloat(gh.style.height)) : 6, hb = hit.getBoundingClientRect();
     const c = Math.max(0, Math.min(n - 1, Math.floor((cx - hb.left) / hb.width * n))), s = ns - 1 - Math.max(0, Math.min(ns - 1, Math.floor((cy - hb.top) / hb.height * ns)));
@@ -1371,13 +1371,14 @@
   }
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'pen' || !tabMode || !e.target.closest || !e.target.closest('#bprev')) return;
-    e.preventDefault(); penSt.cur = [{ x: e.clientX, y: e.clientY }]; clearTimeout(penSt.timer); penCanvas();
-  }, { passive: false });
+    e.preventDefault(); e.stopPropagation(); penSt.cur = [{ x: e.clientX, y: e.clientY }]; clearTimeout(penSt.timer); penCanvas(); penSt.t = Date.now();
+  }, { passive: false, capture: true });
+  document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && tabMode) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointermove', (e) => {
     if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);
     const x = penCanvas().getContext('2d'); x.strokeStyle = '#6aa0ff'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(l.x, l.y); x.lineTo(p.x, p.y); x.stroke();
   }, { passive: false });
-  const penEnd = (e) => { if (!penSt.cur || e.pointerType !== 'pen') return; penSt.strokes.push(penSt.cur); penSt.cur = null; clearTimeout(penSt.timer); penSt.timer = setTimeout(penCommit, 650); };
+  const penEnd = (e) => { if (!penSt.cur || e.pointerType !== 'pen') return; penSt.t = Date.now(); penSt.strokes.push(penSt.cur); penSt.cur = null; clearTimeout(penSt.timer); penSt.timer = setTimeout(penCommit, 650); };
   document.addEventListener('pointerup', penEnd); document.addEventListener('pointercancel', (e) => { if (e.pointerType === 'pen') { penSt.cur = null; penClear(); } });
   G.__penTest = (strokes) => { penSt.strokes = strokes; penCommit(); };
   const openSong = (s) => { if (!vfKeep) vfFromSet = openFromSet; openFromSet = false; try { localStorage.setItem('gs.song', s.id); } catch (e) { /* noop */ } histInit0(s); lyMode = false; tabMode = false; patMode = false; melMode = false; { const mt = $('#meltools'); if (mt) mt.hidden = true; const mb = $('#melmode'); if (mb) mb.classList.remove('on'); } pptool = null; $('#pattools').hidden = true; const pb = $('#patmode'); if (pb) pb.classList.remove('on'); $('#tabtools').hidden = true; const tm = $('#tabmode'); if (tm) tm.classList.remove('on'); { const em = $('#emode'); if (em) em.classList.remove('on'); } cur = s; sel = 0; msel.clear(); anc = 0; pickFor = null; vcOpen = false; stab = 'b'; G.go('sview'); };
