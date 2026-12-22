@@ -107,9 +107,9 @@
     const realStep = (s) => !s.hide && s.k !== 'r', edgePm = (bar, last) => { const st = bar.p.steps.filter(realStep), s0 = last ? st[st.length - 1] : st[0]; return !!(s0 && s0.pm); };
     const endCh = (bar) => (bar.chs && bar.chs.length ? bar.chs.slice().sort((a, c) => a.k - c.k)[bar.chs.length - 1].ch : bar.ch);
     const chordTxt = (x, name) => {   // 코드 이름 (코드 강조를 켜면 노란 형광 바탕이 깔림)
-      const g = el('g', { class: 'chg' }), fs = LO ? 20 : 18;
-      g.append(el('rect', { class: 'chbg', x: x - 4, y: TOP - 17 - fs + 2, width: [...name].length * 10.8 + 8, height: fs + 6, rx: 4 }));
-      g.append(el('text', { class: 'chn', x, y: TOP - 17, 'font-size': fs, 'font-weight': 700 }, name)); svg.append(g);
+      const g = el('g', { class: 'chg' }), fs = LO ? 20 : 18, cy = LO ? 17 : 23;
+      g.append(el('rect', { class: 'chbg', x: x - 4, y: TOP - cy - fs + 2, width: [...name].length * 10.8 + 8, height: fs + 6, rx: 4 }));
+      g.append(el('text', { class: 'chn', x, y: TOP - cy, 'font-size': fs, 'font-weight': 700 }, name)); svg.append(g);
     };
     let bx = LMs; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
