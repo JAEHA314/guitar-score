@@ -1587,7 +1587,7 @@
   const vfSyncBtns = () => {
     const t2 = vtw(); if (t2 !== document.body.classList.contains('vtwo')) { document.body.classList.toggle('vtwo', t2); const sc0 = vsc(); if (sc0) { sc0.scrollLeft = 0; } setTimeout(() => { try { drawPrev('#vprev'); } catch (e) { /* noop */ } twPad(); vfInfo(); }, 40); }
     { const b2 = $('#vftwo'); if (b2) { b2.hidden = !(vfPage && vfOn() && vtwOK()); b2.classList.toggle('on', vfTwoPref); } }
-    if (!(vfPage && vfOn())) vfBrk = false; document.body.classList.toggle('vbrk', vfBrk); { const bb = $('#vfbrk'); if (bb) { bb.hidden = !(vfPage && vfOn()); bb.classList.toggle('on', vfBrk); } }
+    if (!(vfPage && vfOn())) vfBrk = false; document.body.classList.toggle('vbrk', vfBrk); { const bb = $('#vfbrk'); if (bb) { bb.hidden = !(vfPage && vfOn()); bb.classList.toggle('on', vfBrk); } brkBtns(); }
     const m = $('#vfmode'); if (m) m.textContent = vfPage ? '스크롤' : '페이지'; $('#vfprev').disabled = !vfNeighbor(-1); $('#vfnext').disabled = !vfNeighbor(1); $('#vfpg').hidden = !vfPage || (vfOn() && vfOrder.length > 0); document.body.classList.toggle('vpage', vfPage && vfOn()); vfSetDraw(); };
   const vfOpen = (s, msg) => { vfKeep = true; stopPlay(); openSong(s); if (msg) G.toast(msg + (s.title || '(제목 없음)')); setTimeout(() => { const sc = vsc(); if (sc) { sc.scrollTop = 0; sc.scrollLeft = 0; } vfSyncBtns(); twPad(); vfInfo(); }, 80); };
   const vfGoSong = (d) => { const s = vfNeighbor(d); if (!s) { if (vfOrder.length) G.toast(d > 0 ? '셋리스트의 마지막 곡이에요' : '셋리스트의 첫 곡이에요'); return; } vfOpen(s, d > 0 ? '다음 곡: ' : '이전 곡: '); };
@@ -1615,15 +1615,20 @@
     applyMark(); }
   $('#vftwo').onclick = () => { vfTwoPref = !vfTwoPref; try { localStorage.setItem('gs.vftwo', vfTwoPref ? '1' : '0'); } catch (e) { /* noop */ } vfSyncBtns(); setTimeout(vfInfo, 120); };
   $('#vfmode').onclick = () => { vfPage = !vfPage; try { localStorage.setItem('gs.vfpage', vfPage ? '1' : '0'); } catch (e) { /* noop */ } vfSyncBtns(); vfInfo(); };
+  const brkHist = [];
+  const brkApply = (arr, msg) => { const sc = vsc(), c0 = sc ? vfCur(vfPages(), sc.scrollTop) : 0, l0 = sc ? sc.scrollLeft : 0; if (arr.length) cur.pbk = arr; else delete cur.pbk; persist(); drawPrev('#vprev'); twPad(); G.toast(msg); setTimeout(() => { const s2 = vsc(); if (s2) { if (vtw()) s2.scrollLeft = l0; else { const t = vfPages(); s2.scrollTop = t[Math.min(c0, t.length - 1)] || 0; } } vfInfo(); brkBtns(); }, 30); };
+  const brkBtns = () => { const u = $('#vfbrkundo'), c = $('#vfbrkclr'); if (!u || !c) return; const has = !!(cur && cur.pbk && cur.pbk.length); u.hidden = !(vfBrk && brkHist.some((h) => cur && h.id === cur.id)); c.hidden = !(vfBrk && has); };
   const toggleBrk = (e) => {
     const w = e.target.closest && e.target.closest('.sys, .melw'); if (!w || !cur) return; const sv = w._svg || w._sv, gm = w._svg ? w._svg._geo : w._geo; if (!sv || !gm) return;
     const sr = sv.getBoundingClientRect(), x = (e.clientX - sr.left) / sr.width * gm.W, r = gm.bars.find((q) => x >= q.x0 && x < q.x0 + q.w0); if (!r) return;
     const i = r.no - 1; if (i < 1) { G.toast('첫 마디는 항상 첫 페이지예요'); return; }
-    const sc = vsc(), c0 = sc ? vfCur(vfPages(), sc.scrollTop) : 0, l0 = sc ? sc.scrollLeft : 0, set = new Set(cur.pbk || []);
+    brkHist.push({ id: cur.id, pbk: (cur.pbk || []).slice() }); const sc = vsc(), c0 = sc ? vfCur(vfPages(), sc.scrollTop) : 0, l0 = sc ? sc.scrollLeft : 0, set = new Set(cur.pbk || []);
     if (set.has(i)) { set.delete(i); G.toast(`${dnoOf(i)}번 마디 쪽 나눔을 지웠어요`); } else { set.add(i); G.toast(`${dnoOf(i)}번 마디부터 새 페이지`); }
     cur.pbk = [...set].sort((a, b) => a - b); if (!cur.pbk.length) delete cur.pbk; persist(); drawPrev('#vprev'); twPad();
-    setTimeout(() => { const s2 = vsc(); if (s2) { if (vtw()) s2.scrollLeft = l0; else { const t = vfPages(); s2.scrollTop = t[Math.min(c0, t.length - 1)] || 0; } } vfInfo(); }, 30);
+    setTimeout(() => { const s2 = vsc(); if (s2) { if (vtw()) s2.scrollLeft = l0; else { const t = vfPages(); s2.scrollTop = t[Math.min(c0, t.length - 1)] || 0; } } vfInfo(); brkBtns(); }, 30);
   };
+  $('#vfbrkundo').onclick = () => { let h; while ((h = brkHist.pop())) { if (cur && h.id === cur.id) break; h = null; } if (h) brkApply(h.pbk, '되돌렸어요'); else brkBtns(); };
+  $('#vfbrkclr').onclick = () => { if (!cur || !(cur.pbk && cur.pbk.length)) return; brkHist.push({ id: cur.id, pbk: cur.pbk.slice() }); brkApply([], '쪽 나눔을 모두 지웠어요'); };
   $('#vfbrk').onclick = () => { vfBrk = !vfBrk; vfSyncBtns(); if (vfBrk) G.toast('페이지를 넘기고 싶은 마디를 누르세요 (다시 누르면 취소)'); };
   window.addEventListener('keydown', (e) => {
     if (!vfOn()) return;
