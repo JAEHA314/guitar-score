@@ -66,8 +66,9 @@
   /* ---------- TAB + 음표 기둥 그리기 ---------- */
   const UX = 13, LM = 46, TOP = 50, LH = 11, STEM0 = TOP + 5 * LH + 10, TSX = 22;
   // 가사가 길면 그 마디의 음표 간격을 넓혀서 겹치지 않게
-  const LYF = 13; let LYS = 1;   // LYS: '코드·가사만' 보기에서 가사 글자·여백을 줄이는 배율
-  const lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.52 : 1.0), 0) * LYF * LYS + (LYS < 1 ? 3 : 7);
+  const LYF = 13; let LYS = 1; let LYT = 15;   // LYT: TAB 악보의 가사 글자 크기
+    // LYS: '코드·가사만' 보기에서 가사 글자·여백을 줄이는 배율
+  const lyW = (w) => [...w].reduce((s, c) => s + (c.charCodeAt(0) < 128 ? 0.52 : 1.0), 0) * (G.__lyNotab ? LYF : LYT) * LYS + (LYS < 1 ? 3 : 7);
   function barScale(bar) {
     if (!bar.ly || !bar.p) return 1;
     let f = 1, prev = null;
@@ -82,7 +83,7 @@
   // bars: [{ p: 패턴, ch: 코드폼, no: 마디번호, label: 구절 이름, showTS: 박자표 표시 }]
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
     const LMs = (!isFirstSystem && !notab) ? LM - 33 : LM;   // TAB 글자가 없는 둘째 줄부터는 TAB 자리만큼 왼쪽으로 넓힘
-    const LO = notab === 2; LYS = fitW ? (fs || 12) / 13 : 1;
+    const LO = notab === 2; G.__lyNotab = !!notab; LYS = fitW ? (fs || 12) / 13 : 1;
     const NS = G.nStr || 6, lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + (NS - 1) * lh + 7;   // NS: 줄 수 (베이스 4, 기타 6)
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
@@ -91,7 +92,7 @@
       widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     }
     const total = LMs + widths.reduce((a, w) => a + w, 0);
-    const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 47, H = LO ? TOP + 28 : hasLy ? lyY + 6 : notab ? LY + 22 : S0 + 42;
+    const hasLy = LO || (edit && !G.hideLy) || (!G.hideLy && bars.some((b) => b.ly && b.ly.some(Boolean))), W = total + 2, lyY = LO ? TOP + 19 : notab ? LY + 34 : S0 + 43, H = LO ? TOP + 28 : hasLy ? lyY + 6 : notab ? LY + 22 : S0 + 42;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
     const sy = (i) => TOP + OFF + (NS - 1 - i) * lh, bt = LO ? TOP - 22 : notab ? LY - 12 : sy(NS - 1), bb = LO ? TOP + 24 : notab ? LY + 12 : sy(0);
     if (LO) svg.append(el('line', { class: 'ln', x1: LMs - 8, x2: total - 8, y1: TOP + 3, y2: TOP + 3, 'stroke-width': 1.2 }));
@@ -106,8 +107,8 @@
     const realStep = (s) => !s.hide && s.k !== 'r', edgePm = (bar, last) => { const st = bar.p.steps.filter(realStep), s0 = last ? st[st.length - 1] : st[0]; return !!(s0 && s0.pm); };
     const endCh = (bar) => (bar.chs && bar.chs.length ? bar.chs.slice().sort((a, c) => a.k - c.k)[bar.chs.length - 1].ch : bar.ch);
     const chordTxt = (x, name) => {   // 코드 이름 (코드 강조를 켜면 노란 형광 바탕이 깔림)
-      const g = el('g', { class: 'chg' }), fs = LO ? 18 : 16;
-      g.append(el('rect', { class: 'chbg', x: x - 4, y: TOP - 17 - fs + 2, width: [...name].length * 9.6 + 8, height: fs + 6, rx: 4 }));
+      const g = el('g', { class: 'chg' }), fs = LO ? 20 : 18;
+      g.append(el('rect', { class: 'chbg', x: x - 4, y: TOP - 17 - fs + 2, width: [...name].length * 10.8 + 8, height: fs + 6, rx: 4 }));
       g.append(el('text', { class: 'chn', x, y: TOP - 17, 'font-size': fs, 'font-weight': 700 }, name)); svg.append(g);
     };
     let bx = LMs; const geo = [], dpts = [], lastOn = {};
@@ -132,13 +133,13 @@
       const sameCh = b > 0 && endCh(bars[b - 1]).name === ch.name && held(bars[b - 1]) === held(bar);   // 같은 코드가 이어져도 늘이던 마디 → 연주하는 마디로 바뀌면 이름을 한 번 더 적음   // 앞 마디와 같은 코드가 이어지면 이름은 첫 마디에만
       if (!sameCh) chordTxt(bx + shift, ch.name.replace(' (예시)', ''));
       dpts.push({ f: ch, x: bx + shift });
-      const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 9.6 + 6, k: 0, name: ch.name.replace(' (예시)', '') }];
+      const cz = [{ x: bx + shift, w: [...ch.name.replace(' (예시)', '')].length * 10.8 + 6, k: 0, name: ch.name.replace(' (예시)', '') }];
       svg.append(el('text', { x: bx - 6, y: TOP - (notab ? 6 : 4), 'font-size': 9.5, 'font-weight': 700, opacity: .85 }, String(bar.dno !== undefined ? bar.dno : bar.no)));   // 마디 시작 선에 붙여서 표시
       let tpos = 0; const items = [], half = t.len / 2, bends = [];
       const chs = (bar.chs || []).filter((x) => x.k >= 1 && x.k < p.steps.length).sort((x, y) => x.k - y.k);
       p.steps.forEach((s, k) => { let use = ch; chs.forEach((x) => { if (k >= x.k) use = x.ch; }); items.push({ s, t: tpos, x: px(tpos), notes: stepNotes(s, use) }); tpos += s.u; });
       chs.forEach((x) => {
-        const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 9.6 + 6, k: x.k, name: nm });
+        const f2 = items[x.k], nm = x.ch.name.replace(' (예시)', ''); dpts.push({ f: x.ch, x: f2.x - 6 }); cz.push({ x: f2.x - 6, w: [...nm].length * 10.8 + 6, k: x.k, name: nm });
         chordTxt(f2.x - 6, nm);
       });
       const prevOn = Object.assign({}, lastOn); for (const it of items) for (const nt of it.notes) lastOn[nt.str] = it.x;
@@ -254,7 +255,7 @@
         if (u === 16) svg.append(el('circle', { class: 'ln', cx: it.x, cy: S0 + 10, r: 4.5, fill: 'none', 'stroke-width': 1.6 }));
         else svg.append(el('line', { class: 'ln', x1: it.x, x2: it.x, y1: S0, y2: BY, 'stroke-width': 1.5 }));
         if ([3, 6, 12].includes(u)) svg.append(el('circle', { class: 'dot', cx: it.x + 9, cy: BY - 4, r: 1.8 }));
-        if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 20, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
+        if (it.s.k === 's' && !notab) svg.append(el('text', { x: it.x, y: BY + 17, 'text-anchor': 'middle', 'font-size': 15 }, it.s.dir === 'U' ? '↑' : '↓'));
       }
       const SX = notab ? 4.3 : 0;
       const small = (it) => !LO && it.notes.length && (it.s.du||it.s.u) <= 3;
@@ -286,7 +287,7 @@
       for (let tt = 0; tt < t.len; tt++) {
         gb.slots.push({ t: tt, x: px(tt), w: UX * scl[b], note: onset.has(tt) });
         const w = bar.ly && bar.ly[tt];
-        if (w && !edit && !G.hideLy) svg.append(el('text', { x: px(tt), y: lyY, 'font-size': LYF * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
+        if (w && !edit && !G.hideLy) svg.append(el('text', { x: px(tt), y: lyY, 'font-size': (notab ? LYF : LYT) * LYS, 'text-anchor': 'middle', class: 'lyr' }, w));
       }
       bx += barW;
     });

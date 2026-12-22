@@ -707,3 +707,6 @@ body.vfull.vtwo #p-sview #vprev .shead{position:fixed;left:56px;top:45px;width:a
 body.vtwo #vprev .vpad{height:100%;break-before:column}
 #vfbar #vfzoom{height:36px;min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
 #vfbar #vfzoom[hidden]{display:none}
+
+.shead h2{line-height:32px;height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.shead .smeta{line-height:20px;height:20px;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
