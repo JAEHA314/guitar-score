@@ -631,3 +631,58 @@ body.vfull #vprev .shead{position:static}
 #p-songs #sctl .skipbtn{padding:0;width:36px;border-radius:12px;font-weight:400}
 #p-sview .vtop{margin-bottom:0}
 #p-sview #vstk{margin:10px 0 6px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+
+/* ---- 셋리스트 탭 (피그마 디자인) ---- */
+#p-setlist{max-width:none;padding-left:32px;padding-right:32px}
+.stwrap{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:0 44px;align-items:start;padding:25px!important}
+.stsets{display:flex;flex-direction:column;gap:8px;min-width:85px}
+#stsets .chip{border:1px solid var(--line);background:var(--sub);color:var(--ink);border-radius:999px;min-height:40px;padding:0 15px;font-weight:400;white-space:nowrap}
+#stsets .chip.on{background:var(--ink);color:var(--bg)}
+#stsets .chip.stnew{border:1px dashed var(--accent);background:var(--sub);color:var(--ink)}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:13px;margin:0}
+.stgrid .empty{grid-column:1/-1;padding:12px 4px}
+.stgrid .strow{position:relative;display:flex;align-items:center;gap:0;height:65px;padding:0 25px 0 24px;border:1px solid var(--line);border-radius:14px;background:var(--bg);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.stgrid .strow .stn{width:29px;flex:none;text-align:left;opacity:1;font-size:16px}
+.stgrid .strow .stt{cursor:grab}
+.stgrid .strow .stt b{font-size:16px}
+.stgrid .strow .sti{min-width:28px;width:28px;height:28px;border:0;background:transparent;padding:0;color:var(--ink);border-radius:8px;font-size:16px}
+.stgrid .strow.stadd{border:1px dashed var(--line);background:transparent;color:var(--ink);justify-content:flex-start;text-align:left;font-size:16px;cursor:pointer}
+.stgrid .strow.stadd b{font-weight:700}
+.stgrid .strow.dragging{z-index:30;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:grabbing;touch-action:none}
+.stgrid .strow.dropbefore::before,.stgrid .strow.dropafter::after{content:'';position:absolute;top:6px;bottom:6px;width:4px;border-radius:2px;background:var(--accent)}
+.stgrid .strow.dropbefore::before{left:-9px}.stgrid .strow.dropafter::after{right:-9px}
+.stact{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.stact button{border-radius:999px;min-height:40px;padding:0 15px;font-weight:400}
+.stact #stfull{height:44px;width:62px;min-height:44px;padding:0}
+.stact #stdel{color:var(--danger)}
+#stpick{grid-column:1/-1;margin-top:18px}
+@media (max-width:820px){
+  #p-setlist{padding-left:12px;padding-right:12px}
+  .stwrap{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px!important}
+  .stsets{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .stgrid{grid-column:1/-1;grid-row:3;grid-template-columns:1fr}
+  .stact{grid-column:1/-1;grid-row:2;flex-direction:row;justify-content:flex-end}
+  .stact #stfull{width:62px}
+}
+
+/* ---- 악보 전체화면 (피그마 디자인) ---- */
+body.vfull #p-sview>section{padding:45px 33px 29px!important}
+body.vfull #p-sview #vprev .shead{padding:0 0 8px 23px;margin:0;background:transparent;top:auto}
+#vfbar{top:45px;right:62px;gap:10px;opacity:1}
+#vfbar:hover,#vfbar:active{opacity:1}
+#vfbar button{box-shadow:none;min-height:38px;height:38px;padding:0 16px;border-radius:999px;font-weight:400}
+#vfbar .skipbtn{width:26px;min-width:26px;padding:0;min-height:38px;height:38px;border:0;background:transparent;margin:0 -4px}
+#vfbar #vfplay{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;font-size:14px;margin:0 2px}
+#vfbar [data-count]{height:36px;min-height:36px;padding:0 12px;font-size:13px}
+#vfbar [data-count].on{background:var(--ink);color:var(--bg)}
+#vfbar #vfullx{width:38px;padding:0}
+#vfbar #vfmode{width:69px;padding:0}
+#vfbar #vfprev,#vfbar #vfnext{display:none!important}
+#vfpg{height:36px;display:inline-flex;align-items:center;padding:0 13px}
+#vfset{display:flex;gap:6px;margin-top:18px;overflow-x:auto;flex:none;padding-bottom:2px}
+#vfset[hidden]{display:none}
+#vfset .vfchip{flex:0 1 226px;min-width:120px;height:38px;min-height:38px;display:flex;align-items:center;gap:12px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:12px;text-align:left;white-space:nowrap;overflow:hidden}
+#vfset .vfchip:first-child{margin-left:auto}#vfset .vfchip:last-child{margin-right:auto}
+#vfset .vfchip i{font-style:normal;opacity:.8;flex:none}
+#vfset .vfchip b{overflow:hidden;text-overflow:ellipsis;font-weight:700}
+#vfset .vfchip.on{border-color:var(--ink)}
