@@ -77,7 +77,7 @@
     if (document.activeElement !== $('#stitle')) $('#stitle').value = cur.title;
     if (document.activeElement !== $('#sartist')) $('#sartist').value = cur.artist;
     if (document.activeElement !== $('#scapo')) $('#scapo').value = cur.capo || '';
-    if (document.activeElement !== $('#stempo')) $('#stempo').value = cur.tempo || '';
+    if (document.activeElement !== $('#stempo')) $('#stempo').value = cur.tempo || ''; syncTempoHint();
     { const k = $('#skey'); if (k) k.value = String(cur.key || 0); }
     $('#bcount').textContent = cur.bars.length ? `· 총 ${cntBars()}마디` : '';
     syncTuning();
@@ -462,6 +462,12 @@
     }
     return { t, lab };
   }
+  // 곡 정보에 보여줄 템포: 템포 변화가 있으면 가장 낮은~가장 높은 값 (예: 79-179)
+  function tempoText() {
+    const v = []; if (cur.tempo > 0) v.push(cur.tempo); Object.keys(cur.tmp || {}).forEach((k) => { if (Number(k) < cur.bars.length && cur.tmp[k].b > 0) v.push(cur.tmp[k].b); });
+    if (!v.length) return ''; const lo = Math.min(...v), hi = Math.max(...v); return lo === hi ? String(lo) : `${lo}-${hi}`;
+  }
+  function syncTempoHint() { const h = $('#stemporange'); if (!h || !cur) return; const t = tempoText(); h.textContent = cur.tmp && Object.keys(cur.tmp).length && t.includes('-') ? `템포 변화 ${t}` : ''; h.hidden = !h.textContent; }
   function tempoMenu(i, x, y) {
     const tm = tempoMap(), now = Math.round(tm.t[i] || (cur.tempo > 0 ? cur.tempo : 100)), mk0 = (cur.tmp || {})[i];
     showMenu(x, y, (m) => {
@@ -471,10 +477,10 @@
       let ramp = mk0 && mk0.r > 1 ? mk0.r : 0; const chips = mk('div', 'pm-w'), cb = [];
       [[0, '바로 바뀜'], [2, '2마디 동안 점점'], [4, '4마디 동안 점점'], [8, '8마디 동안 점점']].forEach(([v, t]) => { const e = mk('button', ramp === v ? 'on' : '', t); e.onclick = () => { ramp = v; cb.forEach((c) => c[0].classList.toggle('on', c[1] === ramp)); }; cb.push([e, v]); chips.append(e); });
       const go = mk('button', 'primary', '적용');
-      const apply = () => { const v = Number(inp.value); if (!(v >= 20 && v <= 300)) return G.toast('템포는 20~300 사이로 적어 주세요'); closeMenu(); cur.tmp = cur.tmp || {}; cur.tmp[i] = ramp > 1 ? { b: v, r: ramp } : { b: v }; persist(); render(false); G.toast(`${dnoOf(i)}번 마디부터 ♩ = ${v}`); };
+      const apply = () => { const v = Number(inp.value); if (!(v >= 20 && v <= 300)) return G.toast('템포는 20~300 사이로 적어 주세요'); closeMenu(); cur.tmp = cur.tmp || {}; cur.tmp[i] = ramp > 1 ? { b: v, r: ramp } : { b: v }; persist(); render(false); syncTempoHint(); G.toast(`${dnoOf(i)}번 마디부터 ♩ = ${v}`); };
       go.onclick = apply; inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); apply(); } };
       row.append(mk('span', 'tdl', '♩ ='), inp, go); m.append(row, chips);
-      if (mk0) { const d = mk('button', 'linkbtn danger', '이 템포 변경 없애기'); d.onclick = () => { closeMenu(); delete cur.tmp[i]; if (!Object.keys(cur.tmp).length) delete cur.tmp; persist(); render(false); }; m.append(d); }
+      if (mk0) { const d = mk('button', 'linkbtn danger', '이 템포 변경 없애기'); d.onclick = () => { closeMenu(); delete cur.tmp[i]; if (!Object.keys(cur.tmp).length) delete cur.tmp; persist(); render(false); syncTempoHint(); }; m.append(d); }
       setTimeout(() => { inp.focus(); inp.select(); }, 30);
     });
   }
@@ -1183,7 +1189,7 @@
     const head = mk('div', 'shead');
     if (mini) { if (!cur.bars.length) { box.append(mk('span', 'hint', '마디를 추가하면 여기에 악보가 보여요')); return; } } else {
     head.append(mk('h2', '', cur.title || '(제목 없음)'));
-    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', cur.tempo ? `♩ = ${cur.tempo}` : '', cur.tuning || '', `총 ${cntBars()}마디`].filter(Boolean).join('  ·  ');
+    const meta = [cur.artist, cur.capo ? `Capo ${cur.capo}` : '', tempoText() ? `♩ = ${tempoText()}` : '', cur.tuning || '', `총 ${cntBars()}마디`].filter(Boolean).join('  ·  ');
     if (meta) head.append(mk('div', 'smeta', meta));
     if (!skipHead) box.append(head); }
     if (!cur.bars.length) return;

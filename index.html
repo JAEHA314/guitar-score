@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261222i144">
+<link rel="stylesheet" href="style.css?v=20261222i145">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button><button data-p="setlist">셋리스트</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -104,7 +104,7 @@
       <span class="sright"><button data-s="c" title="이 곡에 나오는 코드 관리 (다시 누르면 돌아가요)">코드</button><button data-s="r" title="이 곡의 주법 관리 (다시 누르면 돌아가요)">주법</button><button id="sdel" class="danger">곡 삭제</button><button id="sback" class="primary">편집 완료</button></span>
     </div>
     <div class="row noprint sesub">
-      <label>템포 ♩= <input id="stempo" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="BPM"></label>
+      <label>템포 ♩= <input id="stempo" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="BPM"></label><span id="stemporange" class="hint" hidden style="margin:0;white-space:nowrap"></span>
       <label>조표 <select id="skey"></select></label>
       <label>카포 <input id="scapo" inputmode="numeric" maxlength="2" autocomplete="off"></label>
       <label>튜닝 <select id="stuning"></select></label>
@@ -149,14 +149,14 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261222i144"></script>
-<script src="play.js?v=20261222i144"></script>
-<script src="mel.js?v=20261222i144"></script>
-<script src="midi.js?v=20261222i144"></script>
-<script src="mxl.js?v=20261222i144"></script>
-<script src="song.js?v=20261222i144"></script>
-<script src="pat.js?v=20261222i144"></script>
-<script src="sync.js?v=20261222i144"></script>
+<script src="app.js?v=20261222i145"></script>
+<script src="play.js?v=20261222i145"></script>
+<script src="mel.js?v=20261222i145"></script>
+<script src="midi.js?v=20261222i145"></script>
+<script src="mxl.js?v=20261222i145"></script>
+<script src="song.js?v=20261222i145"></script>
+<script src="pat.js?v=20261222i145"></script>
+<script src="sync.js?v=20261222i145"></script>
 <script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>
