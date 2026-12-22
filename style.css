@@ -739,3 +739,19 @@ body.pencil #bprev .sys svg{width:100%!important}
 #tabtools .plab{font-size:13px;color:var(--mut);padding:0 4px}
 #tabtools [data-pencil].on{background:var(--ink);color:var(--bg)}
 body.pencil #stk{display:none}
+/* 곡·셋리스트 탭: 페이지는 고정, 목록 안쪽만 스크롤 */
+html:has(#p-slist:not([hidden])),html:has(#p-setlist:not([hidden])){height:100%;overflow:hidden;overscroll-behavior:none}
+body:has(#p-slist:not([hidden])),body:has(#p-setlist:not([hidden])){height:100dvh;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior:none}
+body:has(#p-slist:not([hidden]))>header,body:has(#p-setlist:not([hidden]))>header{flex:none}
+#p-slist:not([hidden]),#p-setlist:not([hidden]){flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
+#p-slist>section,#p-setlist>section{flex:1 1 auto;min-height:0;overflow:hidden;box-sizing:border-box}
+#p-slist>section{display:flex;flex-direction:column}
+#p-slist>section>*{flex:none}
+#p-slist #sllist{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#p-setlist>section.stwrap{grid-template-rows:minmax(0,1fr)}
+#p-setlist #stlist,#p-setlist #stsets{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+#p-setlist #stpick{max-height:55%;overflow-y:auto;overscroll-behavior:contain}
+@media (max-width:820px){#p-setlist>section.stwrap{grid-template-rows:auto auto minmax(0,1fr)}}
+#p-slist:not([hidden]),#p-setlist:not([hidden]){width:100%}
+#p-slist #sllist{align-content:start}
+#p-setlist #stlist{align-content:start}
