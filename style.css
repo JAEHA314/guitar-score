@@ -628,3 +628,4 @@ body.vfull #p-sview>section>#vfbar{position:fixed}
 .mkchip.mkdim{opacity:.4}
 
 body.vfull #vprev .shead{position:static}
+#p-songs #sctl .skipbtn{padding:0;width:36px;border-radius:12px;font-weight:400}
