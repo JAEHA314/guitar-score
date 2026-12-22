@@ -84,7 +84,7 @@
   function drawSystem(bars, isFirstSystem, edit, dia, notab, fitW, fs) {
     const LMs = (!isFirstSystem && !notab) ? LM - 33 : LM;   // TAB 글자가 없는 둘째 줄부터는 TAB 자리만큼 왼쪽으로 넓힘
     const LO = notab === 2; G.__lyNotab = !!notab; LYS = fitW ? (fs || 12) / 13 : 1;
-    const NS = G.nStr || 6, lh = notab ? 4 : LH, OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + (NS - 1) * lh + 7;   // NS: 줄 수 (베이스 4, 기타 6)
+    const NS = G.nStr || 6, lh = notab ? 4 : (G.penLH || LH), OFF = notab ? 14 : 0, LY = TOP + 24, S0 = notab ? LY : TOP + (NS - 1) * lh + 7;   // NS: 줄 수 (베이스 4, 기타 6)
     const scl = bars.map(barScale); let widths = bars.map((b, i) => barWidth(b.p, b.showTS, i === 0, scl[i]));
     if (fitW) {   // 마디 폭을 모두 같게 해서 줄 전체 길이를 맞춤
       const wb = (fitW - LMs - 2) / bars.length;

@@ -685,6 +685,7 @@
   });
   document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { clearTimeout(keyLT); keyLT = 0; } if ((e.code === 'Space') && playPlace()) { const t = e.target; if (t && t.tagName === 'BUTTON') e.preventDefault(); } }, true);
   /* ---------- 악보 위에서 바로 TAB 편집 (도구 막대 + 악보 클릭) ---------- */
+  let pencil = false, pfa = 0;
   let tabMode = false, tcur = { i: 0, c: 0, s: 5 }, ttool = 'n', tdur = 2, tdot = false, tlastKey = 0;
   const tDurEff = () => (tdot && [2, 4, 8].includes(tdur) ? tdur * 1.5 : tdur);
   const TNAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -868,7 +869,7 @@
   }
   function setTabMode(v, at) {
     if (v && lyMode) setLy(false); if (v && patMode) setPatMode(false); if (v && melMode) setMel(false);
-    tabMode = v; document.body.classList.toggle('penmode', v); const b = $('#tabmode'); if (b) b.classList.toggle('on', v); { const em = $('#emode'); if (em) em.classList.toggle('on', tabMode || melMode); }
+    tabMode = v; if (!v && pencil) { pencil = false; document.body.classList.remove('pencil'); } const b = $('#tabmode'); if (b) b.classList.toggle('on', v); { const em = $('#emode'); if (em) em.classList.toggle('on', tabMode || melMode); }
     if (v && at !== undefined && cur.bars[at]) tcur = { i: at, c: 0, s: NSTR() - 1 }; if (tcur.i >= cur.bars.length) tcur = { i: 0, c: 0, s: NSTR() - 1 };
     if (v) { buildTools(); if (autoFit()) persist(); }
     $('#tabtools').hidden = !v; syncTools(); drawPrev('#bprev', true);
@@ -879,6 +880,10 @@
     const rows = toolRows(box, 'tab');
     const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { ttool = ttool === k ? 'n' : k; syncTools(); }; row.append(e); return e; };
     tb(rows.r1a, 'del', '지우기', '칸 지우기');
+    { const pb = mk('button', '', '✏ 펜슬로 수정'); pb.dataset.pencil = '1'; pb.title = '애플펜슬로 쓰기 편하게: 2마디만 크게 고정해서 보여줘요'; const nav = (t, d) => { const e = mk('button', 'pnav', t); e.hidden = true; e.onclick = () => { pfa = Math.max(0, Math.min(cur.bars.length - 1, pfa + d)); tcur = { i: pfa, c: 0, s: 5 }; setPencil(true); }; return e; };
+      const pv = nav('◀ 이전 2마디', -2), nx = nav('다음 2마디 ▶', 2), lb = mk('span', 'plab', ''); lb.hidden = true; pv.dataset.pnav = nx.dataset.pnav = lb.dataset.pnav = '1';
+      pb.onclick = () => { if (!pencil) pfa = Math.max(0, Math.min(tcur.i, cur.bars.length - 1)); setPencil(!pencil); };
+      rows.r1a.append(pb, pv, lb, nx); }
     tb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
     tb(rows.r1a, 't', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요');
     tb(rows.r1b, 'rest', '쉼표 (R)', '현재 칸에 선택한 길이의 쉼표 (단축키 R)');
@@ -895,6 +900,13 @@
     const fs = mk('button', 'durb', '↑ 곧게'); fs.dataset.bfast = '1'; fs.title = '켜면 벤딩이 음 바로 위로 곧게 빠르게 올라가요. 끄면 곡선으로 천천히 올라가요 (화살표를 끌어 길이 조절)'; fs.onclick = () => bendOpt(undefined, undefined, !bnFast); rows.r3.append(fs);
     rows.r3.classList.add('bendpop'); rows.r3.hidden = true; box.append(rows.r3); box.style.position = 'relative';
     const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
+  }
+  function setPencil(v) {
+    pencil = v; document.body.classList.toggle('pencil', v);
+    document.querySelectorAll('#tabtools [data-pencil]').forEach((b) => b.classList.toggle('on', v));
+    document.querySelectorAll('#tabtools [data-pnav]').forEach((b) => { b.hidden = !v; });
+    const lb = document.querySelector('#tabtools .plab'); if (lb) lb.textContent = `마디 ${pfa + 1}–${Math.min(pfa + 2, cur.bars.length)}`;
+    drawPrev('#bprev', true); const zw = $('#bprev') && $('#bprev').closest('.zwrap'); if (zw) { zw.scrollTop = 0; zw.scrollLeft = 0; }
   }
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
     tcur = { i, c, s };
@@ -1197,17 +1209,18 @@
     if (!cur.bars.length) return;
     let prevTs = null;
     const tmLab = tempoMap().lab;
-    const bars = cur.bars.map((b, i) => {
+    const bars0 = cur.bars.map((b, i) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const sameSig = (a, c) => a === c || (G.TS[a].n === G.TS[c].n && G.TS[a].d === G.TS[c].d), showTS = i === 0 || !sameSig(p.ts, prevTs); prevTs = p.ts;
       return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', tp: tmLab[i], ly: lyFix(b, p), showTS, mk: b.mk, tn: b.tn };
     });
+    const penOn = pencil && tabMode && box.id === 'bprev', bars = penOn ? bars0.slice(pfa, pfa + 2) : bars0; G.penLH = penOn ? 24 : 0;
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = ((document.body.classList.contains('vtwo') && box.id === 'vprev') ? (box.clientWidth - 48) / 2 : (box.clientWidth || (window.innerWidth - 36))) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : melMode) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
     G.hideLy = melShown; const one1 = isV && mel1On; G.leadX = melShown ? ((cur.key && !one1 ? Math.abs(cur.key) * 7.5 + 4 : 0) + (tl ? 16 : 0)) : 0;
-    G.nStr = NSTR(); G.pbk = (isV && cur.pbk && cur.pbk.length) ? new Set(cur.pbk) : null; const sysList = G.systems(bars, (document.body.classList.contains('vtwo') && box.id === 'vprev') ? 1100 : cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
-    const pbSet = G.pbk; G.pbk = null; G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
+    G.nStr = NSTR(); G.pbk = (isV && cur.pbk && cur.pbk.length) ? new Set(cur.pbk) : null; const sysList = G.systems(bars, penOn ? 700 : (document.body.classList.contains('vtwo') && box.id === 'vprev') ? 1100 : cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, penOn ? 2 : (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
+    const pbSet = G.pbk; G.pbk = null; G.penLH = 0; G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
     sysList.forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg); w._svg = svg; if (pbSet && svg._geo.bars.length && pbSet.has(svg._geo.bars[0].no - 1)) w.dataset.pb = '1';
       let mw = null;
@@ -1370,18 +1383,18 @@
     tSetFret(v); tMove(tDurEff(), 0); G.toast(`${v} 입력`);
   }
   document.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'pen' || !tabMode || !e.target.closest || !e.target.closest('#bprev')) return;
+    if (e.pointerType !== 'pen' || !pencil || !e.target.closest || !e.target.closest('#bprev')) return;
     e.preventDefault(); e.stopPropagation(); penSt.cur = [{ x: e.clientX, y: e.clientY }]; clearTimeout(penSt.timer); penCanvas(); penSt.t = Date.now(); document.querySelectorAll('#bprev .tghost').forEach((g) => { g.hidden = true; });
   }, { passive: false, capture: true });
-  const penBlock = (e) => { if (!tabMode) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
+  const penBlock = (e) => { if (!pencil) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
   ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'mousemove'].forEach((t) => document.addEventListener(t, penBlock, true));
-  ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => { if (!tabMode) return; const x = e.changedTouches && e.changedTouches[0]; if (x && x.touchType === 'stylus' && e.cancelable) e.preventDefault(); }, { passive: false, capture: true }));   // 아이패드: 펜으로 쓸 때 화면이 밀리지 않게
+  ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => { if (!pencil) return; const x = e.changedTouches && e.changedTouches[0]; if (x && x.touchType === 'stylus' && e.cancelable) e.preventDefault(); }, { passive: false, capture: true }));   // 아이패드: 펜으로 쓸 때 화면이 밀리지 않게
   // 편집 중에는 화면 위 터치 스크롤을 직접 처리(펜은 글씨 전용이라 화면을 밀지 않음)
   { let ts = null; const scr = (el, ax) => { for (; el && el !== document.body; el = el.parentElement) { const cs = getComputedStyle(el), o = ax === 'y' ? cs.overflowY : cs.overflowX; if ((o === 'auto' || o === 'scroll') && (ax === 'y' ? el.scrollHeight > el.clientHeight : el.scrollWidth > el.clientWidth)) return el; } return null; };
-    document.addEventListener('touchstart', (e) => { const t = e.touches[0]; ts = tabMode && e.touches.length === 1 && t.touchType !== 'stylus' && e.target.closest && e.target.closest('#bprev') ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true });
+    document.addEventListener('touchstart', (e) => { const t = e.touches[0]; ts = pencil && e.touches.length === 1 && t.touchType !== 'stylus' && e.target.closest && e.target.closest('#bprev') ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true });
     document.addEventListener('touchmove', (e) => { if (!ts || e.defaultPrevented) return; const t = e.touches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y; ts.x = t.clientX; ts.y = t.clientY; const sy = scr(ts.el, 'y'), sx = scr(ts.el, 'x'); if (sy) sy.scrollTop -= dy; else window.scrollBy(0, -dy); if (sx) sx.scrollLeft -= dx; else window.scrollBy(-dx, 0); }, { passive: true });
     document.addEventListener('touchend', () => { ts = null; }, { passive: true }); }
-  document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && tabMode) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && pencil) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointermove', (e) => {
     if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);
     const x = penCanvas().getContext('2d'); x.strokeStyle = '#6aa0ff'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(l.x, l.y); x.lineTo(p.x, p.y); x.stroke();
