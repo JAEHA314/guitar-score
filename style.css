@@ -690,3 +690,6 @@ body.vfull #p-sview #vprev .shead{padding:0 0 8px 23px;margin:0;background:trans
 .stpickhead{display:flex;gap:10px;align-items:center}.stpickhead .search{flex:1;min-width:0}.stpickhead button{min-height:44px;border-radius:999px;padding:0 22px}
 #vfset .vfchip em{margin-left:auto;font-style:normal;font-size:11px;opacity:.75;flex:none;padding-left:8px}
 #vfset .vfchip em:empty{display:none}
+body.vfnomark.vfull .pbar.start{display:none}
+#vfbar #vfmark{height:36px;min-height:36px;padding:0 12px;font-size:13px}
+#vfbar #vfmark.on{background:var(--ink);color:var(--bg)}

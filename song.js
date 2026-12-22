@@ -1588,6 +1588,10 @@
   window.addEventListener('resize', () => { clearTimeout(window._vfrz); window._vfrz = setTimeout(() => { if (vfOn()) vfInfo(); }, 400); });
   $('#vfull').onclick = () => setVFull(true); $('#vfullx').onclick = () => setVFull(false);
   $('#vfprev').onclick = () => vfGoSong(-1); $('#vfnext').onclick = () => vfGoSong(1);
+  { let mk0 = true; try { mk0 = localStorage.getItem('gs.vfmark') !== '0'; } catch (e) { /* noop */ }
+    const applyMark = () => { document.body.classList.toggle('vfnomark', !mk0); $('#vfmark').classList.toggle('on', mk0); };
+    $('#vfmark').onclick = () => { mk0 = !mk0; try { localStorage.setItem('gs.vfmark', mk0 ? '1' : '0'); } catch (e) { /* noop */ } applyMark(); };
+    applyMark(); }
   $('#vfmode').onclick = () => { vfPage = !vfPage; try { localStorage.setItem('gs.vfpage', vfPage ? '1' : '0'); } catch (e) { /* noop */ } vfSyncBtns(); vfInfo(); };
   window.addEventListener('keydown', (e) => {
     if (!vfOn()) return;
