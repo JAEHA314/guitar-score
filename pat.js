@@ -115,7 +115,7 @@
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
       if (bar.tp) svg.append(el('text', { class: 'tpt', x: bx + 4 + (bar.label ? [...bar.label].length * 7 + 14 : 0), y: TOP - 40, 'font-size': 11, 'font-weight': 800, style: 'font-family:-apple-system,system-ui,sans-serif' }, bar.tp));
-      if (bar.tn) svg.append(el('text', { class: 'tnt', x: bx + barW - 6, y: TOP - 38, 'font-size': 10.5, 'font-weight': 700, 'font-style': 'italic', 'text-anchor': 'end', style: 'font-family:-apple-system,system-ui,sans-serif;font-style:italic;fill:' + (bar.tn === 'dist' ? '#ff6b3d' : '#4aa3ff') }, bar.tn === 'dist' ? 'Distortion' : 'Acoustic'));
+      if (bar.tn) svg.append(el('text', { class: 'tpt', x: bx + 4 + (bar.label ? [...bar.label].length * 7 + 14 : 0) + (bar.tp ? [...bar.tp].length * 6.5 + 12 : 0), y: TOP - 40, 'font-size': 11, 'font-weight': 800, 'font-style': 'italic', style: 'font-family:-apple-system,system-ui,sans-serif;font-style:italic' }, bar.tn === 'dist' ? 'Distortion' : 'Acoustic'));
       if (bar.mk && !G.hideMk) {   // 자주 틀리는 마디 표시: 형광펜(y 노랑·g 초록·p 분홍) / 빨간펜(r)
         const my1 = TOP - 28, my2 = (LO ? TOP + 30 : notab ? LY + 24 : bb + 32), mx = bx - 7, mw = barW - 2;
         if (bar.mk === 'r') svg.append(el('rect', { class: 'mkr', x: mx + 1, y: my1, width: mw - 2, height: my2 - my1, rx: 7, fill: '#ff3b30', 'fill-opacity': .07, stroke: '#ff3b30', 'stroke-width': 2.8 }));
