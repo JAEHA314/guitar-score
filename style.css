@@ -705,3 +705,5 @@ body.vtwo #vprev::-webkit-scrollbar,body.vtwo .zwrap::-webkit-scrollbar{display:
 body.vtwo #vprev .sys{break-inside:avoid;margin:0 0 4px}
 body.vfull.vtwo #p-sview #vprev .shead{position:fixed;left:56px;top:45px;width:auto;max-width:50vw;z-index:3;padding:0 0 8px 0;margin:0;background:transparent}
 body.vtwo #vprev .vpad{height:100%;break-before:column}
+#vfbar #vfzoom{height:36px;min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
+#vfbar #vfzoom[hidden]{display:none}
