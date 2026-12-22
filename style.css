@@ -762,3 +762,4 @@ body:has(#p-slist:not([hidden]))>header,body:has(#p-setlist:not([hidden]))>heade
 .pmenu .pm-fly[hidden]{display:none}
 .tmq{position:fixed;z-index:9000;border:1.5px solid #6aa0ff;background:rgba(106,160,255,.18);pointer-events:none}
 .tselc{position:absolute;pointer-events:none;background:rgba(106,160,255,.35);outline:1.5px solid #6aa0ff;border-radius:3px}
+.tabedit,.tabedit *,#bprev .tabhit{-webkit-user-select:none;user-select:none}
