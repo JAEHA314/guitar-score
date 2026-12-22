@@ -1166,7 +1166,7 @@
     const cw = ((document.body.classList.contains('vtwo') && box.id === 'vprev') ? (box.clientWidth - 48) / 2 : (box.clientWidth || (window.innerWidth - 36))) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
     const isV = target === '#vprev' || (!!target && !!target.dataset && !!target.dataset.v), tl = tabless(), melShown = tl || ((isV ? vmelOn : melMode) && (hasMel() || melMode)), tabShown = tl ? (tabMode || patMode) : true;
     G.hideLy = melShown; const one1 = isV && mel1On; G.leadX = melShown ? ((cur.key && !one1 ? Math.abs(cur.key) * 7.5 + 4 : 0) + (tl ? 16 : 0)) : 0;
-    G.nStr = NSTR(); const sysList = G.systems(bars, (document.body.classList.contains('vtwo') && box.id === 'vprev') ? Math.max(600, cw * 1.2) : cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
+    G.nStr = NSTR(); const sysList = G.systems(bars, (document.body.classList.contains('vtwo') && box.id === 'vprev') ? 1100 : cw >= 700 ? 1100 : narrow ? Math.max(300, cw * 0.97) : 1180, (isV && vnotab === 2) ? (narrow ? 2 : 4) : 5, edit, isV && vdia, (isV && vnotab === 2) ? (narrow ? 1.25 : 1.5) : narrow ? 1 : 1.3, isV ? vnotab : 0);
     G.hideLy = false; G.leadX = 0; lastBreaks = sysList.map((s) => s._geo.bars.length);
     sysList.forEach((svg) => {
       const w = mk('div', 'sys'); w.append(svg); w._svg = svg;
