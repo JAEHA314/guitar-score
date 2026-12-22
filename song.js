@@ -1383,6 +1383,18 @@
   const penBlock = (e) => { if (!pencil) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
   ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'mousemove'].forEach((t) => document.addEventListener(t, penBlock, true));
   ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => { if (!pencil) return; const x = e.changedTouches && e.changedTouches[0]; if (x && x.touchType === 'stylus' && e.cancelable) e.preventDefault(); }, { passive: false, capture: true }));   // 아이패드: 펜으로 쓸 때 화면이 밀리지 않게
+  // 아이패드: 마디를 길게 누르면 마우스 오른쪽 클릭 메뉴(마디 삭제·복제 등)가 열림
+  { let lp = null, fired = 0;
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || (pencil && e.pointerType === 'pen') || !cur || $('#p-songs').hidden) return;
+      const el = e.target.closest && e.target.closest('.bhit[data-i],.tabhit[data-bar]'); if (!el) return;
+      const i = Number(el.dataset.i !== undefined ? el.dataset.i : el.dataset.bar), x0 = e.clientX, y0 = e.clientY; clearTimeout(lp && lp.t);
+      lp = { x0, y0, t: setTimeout(() => { fired = Date.now(); lp = null; barMenu(i, x0, y0); }, 550) };
+    }, true);
+    const cancel = (e) => { if (!lp) return; if (e.type === 'pointermove' && Math.hypot(e.clientX - lp.x0, e.clientY - lp.y0) < 10) return; clearTimeout(lp.t); lp = null; };
+    ['pointermove', 'pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, cancel, true));
+    document.addEventListener('click', (e) => { if (Date.now() - fired < 900) { e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.bhit,.tabhit') && Date.now() - fired < 1500) e.preventDefault(); }, true); }
   // 편집 중에는 화면 위 터치 스크롤을 직접 처리(펜은 글씨 전용이라 화면을 밀지 않음)
   { let ts = null; const scr = (el, ax) => { for (; el && el !== document.body; el = el.parentElement) { const cs = getComputedStyle(el), o = ax === 'y' ? cs.overflowY : cs.overflowX; if ((o === 'auto' || o === 'scroll') && (ax === 'y' ? el.scrollHeight > el.clientHeight : el.scrollWidth > el.clientWidth)) return el; } return null; };
     document.addEventListener('touchstart', (e) => { const t = e.touches[0]; ts = pencil && e.touches.length === 1 && t.touchType !== 'stylus' && e.target.closest && e.target.closest('#bprev') ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true });

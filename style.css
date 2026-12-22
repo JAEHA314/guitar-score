@@ -755,3 +755,4 @@ body:has(#p-slist:not([hidden]))>header,body:has(#p-setlist:not([hidden]))>heade
 #p-slist:not([hidden]),#p-setlist:not([hidden]){width:100%}
 #p-slist #sllist{align-content:start}
 #p-setlist #stlist{align-content:start}
+.bhit,.tabhit{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
