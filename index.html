@@ -8,6 +8,10 @@
 <script>try{var tb=localStorage.getItem('gs.tab');if(tb&&tb!=='chords')document.documentElement.setAttribute('data-boot','1')}catch(e){}setTimeout(function(){document.documentElement.removeAttribute('data-boot')},2500)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>기타 코드폼·주법</title>
+<script>/* 새 버전 자동 확인: 홈 화면 앱이 옛 index.html을 붙들고 있어도 최신으로 바꿔 줘요 */
+(function(){try{var cur=(document.currentScript&&document.currentScript.dataset.v)||'';var url=location.pathname;
+fetch(url+(url.indexOf('?')<0?'?':'&')+'c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/song\.js\?v=([0-9a-z]+)/.exec(t);if(!m)return;var mine=/song\.js\?v=([0-9a-z]+)/.exec(document.documentElement.innerHTML);
+if(mine&&mine[1]!==m[1]&&sessionStorage.getItem('gs.vtry')!==m[1]){sessionStorage.setItem('gs.vtry',m[1]);location.replace(url+'?r='+m[1]);}}).catch(function(){});}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -16,7 +20,7 @@
 <meta name="apple-mobile-web-app-title" content="기타">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=20261222i169">
+<link rel="stylesheet" href="style.css?v=20261222i170">
 </head>
 <body>
 <header class="noprint"><h1>기타</h1><nav id="tabs"><button data-p="chords" class="on">코드</button><button data-p="slist">곡</button><button data-p="setlist">셋리스트</button></nav><span id="state"></span><button id="theme" aria-label="화면 색 전환"></button></header>
@@ -149,16 +153,16 @@
 
 <div id="toast" hidden></div>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-<script src="app.js?v=20261222i169"></script>
-<script src="play.js?v=20261222i169"></script>
-<script src="mel.js?v=20261222i169"></script>
-<script src="midi.js?v=20261222i169"></script>
-<script src="pdfimp.js?v=20261222i169"></script>
-<script src="mxl.js?v=20261222i169"></script>
-<script src="digits.js?v=20261222i169"></script>
-<script src="song.js?v=20261222i169"></script>
-<script src="pat.js?v=20261222i169"></script>
-<script src="sync.js?v=20261222i169"></script>
+<script src="app.js?v=20261222i170"></script>
+<script src="play.js?v=20261222i170"></script>
+<script src="mel.js?v=20261222i170"></script>
+<script src="midi.js?v=20261222i170"></script>
+<script src="pdfimp.js?v=20261222i170"></script>
+<script src="mxl.js?v=20261222i170"></script>
+<script src="digits.js?v=20261222i170"></script>
+<script src="song.js?v=20261222i170"></script>
+<script src="pat.js?v=20261222i170"></script>
+<script src="sync.js?v=20261222i170"></script>
 <script>document.documentElement.removeAttribute('data-boot')</script>
 </body>
 </html>
