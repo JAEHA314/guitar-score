@@ -1371,8 +1371,10 @@
   }
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'pen' || !tabMode || !e.target.closest || !e.target.closest('#bprev')) return;
-    e.preventDefault(); e.stopPropagation(); penSt.cur = [{ x: e.clientX, y: e.clientY }]; clearTimeout(penSt.timer); penCanvas(); penSt.t = Date.now();
+    e.preventDefault(); e.stopPropagation(); penSt.cur = [{ x: e.clientX, y: e.clientY }]; clearTimeout(penSt.timer); penCanvas(); penSt.t = Date.now(); document.querySelectorAll('#bprev .tghost').forEach((g) => { g.hidden = true; });
   }, { passive: false, capture: true });
+  const penBlock = (e) => { if (!tabMode) return; const st = e.changedTouches && e.changedTouches[0] && e.changedTouches[0].touchType === 'stylus'; if (st || (penSt.t && Date.now() - penSt.t < 1500 && e.target.closest && e.target.closest('#bprev'))) { e.stopPropagation(); } };
+  ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'mousemove'].forEach((t) => document.addEventListener(t, penBlock, true));
   document.addEventListener('click', (e) => { if (penSt.t && Date.now() - penSt.t < 1500 && tabMode) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointermove', (e) => {
     if (!penSt.cur || e.pointerType !== 'pen') return; e.preventDefault(); const l = penSt.cur[penSt.cur.length - 1], p = { x: e.clientX, y: e.clientY }; penSt.cur.push(p);
