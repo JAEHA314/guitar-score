@@ -114,6 +114,7 @@
     let bx = LMs; const geo = [], dpts = [], lastOn = {};
     bars.forEach((bar, b) => {
       const p = bar.p, ch = bar.ch, t = TS[p.ts], barW = widths[b];
+      if (bar.tp) svg.append(el('text', { class: 'tpt', x: bx + 4 + (bar.label ? [...bar.label].length * 7 + 14 : 0), y: TOP - 40, 'font-size': 11, 'font-weight': 800, style: 'font-family:-apple-system,system-ui,sans-serif' }, bar.tp));
       if (bar.tn) svg.append(el('text', { class: 'tnt', x: bx + barW - 12, y: TOP - 38, 'font-size': 9.5, 'font-weight': 800, 'text-anchor': 'end', style: 'font-family:-apple-system,system-ui,sans-serif;fill:' + (bar.tn === 'dist' ? '#ff6b3d' : '#4aa3ff') }, bar.tn === 'dist' ? '⚡ 거친 소리' : '♪ 어쿠스틱'));
       if (bar.mk && !G.hideMk) {   // 자주 틀리는 마디 표시: 형광펜(y 노랑·g 초록·p 분홍) / 빨간펜(r)
         const my1 = TOP - 28, my2 = (LO ? TOP + 30 : notab ? LY + 24 : bb + 32), mx = bx - 7, mw = barW - 2;

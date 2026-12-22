@@ -718,3 +718,6 @@ body.vbrk.vfull .sys[data-pb]::before{content:"여기부터 새 페이지";posit
 body.vtwo .pbk{break-before:column}
 #vfbar #vfbrkundo,#vfbar #vfbrkclr{height:36px;min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
 #vfbar #vfbrkundo[hidden],#vfbar #vfbrkclr[hidden]{display:none}
+#tabtools [data-tool="n"]{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#tabtools [data-tool="n"] svg{flex:none}
+.pmenu .pm-new .tdl{align-self:center;margin-right:2px}

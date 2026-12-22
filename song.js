@@ -449,16 +449,47 @@
   let lastPlay = null, playTarget = '#vprev', startBar = 0, metroOn = false, playRate = 1, countBars = 1;
   const TUN_OFF = { '하프': [-1, -1, -1, -1, -1, -1], '풀 스텝': [-2, -2, -2, -2, -2, -2], 'Drop D': [-2, 0, 0, 0, 0, 0], 'DADGAD': [-2, 0, 0, 0, -2, -2], 'Open G': [-2, -2, 0, 0, 0, -2], 'Open D': [-2, 0, 0, 1, -2, -2] };
   const tunOff = (t) => { const k = Object.keys(TUN_OFF).find((x) => t && t.includes(x)); return k ? TUN_OFF[k] : [0, 0, 0, 0, 0, 0]; };
+  // ---- 템포 변화: cur.tmp = { 마디번호(0부터): { b: BPM, r: 점점 바뀌는 마디 수(없으면 바로) } } ----
+  function tempoMap() {
+    const base = cur.tempo > 0 ? cur.tempo : 100, tm = cur.tmp || {}, n = cur.bars.length, t = [], lab = {}; let T = base, ramp = null;
+    for (let i = 0; i < n; i++) {
+      const m = tm[i];
+      if (m && m.b > 0) {
+        const up = m.b > T, same = m.b === T;
+        if (m.r > 1) { ramp = { from: T, to: m.b, s: i, R: m.r }; lab[i] = (same ? '' : up ? 'accel. ' : 'rit. ') + '♩ = ' + m.b; } else { ramp = null; T = m.b; lab[i] = '♩ = ' + m.b; }
+      }
+      if (ramp) { const j = i - ramp.s; if (j >= ramp.R) { T = ramp.to; ramp = null; t.push(T); } else t.push(ramp.from + (ramp.to - ramp.from) * (j + 0.5) / ramp.R); } else t.push(T);
+    }
+    return { t, lab };
+  }
+  function tempoMenu(i, x, y) {
+    const tm = tempoMap(), now = Math.round(tm.t[i] || (cur.tempo > 0 ? cur.tempo : 100)), mk0 = (cur.tmp || {})[i];
+    showMenu(x, y, (m) => {
+      m.append(mk('div', 'pm-t', `${dnoOf(i)}번 마디부터 템포`));
+      const row = mk('div', 'pm-new'), inp = mk('input', ''); inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 3; inp.value = String(mk0 ? mk0.b : now); inp.placeholder = 'BPM'; inp.autocomplete = 'off';
+      inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 3); };
+      let ramp = mk0 && mk0.r > 1 ? mk0.r : 0; const chips = mk('div', 'pm-w'), cb = [];
+      [[0, '바로 바뀜'], [2, '2마디 동안 점점'], [4, '4마디 동안 점점'], [8, '8마디 동안 점점']].forEach(([v, t]) => { const e = mk('button', ramp === v ? 'on' : '', t); e.onclick = () => { ramp = v; cb.forEach((c) => c[0].classList.toggle('on', c[1] === ramp)); }; cb.push([e, v]); chips.append(e); });
+      const go = mk('button', 'primary', '적용');
+      const apply = () => { const v = Number(inp.value); if (!(v >= 20 && v <= 300)) return G.toast('템포는 20~300 사이로 적어 주세요'); closeMenu(); cur.tmp = cur.tmp || {}; cur.tmp[i] = ramp > 1 ? { b: v, r: ramp } : { b: v }; persist(); render(false); G.toast(`${dnoOf(i)}번 마디부터 ♩ = ${v}`); };
+      go.onclick = apply; inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); apply(); } };
+      row.append(mk('span', 'tdl', '♩ ='), inp, go); m.append(row, chips);
+      if (mk0) { const d = mk('button', 'linkbtn danger', '이 템포 변경 없애기'); d.onclick = () => { closeMenu(); delete cur.tmp[i]; if (!Object.keys(cur.tmp).length) delete cur.tmp; persist(); render(false); }; m.append(d); }
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    });
+  }
   function buildPlay() {
     const ids = playIds(); if (!ids.length || (ids.length === 1 && ids[0] === cur.ap)) return buildPlay1();
     const rs = ids.map((id) => withPart(id, buildPlay1)), base = rs[0];
     rs.slice(1).forEach((r) => { base.evs.push(...r.evs); base.total = Math.max(base.total, r.total); }); base.evs.sort((p, q) => p.t - q.t); return base;
   }
   function buildPlay1() {
-    const pid = (curPart() || {}).id, isBass = NSTR() === 4, sp = 60 / (cur.tempo > 0 ? cur.tempo : 100) / 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
+    const pid = (curPart() || {}).id, isBass = NSTR() === 4, capo = isBass ? 0 : (cur.capo || 0), tun = isBass ? [0, 0, 0, 0, 0, 0] : tunOff(cur.tuning), evs = [], bars = [], beats = [], last = {}, pend = {};
     let t = 0, melPrev = null; const playMelOn = hasMel() && (tabless() || vmelOn);
     let toneNow = (curPart() || {}).tone || 'ac';
-    cur.bars.forEach((b) => {
+    const tmap = tempoMap().t;
+    cur.bars.forEach((b, bi) => {
+      const sp = 60 / (tmap[bi] || 100) / 4;
       if (b.tn) toneNow = b.tn;   // 이 마디부터 소리가 바뀜 (거친 ↔ 어쿠스틱)
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH, T = G.TS[p.ts];
       bars.push(t); for (let q = 0; q < T.len; q += T.beat) beats.push({ t: t + q * sp, acc: q === 0 });
@@ -577,7 +608,7 @@
     syncPlayBtns(true);
     const fb = Math.min(from || 0, cur.bars.length - 1), tsn = G.TS[barTs(cur.bars[fb])] || G.TS['4/4'], per = Math.max(1, Math.round((G.TS[/^pk/.test(barTs(cur.bars[fb])) ? barTs(cur.bars[Math.min(fb + 1, cur.bars.length - 1)]) : barTs(cur.bars[fb])] || tsn).len / 4));
     const rz = resume && resume.target === target && resume.bar === fb ? resume : null; resume = null;
-    G.player.play(d, { fromT: rz ? rz.t : undefined, count: (rz || target === '#bprev') ? 0 : countBars * per, accEvery: per, beatSec: 60 / (cur.tempo > 0 ? cur.tempo : 100), from: fb, rate: playRate, metro: target === '#bprev' ? false : metroOn, onBar: (i) => markBar(i), onEnd: () => { if (G.player.endedNaturally()) resume = null; syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
+    G.player.play(d, { fromT: rz ? rz.t : undefined, count: (rz || target === '#bprev') ? 0 : countBars * per, accEvery: per, beatSec: 60 / (tempoMap().t[fb] || (cur.tempo > 0 ? cur.tempo : 100)), from: fb, rate: playRate, metro: target === '#bprev' ? false : metroOn, onBar: (i) => markBar(i), onEnd: () => { if (G.player.endedNaturally()) resume = null; syncPlayBtns(false); markBar(-1); if (playTarget === '#vprev' && !$('#p-sview').hidden) markBar(startBar, 'start'); } });
   }
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const tb = b.dataset.play === 'tab'; startPlay(tb ? '#bprev' : '#vprev', tb ? (tabMode ? tcur.i : picked()[0]) : startBar); }));
   document.querySelectorAll('[data-met]').forEach((m) => (m.onclick = () => { metroOn = !metroOn; document.querySelectorAll('[data-met]').forEach((x) => x.classList.toggle('on', metroOn)); }));
@@ -834,29 +865,28 @@
     const box = $('#tabtools'); if (!box || toolsBuilt) return; toolsBuilt = true;
     const rows = toolRows(box, 'tab');
     const tb = (row, k, t, ti, dis) => { const e = mk('button', k === 'del' ? 'danger' : '', ''); e.append(...(typeof t === 'string' ? [document.createTextNode(t)] : t)); e.dataset.tool = k; e.title = ti; if (dis) e.disabled = true; e.onclick = () => { ttool = k; syncTools(); }; row.append(e); return e; };
-    tb(rows.r1a, 'n', [G.cursorIcon()], '선택·입력 — 칸을 눌러 고르고 숫자 입력');
+    tb(rows.r1a, 'n', [G.cursorIcon(), document.createTextNode(' 입력')], '선택·입력 — 칸을 눌러 고르고 숫자(프렛)를 넣어요');
     tb(rows.r1a, 'del', '지우기', '칸 지우기');
-    tb(rows.r1a, '_s', '♯ 샵', '샵 — 보컬·건반 오선 편집에서 쓰는 도구예요', true);
-    tb(rows.r1a, '_f', '♭ 플랫', '플랫 — 보컬·건반 오선 편집에서 쓰는 도구예요', true);
+    tb(rows.r1a, 'tempo', '♩= 템포', '마디를 눌러 그 마디부터 템포 바꾸기 (점점 빨라지게/느려지게도 가능)');
     tb(rows.r1a, 't', '⌒ 이음줄', '앞 음과 이어지는 음 — 앞 마디와도 이어져요');
     tb(rows.r1b, 'rest', '쉼표 (R)', '현재 칸에 선택한 길이의 쉼표 (단축키 R)');
-    { const e = mk('button', '', '음표'); e.dataset.tool2 = 'n'; e.title = '음표 입력 — 칸을 눌러 숫자(프렛)를 넣어요'; e.onclick = () => { ttool = 'n'; syncTools(); }; rows.r1b.append(e); }
     const setDur = tSetDur;
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => {
       const e = mk('button', 'durb'); e.append(mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v;
       e.title = `음표 길이 ${t} — 단축키 ${kk} (선택한 음도 바뀌고, 다음에 입력할 음도 이 길이로 들어가요)`; e.onclick = () => setDur(v); rows.r1b.append(e); });
     const dd = mk('button', 'durb', '·'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배) — 단축키 .'; dd.onclick = () => setDur(undefined, !tdot); rows.r1b.append(dd);
     rows.r2.append(mk('span', 'tdl', '일렉기타'));
-    [['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['pm', 'P.M.', '팜뮤트 — 시작 칸을 누른 채 끝 칸까지 끌면 팜뮤트 영역이 돼요'], ['vib', '〰 비브라토', '비브라토 구간 — 시작 칸을 누른 채 끝 칸까지 끌면 음 위에 구불구불한 선이 그려져요']].forEach(([k, t, ti]) => tb(rows.r2, k, t, ti));
+    [['h', 'h', '해머온'], ['p', 'p', '풀오프'], ['/', '/', '위로 슬라이드'], ['\\', '\\', '아래로 슬라이드'], ['b', 'b ⤴', '벤딩'], ['~', '~', '비브라토'], ['x', 'x', '뮤트'], ['pm', 'P.M.', '팜뮤트 — 시작 칸을 누른 채 끝 칸까지 끌면 팜뮤트 영역이 돼요'], ['vib', '〰 비브라토 구간', '비브라토 구간 — 시작 칸을 누른 채 끝 칸까지 끌면 음 위에 구불구불한 선이 그려져요']].forEach(([k, t, ti]) => tb(rows.r2, k, t, ti));
     rows.r3.append(mk('span', 'tdl', '벤딩 폭'));
     [['1/4', '1/4'], ['1/2', '1/2'], ['1', '1 (full)'], ['1 1/2', '1½'], ['2', '2']].forEach(([v, t]) => { const e = mk('button', 'durb', t); e.dataset.bn = v; e.title = `벤딩 ${t}음 — 고른 음이 벤딩이면 바로 바뀌고, 아니면 다음에 벤딩을 넣을 때 이 폭으로 들어가요`; e.onclick = () => bendOpt(v); rows.r3.append(e); });
-    const rl = mk('button', 'durb', '↘'); rl.dataset.brel = '1'; rl.title = '올렸다가 다음 음으로 내려오는 화살표(벤드 앤 릴리즈)'; rl.onclick = () => bendOpt(undefined, !bnRel); rows.r3.append(rl);
-    const fs = mk('button', 'durb', '↑'); fs.dataset.bfast = '1'; fs.title = '켜면 벤딩이 음 바로 위로 곧게 빠르게 올라가요. 끄면 곡선으로 천천히 올라가요 (화살표를 끌어 길이 조절)'; fs.onclick = () => bendOpt(undefined, undefined, !bnFast); rows.r3.append(fs);
+    const rl = mk('button', 'durb', '↘ 릴리즈'); rl.dataset.brel = '1'; rl.title = '올렸다가 다음 음으로 내려오는 화살표(벤드 앤 릴리즈)'; rl.onclick = () => bendOpt(undefined, !bnRel); rows.r3.append(rl);
+    const fs = mk('button', 'durb', '↑ 곧게'); fs.dataset.bfast = '1'; fs.title = '켜면 벤딩이 음 바로 위로 곧게 빠르게 올라가요. 끄면 곡선으로 천천히 올라가요 (화살표를 끌어 길이 조절)'; fs.onclick = () => bendOpt(undefined, undefined, !bnFast); rows.r3.append(fs);
     const pad = mk('div', 'tpad'); for (let v = 0; v <= 24; v++) { const e = mk('button', '', String(v)); e.onclick = () => { tSetFret(v); tMove(tDurEff(), 0); }; pad.append(e); } box.append(pad);
     const tw = mk('div', 'twarn'); tw.hidden = true; box.append(tw);
   }
   function tabClick(i, c, s) {   // 악보를 눌렀을 때
     tcur = { i, c, s };
+    if (ttool === 'tempo') { const h = document.querySelector(`#bprev .tabhit[data-bar="${i}"]`), r = h ? h.getBoundingClientRect() : { left: 200, bottom: 300 }; ttool = 'n'; syncTools(); return tempoMenu(i, r.left + 20, r.bottom + 6); }
     if (ttool !== 'n') { if (ttool === 'del') tDel(); else if (ttool === 'rest') tRest(); else if (ttool === 'pm') tPM(); else if (ttool === 'vib') tVib(); else tTech(ttool); } else tsel(i, c, s);
   }
   document.addEventListener('keydown', (e) => {
@@ -923,6 +953,7 @@
         add('여기부터 어쿠스틱 소리', () => { cur.bars[pk[0]].tn = 'ac'; persist(); render(false); });
         if (cur.bars[pk[0]].tn) add('소리 전환 지우기', () => { delete cur.bars[pk[0]].tn; persist(); render(false); });
       }
+      if (pk.length === 1) add('템포 바꾸기…', () => tempoMenu(i, x, y));
       add('못갖춘마디로…', () => pickupMenu(pk));
       add('복제', () => { const cl = pk.map((k) => clone(cur.bars[k])); const at = pk[pk.length - 1] + 1; cur.bars.splice(at, 0, ...cl); msel = new Set(cl.map((_, n) => at + n)); sel = at; anc = at; render(); });
       add('삭제', () => { const s = new Set(pk); cur.bars = cur.bars.filter((_, n) => !s.has(n)); sel = Math.max(0, Math.min(pk[0], cur.bars.length - 1)); msel = new Set(); anc = sel; render(); }, 'danger');
@@ -1012,7 +1043,7 @@
     [[1, '1/16', 'A'], [2, '1/8', 'S'], [4, '1/4', 'D'], [8, '1/2', 'F'], [16, '1/1', 'G']].forEach(([v, t, kk]) => { const e = mk('button', 'durb'); e.append(mk('span', 'dl', t), mk('kbd', '', kk)); e.dataset.dur = v; e.onclick = () => melSetDur(v); rows.r1b.append(e); });
     const dd = mk('button', 'durb', '·'); dd.dataset.dot = '1'; dd.title = '점음표 (1.5배)'; dd.onclick = () => melSetDur(undefined, !tdot); rows.r1b.append(dd);
     rows.r2.append(mk('span', 'tdl', '일렉기타'));
-    ['h', 'p', '/', '\\', 'b ⤴', '~', 'x', 'P.M.', '〰 비브라토'].forEach((t) => { const e = mk('button', '', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r2.append(e); });
+    ['h', 'p', '/', '\\', 'b ⤴', '~', 'x', 'P.M.', '〰 비브라토 구간'].forEach((t) => { const e = mk('button', '', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r2.append(e); });
     rows.r3.append(mk('span', 'tdl', '벤딩 폭'));
     ['1/4', '1/2', '1 (full)', '1½', '2', '↘', '↑'].forEach((t) => { const e = mk('button', 'durb', t); e.disabled = true; e.title = '기타·베이스 TAB 편집에서 쓰는 도구예요'; rows.r3.append(e); });
   }
@@ -1157,10 +1188,11 @@
     if (!skipHead) box.append(head); }
     if (!cur.bars.length) return;
     let prevTs = null;
+    const tmLab = tempoMap().lab;
     const bars = cur.bars.map((b, i) => {
       const p = b.free ? freePat(b) : (bpat(b) || REST_PAT), ch = chordOf(b.chord) || EMPTY_CH;
       const sameSig = (a, c) => a === c || (G.TS[a].n === G.TS[c].n && G.TS[a].d === G.TS[c].d), showTS = i === 0 || !sameSig(p.ts, prevTs); prevTs = p.ts;
-      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', ly: lyFix(b, p), showTS, mk: b.mk, tn: b.tn };
+      return { p, ch, chs: chgOf(b).filter((x) => x.k >= 1 && x.k < p.steps.length).map((x) => ({ ch: chordOf(x.c) || EMPTY_CH, k: x.k })), no: i + 1, dno: dnoOf(i), label: b.label || '', tp: tmLab[i], ly: lyFix(b, p), showTS, mk: b.mk, tn: b.tn };
     });
     const keepScroll = mini ? box.scrollTop : 0;
     const cw = ((document.body.classList.contains('vtwo') && box.id === 'vprev') ? (box.clientWidth - 48) / 2 : (box.clientWidth || (window.innerWidth - 36))) / (box.closest && box.closest('#vprev,#bprev') ? zoomK : 1), narrow = cw < 1000;   // 좁은 화면(아이폰·아이패드 세로)은 한 줄에 들어갈 마디 수를 줄여서 글자가 작아지지 않게
